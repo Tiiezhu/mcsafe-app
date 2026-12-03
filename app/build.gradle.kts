@@ -14,15 +14,15 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.museai.safecontainer"
+    namespace = "com.mca.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.museai.safecontainer"
+        applicationId = "com.mca.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.0-safe"
+        versionCode = 4
+        versionName = "1.2.0-safe"
     }
 
     signingConfigs {
