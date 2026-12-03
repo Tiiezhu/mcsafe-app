@@ -21,8 +21,8 @@ android {
         applicationId = "com.museai.safecontainer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.8-safe"
+        versionCode = 3
+        versionName = "1.1.0-safe"
     }
 
     signingConfigs {
