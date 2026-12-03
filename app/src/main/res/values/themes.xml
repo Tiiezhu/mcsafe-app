@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MuseMultiSafe" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#FF2A7566</item>
-        <item name="android:navigationBarColor">#FFFAF4DF</item>
+        <item name="android:statusBarColor">#FF2B6BFF</item>
+        <item name="android:navigationBarColor">#FFEBF3FF</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>
