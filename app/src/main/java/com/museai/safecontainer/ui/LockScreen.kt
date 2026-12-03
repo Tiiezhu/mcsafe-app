@@ -27,7 +27,7 @@ fun LockScreen(onUnlockRequest: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Muse Multi Safe terkunci", style = MaterialTheme.typography.headlineMedium)
+        Text("muse.ai clone app terkunci", style = MaterialTheme.typography.headlineMedium)
         Text(
             "Verifikasi sidik jari atau PIN perangkat untuk membuka akun-akunmu.",
             style = MaterialTheme.typography.bodyMedium
