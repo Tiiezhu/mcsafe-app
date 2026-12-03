@@ -56,7 +56,7 @@ object AppLockHelper {
             }
         )
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Buka Muse Multi Safe")
+            .setTitle("Buka muse.ai clone app")
             .setSubtitle("Verifikasi sidik jari atau PIN perangkat")
             .setAllowedAuthenticators(ALLOWED_AUTHENTICATORS)
             .build()
