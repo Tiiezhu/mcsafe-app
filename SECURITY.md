@@ -22,13 +22,21 @@ dipertimbangkan:
    chat, dan Cookie unduhan hanya dikirim ke `muse.ai`. Risiko
    sisa: tautan di dalam chat ke situs lain terbuka di WebView
    yang sama — jangan login ke layanan lain dari tautan chat.
+   v1.2.1: bilah alamat menampilkan peringatan merah saat host
+   bukan `muse.ai`, dan Safe Browsing diaktifkan eksplisit.
 3. **Pencurian sesi via JavaScript.** Bridge `SafeContainerBridge`
    hanya punya method yang mengembalikan angka/status generik.
    Tidak ada method yang mengembalikan cookie, token, atau isi
    chat. JS yang disuntikkan hanya jalan di host persis `muse.ai`.
-4. **Kebocoran via download / backup.** Download hanya HTTPS;
-   header `Cookie` hanya dikirim ke `muse.ai` sendiri.
-   `allowBackup=false` sehingga data WebView tidak ikut backup.
+   v1.2.1: setiap method bridge memeriksa dulu apakah WebView
+   sedang di host `muse.ai` — panggilan dari halaman lain
+   diabaikan (sebelumnya `addJavascriptInterface` bisa dipanggil
+   origin mana pun).
+4. **Kebocoran via download / backup.** Download hanya HTTPS dan
+   v1.2.1 hanya dari `muse.ai`; header `Cookie` hanya dikirim ke
+   `muse.ai` sendiri. File chooser juga hanya dari halaman
+   `muse.ai`. `allowBackup=false` sehingga data WebView tidak
+   ikut backup.
 5. **Pihak ketiga yang mengintip.** Tidak ada Firebase, analytics,
    ads, crash reporting, atau library jaringan selain
    `HttpURLConnection` (probe HEAD) dan WebView itu sendiri.
@@ -49,6 +57,21 @@ dipertimbangkan:
   pernah menerima atau menyimpan data biometrik. Kunci ini
   melindungi dari orang yang memegang HP, bukan dari pemilik
   HP yang dipaksa membuka — itu di luar jangkauan aplikasi mana pun.
+  v1.2.1: mematikan kunci juga wajib autentikasi dulu. Kunci
+  adalah penghalang kasual, bukan enkripsi — cookie/sesi tetap
+  plaintext di direktori data aplikasi.
+- **Mode satu akun (v1.2.1).** Bila WebView perangkat tidak
+  mendukung Multi-Profile, tambah akun ke-2 dan impor akun
+  diblokir — kalau tidak, semua akun berbagi cookie yang sama
+  dan sesi bisa ketukar.
+- **Anti-repackaging (v1.2.1).** Build rilis memeriksa sidik jari
+  SHA-256 sertifikat penandatangan saat dibuka; bila tidak cocok
+  dengan keystore resmi, aplikasi memberi peringatan dan keluar.
+  Jujur saja: cek di source publik mudah di-patch penyerang
+  serius — ini hanya menghentikan repackaging kasual.
+- **Impor akun (v1.2.1).** File impor dibatasi 1 MB dan maks 100
+  akun; bila data akun di penyimpanan korup, aplikasi mencoba
+  cadangan terakhir yang baik sebelum mengosongkan daftar.
 - **Ekspor akun (v1.0.8)** hanya berisi nama + warna aksen.
   File ekspor tidak berisi sesi login, cookie, atau token; akun
   impor mendapat id profil baru dan harus login ulang.
@@ -109,8 +132,8 @@ dipertimbangkan:
 - [ ] JS: tidak ada `window.fetch =`, tidak ada
       `window.Notification =`, tidak ada `innerText` untuk
       pesan, tidak ada string `406cd44` (fallback id asli).
-- [ ] Download: skema `https` saja; `Cookie` hanya bila host
-      persis `muse.ai`.
+- [ ] Download: hanya HTTPS dan hanya dari host persis `muse.ai`;
+      `Cookie` hanya bila host persis `muse.ai`.
 - [ ] `proguard-rules.pro` memuat
       `-keep class com.mca.app.**`.
 - [ ] Build dari source ini dan bandingkan: package, version,
@@ -122,4 +145,4 @@ dipertimbangkan:
 
 Jangan buka issue publik berisi detail eksploitasi. Sampaikan
 secara privat ke pemilik repo ini beserta langkah reproduksi
-dan versi (`1.0.0-safe`) yang terpengaruh.
+dan versi (`1.2.1-safe`) yang terpengaruh.
