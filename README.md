@@ -6,7 +6,7 @@ Jetpack Compose) untuk `https://muse.ai`, dengan isolasi sesi penuh
 per profil via `androidx.webkit` (`ProfileStore` &
 `WebViewCompat.setProfile`).
 
-> **Versi:** `1.2.0-safe` (`versionCode 4`)
+> **Versi:** `1.2.1-safe` (`versionCode 5`)
 >
 > **Pernyataan jujur: TIDAK ADA jaminan keamanan 100%.** Yang
 > dijamin di sini adalah **transparansi**: source lengkap bisa
