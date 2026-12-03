@@ -81,6 +81,11 @@ dependencies {
     // Kunci aplikasi (sidik jari / PIN perangkat). Tidak ada data
     // biometrik yang dibaca aplikasi — verifikasi dilakukan sistem.
     implementation("androidx.biometric:biometric:1.1.0")
+    // Fragment >= 1.3.0 wajib sejak MainActivity jadi FragmentActivity
+    // (kunci aplikasi): lintVitalRelease gagal dengan
+    // InvalidFragmentVersionForActivityResult bila versi Fragment
+    // yang ter-resolve di bawah 1.3.0. Dipin eksplisit ke 1.8.7.
+    implementation("androidx.fragment:fragment-ktx:1.8.7")
 
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.ui:ui")
