@@ -67,6 +67,9 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig (VERSION_NAME/VERSION_CODE untuk tab Monitor)
+        // tidak lagi dibuat otomatis sejak AGP 8 — harus diaktifkan.
+        buildConfig = true
     }
 }
 
