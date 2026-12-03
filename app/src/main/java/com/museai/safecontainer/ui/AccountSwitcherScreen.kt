@@ -1,0 +1,161 @@
+package com.museai.safecontainer.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun AccountSwitcherScreen(
+    accounts: List<MuseAccount>,
+    selectedHomeTab: HomeTab,
+    selectedFilter: AccountFilter,
+    telemetry: HomeTelemetry,
+    dailyActivity: List<DailyActivityPoint>,
+    warmAccountIds: Set<String>,
+    cookieAccountIds: Set<String>,
+    onHomeTabSelected: (HomeTab) -> Unit,
+    onFilterSelected: (AccountFilter) -> Unit,
+    onRefreshTelemetry: () -> Unit,
+    onOpenAccount: (MuseAccount) -> Unit,
+    onAddAccountClick: () -> Unit,
+    onRenameAccount: (MuseAccount, String) -> Unit,
+    onResetSession: (MuseAccount) -> Unit,
+    onDeleteAccount: (MuseAccount) -> Unit,
+    onCloseWarmTab: (MuseAccount) -> Unit,
+    onCloseAllWarmTabs: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Muse Multi Safe", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Kuota tersinkron hanya bila kamu minta (opt-in). " +
+                "Isi chat tidak pernah dibaca atau disimpan.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HomeTab.entries.forEach { tab ->
+                FilterChip(
+                    selected = selectedHomeTab == tab,
+                    onClick = { onHomeTabSelected(tab) },
+                    label = { Text(tab.label) }
+                )
+            }
+        }
+        when (selectedHomeTab) {
+            HomeTab.ACCOUNTS -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccountFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { onFilterSelected(filter) },
+                            label = { Text(filter.label) }
+                        )
+                    }
+                }
+                val shown = when (selectedFilter) {
+                    AccountFilter.ALL -> accounts
+                    AccountFilter.ACTIVE -> accounts.filter { it.status == AccountStatus.ACTIVE }
+                    AccountFilter.NEW -> accounts.filter { it.status == AccountStatus.NEW }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(shown) { account ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(account.label, style = MaterialTheme.typography.titleMedium)
+                                Text(account.lastOpenedText, style = MaterialTheme.typography.bodySmall)
+                                account.usageQuota?.let { q ->
+                                    q.weeklyUsedPercent?.let { Text("Weekly: $it% terpakai") }
+                                    q.additionalUsedPercent?.let { Text("Additional: $it% terpakai") }
+                                }
+                                if (account.sessionExpired) {
+                                    Text("Sesi kedaluwarsa", color = MaterialTheme.colorScheme.error)
+                                }
+                                account.vmState?.let { Text("VM: $it") }
+                                if (account.unreadCount > 0) Text("Pesan baru: ${account.unreadCount}")
+                                if (account.pendingApprovalsCount > 0) {
+                                    Text("Approval menunggu: ${account.pendingApprovalsCount}")
+                                }
+                                if (account.id in cookieAccountIds) Text("Cookie tersimpan")
+                                if (account.id in warmAccountIds) Text("Aktif di RAM")
+                                Row {
+                                    Button(onClick = { onOpenAccount(account) }) { Text("Buka") }
+                                    TextButton(onClick = { onResetSession(account) }) { Text("Reset") }
+                                    TextButton(onClick = { onDeleteAccount(account) }) { Text("Hapus") }
+                                }
+                            }
+                        }
+                    }
+                }
+                Button(onClick = onAddAccountClick, modifier = Modifier.fillMaxWidth()) {
+                    Text("Tambah Akun")
+                }
+            }
+            HomeTab.MONITOR -> MonitorPage(telemetry = telemetry, accounts = accounts, onRefreshTelemetry = onRefreshTelemetry)
+            HomeTab.SESSIONS -> SessionsPage(
+                accounts = accounts,
+                warmAccountIds = warmAccountIds,
+                cookieAccountIds = cookieAccountIds,
+                onCloseWarmTab = onCloseWarmTab,
+                onCloseAllWarmTabs = onCloseAllWarmTabs
+            )
+        }
+    }
+}
+
+@Composable
+fun MonitorPage(
+    telemetry: HomeTelemetry,
+    accounts: List<MuseAccount>,
+    onRefreshTelemetry: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Monitor", style = MaterialTheme.typography.titleLarge)
+        Text("RAM: ${"%.1f".format(telemetry.deviceRamUsedGb)} / ${"%.1f".format(telemetry.deviceRamTotalGb)} GB (${telemetry.deviceRamPercent}%)")
+        Text("Heap aplikasi: ${telemetry.appHeapUsedMb} / ${telemetry.appHeapMaxMb} MB")
+        Text("WebView: ${telemetry.webViewVersion}")
+        Text("Profil hangat: ${telemetry.warmWebViewCount} • Profil ber-cookie: ${telemetry.cookieProfileCount}")
+        Text("muse.ai: ${telemetry.museOnline?.let { if (it) "online" else "offline" } ?: "belum dicek"} ${telemetry.museLatencyMs?.let { "($it ms)" } ?: ""}")
+        Text("Diperbarui: ${telemetry.lastUpdatedText}")
+        Button(onClick = onRefreshTelemetry) { Text("Perbarui") }
+        Text("Ringkasan akun", style = MaterialTheme.typography.titleMedium)
+        accounts.forEach { account ->
+            Text("${account.label}: ${account.scheduledTasks.size} tugas terjadwal")
+            account.scheduledTasks.take(5).forEach { Text("• $it") }
+        }
+    }
+}
+
+@Composable
+fun SessionsPage(
+    accounts: List<MuseAccount>,
+    warmAccountIds: Set<String>,
+    cookieAccountIds: Set<String>,
+    onCloseWarmTab: (MuseAccount) -> Unit,
+    onCloseAllWarmTabs: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Sesi", style = MaterialTheme.typography.titleLarge)
+        accounts.filter { it.id in warmAccountIds }.forEach { account ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(account.label)
+                TextButton(onClick = { onCloseWarmTab(account) }) { Text("Tutup") }
+            }
+        }
+        if (warmAccountIds.isEmpty()) Text("Tidak ada sesi hangat di RAM.")
+        Text("Profil ber-cookie: ${cookieAccountIds.size}")
+        Button(onClick = onCloseAllWarmTabs) { Text("Tutup Semua Sesi Hangat") }
+    }
+}
