@@ -22,6 +22,7 @@ object MuseNotificationHelper {
     const val EXTRA_ACCOUNT_ID = "extra_account_id"
     private const val CHANNEL_MESSAGES = "muse_incoming_messages"
     private const val CHANNEL_APPROVALS = "muse_approvals"
+    private const val CHANNEL_QUOTA = "muse_quota_low"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -41,6 +42,41 @@ object MuseNotificationHelper {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply { description = "Notifikasi generik: ada persetujuan menunggu" }
         )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_QUOTA,
+                "Kuota Menipis",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "Peringatan saat kuota Muse tersisa di bawah 20%" }
+        )
+    }
+
+    /**
+     * Peringatan kuota menipis (v1.0.8). Hanya persen dan nama akun —
+     * tidak ada isi chat, token, atau data sesi di notifikasi ini.
+     */
+    fun showLowQuotaWarning(
+        context: Context,
+        accountId: String,
+        accountLabel: String,
+        quotaKind: String,
+        remainingPercent: Int
+    ) {
+        if (!canPostNotifications(context)) return
+        ensureChannels(context)
+        val contentText = "Kuota $quotaKind akun $accountLabel tersisa $remainingPercent%"
+        val notification = NotificationCompat.Builder(context, CHANNEL_QUOTA)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("$accountLabel • Kuota Menipis")
+            .setContentText(contentText)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(buildAccountPendingIntent(context, accountId, 300))
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context)
+                .notify(("quota_$accountId$quotaKind").hashCode(), notification)
+        }
     }
 
     fun showIncomingMessage(context: Context, accountId: String, accountLabel: String) {
