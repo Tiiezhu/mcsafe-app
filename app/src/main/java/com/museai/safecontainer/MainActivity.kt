@@ -30,6 +30,7 @@ import com.museai.safecontainer.ui.AddAccountSheet
 import com.museai.safecontainer.ui.DailyActivityPoint
 import com.museai.safecontainer.ui.HomeTab
 import com.museai.safecontainer.ui.HomeTelemetry
+import com.museai.safecontainer.ui.LockScreen
 import com.museai.safecontainer.ui.MuseAccount
 import com.museai.safecontainer.ui.MuseSafeTheme
 import com.museai.safecontainer.ui.MuseUsageQuota
@@ -59,6 +60,35 @@ class MainActivity : ComponentActivity() {
         callback.onReceiveValue(parseFileChooserResult(result.resultCode, result.data))
     }
 
+    // Ekspor / impor daftar akun (v1.0.8). SAF: tanpa izin storage.
+    private val exportAccountsLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(accountRepository.exportAccountsJson(accounts).toByteArray())
+            }
+            Toast.makeText(this, "Daftar ${accounts.size} akun diekspor.", Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(this, "Gagal mengekspor akun.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val importAccountsLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val json = contentResolver.openInputStream(uri)?.use { stream ->
+                stream.bufferedReader().readText()
+            } ?: return@registerForActivityResult
+            importAccounts(json)
+        }.onFailure {
+            Toast.makeText(this, "Gagal membaca file impor.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private var accounts by mutableStateOf<List<MuseAccount>>(emptyList())
     private var selectedHomeTab by mutableStateOf(HomeTab.ACCOUNTS)
     private var selectedFilter by mutableStateOf(AccountFilter.ALL)
@@ -72,6 +102,17 @@ class MainActivity : ComponentActivity() {
     private var webViewRenderEpoch by mutableIntStateOf(0)
     private var sessionStartElapsedMs: Long = 0L
 
+    // Kunci aplikasi (v1.0.8). isUnlocked=false saat cold start bila
+    // kunci aktif; dikunci lagi bila aplikasi dijeda lebih dari
+    // LOCK_GRACE_MS (file chooser yang sebentar tidak mengunci ulang).
+    private var appLockEnabled by mutableStateOf(false)
+    private var isUnlocked by mutableStateOf(true)
+    private var pausedAtMs: Long = 0L
+
+    companion object {
+        private const val LOCK_GRACE_MS = 30_000L
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableHighRefreshRate()
@@ -80,6 +121,8 @@ class MainActivity : ComponentActivity() {
         telemetryCollector = TelemetryCollector(this)
         accounts = accountRepository.loadAccounts()
         dailyActivity = accountRepository.loadRecentDailyActivity()
+        appLockEnabled = accountRepository.isAppLockEnabled()
+        isUnlocked = !appLockEnabled
         MuseNotificationHelper.ensureChannels(this)
         requestNotificationPermissionIfNeeded()
         handleNotificationIntent(intent)
@@ -92,6 +135,10 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MuseSafeTheme {
+                if (appLockEnabled && !isUnlocked) {
+                    LockScreen(onUnlockRequest = { promptUnlock() })
+                    return@MuseSafeTheme
+                }
                 val activeAccount = accounts.firstOrNull { it.id == activeAccountId }
                 LaunchedEffect(activeAccountId, selectedHomeTab) {
                     configureSystemBars(isHome = activeAccountId == null)
@@ -123,7 +170,16 @@ class MainActivity : ComponentActivity() {
                         onResetSession = { target -> resetAccountSession(target) },
                         onDeleteAccount = { target -> deleteAccount(target) },
                         onCloseWarmTab = { target -> closeWarmTab(target) },
-                        onCloseAllWarmTabs = { closeAllWarmTabs() }
+                        onCloseAllWarmTabs = { closeAllWarmTabs() },
+                        appLockEnabled = appLockEnabled,
+                        onAppLockToggle = { enabled -> toggleAppLock(enabled) },
+                        onExportAccounts = {
+                            exportAccountsLauncher.launch("muse-multi-safe-akun.json")
+                        },
+                        onImportAccounts = {
+                            importAccountsLauncher.launch(arrayOf("application/json"))
+                        },
+                        onWipeAllData = { wipeAllData() }
                     )
                     if (showAddSheet) {
                         AddAccountSheet(
@@ -224,6 +280,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Kunci lagi bila dijeda lebih lama dari masa tenggang.
+        if (appLockEnabled && pausedAtMs > 0L &&
+            SystemClock.elapsedRealtime() - pausedAtMs > LOCK_GRACE_MS
+        ) {
+            isUnlocked = false
+        }
+        pausedAtMs = 0L
         val currentId = activeAccountId
         if (currentId != null) {
             if (sessionStartElapsedMs == 0L) sessionStartElapsedMs = SystemClock.elapsedRealtime()
@@ -234,10 +297,91 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        pausedAtMs = SystemClock.elapsedRealtime()
         flushActiveSessionDuration()
         webViewManager.flushAllCookies()
         webViewManager.pauseAllWebViews()
         super.onPause()
+    }
+
+    // ---- Kunci aplikasi (v1.0.8) ----
+    private fun promptUnlock() {
+        AppLockHelper.prompt(this) { success ->
+            if (success) isUnlocked = true
+        }
+    }
+
+    private fun toggleAppLock(enabled: Boolean) {
+        if (!enabled) {
+            appLockEnabled = false
+            accountRepository.setAppLockEnabled(false)
+            Toast.makeText(this, "Kunci aplikasi nonaktif.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!AppLockHelper.canAuthenticate(this)) {
+            Toast.makeText(
+                this,
+                "Perangkat ini belum punya sidik jari atau PIN — aktifkan dulu di Pengaturan HP.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        appLockEnabled = true
+        isUnlocked = true
+        accountRepository.setAppLockEnabled(true)
+        Toast.makeText(this, "Kunci aplikasi aktif.", Toast.LENGTH_SHORT).show()
+    }
+
+    // ---- Impor akun (v1.0.8) ----
+    // Label yang sudah ada dilewati; id profil selalu dibuat baru
+    // supaya tidak bentrok dengan profil WebView yang sudah ada.
+    private fun importAccounts(json: String) {
+        val parsed = accountRepository.parseImportedAccounts(json)
+        val existingLabels = accounts.map { it.label.trim().lowercase() }.toSet()
+        val fresh = parsed.filterNot { (label, _) -> label.lowercase() in existingLabels }
+        val created = fresh.map { (label, accentId) ->
+            MuseAccount(
+                id = accountRepository.newProfileId(),
+                label = label,
+                status = AccountStatus.NEW,
+                accentId = accentId,
+                lastOpenedText = "Belum dibuka"
+            )
+        }
+        if (created.isNotEmpty()) {
+            accounts = accounts + created
+            accountRepository.saveAccounts(accounts)
+        }
+        val skipped = parsed.size - fresh.size
+        Toast.makeText(
+            this,
+            when {
+                parsed.isEmpty() -> "File impor tidak berisi akun yang valid."
+                created.isEmpty() -> "Semua akun di file sudah ada."
+                skipped > 0 -> "${created.size} akun diimpor, $skipped dilewati (sudah ada). Login ulang tiap akun impor."
+                else -> "${created.size} akun diimpor. Login ulang tiap akun impor."
+            },
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    // ---- Hapus semua data (v1.0.8) ----
+    private fun wipeAllData() {
+        flushActiveSessionDuration()
+        activeAccountId = null
+        sessionStartElapsedMs = 0L
+        webViewManager.destroyAll()
+        accounts.forEach { webViewManager.resetOrDeleteProfile(it.id) }
+        accountRepository.clearAll()
+        accounts = accountRepository.loadAccounts()
+        dailyActivity = accountRepository.loadRecentDailyActivity()
+        cookieAccountIds = emptySet()
+        warmAccountIds = emptySet()
+        appLockEnabled = false
+        isUnlocked = true
+        selectedHomeTab = HomeTab.ACCOUNTS
+        refreshTelemetry(probeNetwork = false, checkCookies = true)
+        Toast.makeText(this, "Semua data dihapus.", Toast.LENGTH_SHORT).show()
     }
 
     private fun refreshTelemetry(probeNetwork: Boolean, checkCookies: Boolean = true) {
@@ -405,6 +549,9 @@ class MainActivity : ComponentActivity() {
             if (item.id == accountId) item.copy(usageQuota = normalized) else item
         }
         accountRepository.saveAccounts(accounts)
+        // Peringatan kuota menipis (v1.0.8): bila terpakai >= 80%.
+        checkLowQuota(accountId, target.label, normalized.weeklyUsedPercent, "weekly", "Weekly")
+        checkLowQuota(accountId, target.label, normalized.additionalUsedPercent, "additional", "Additional")
         if (showToast) {
             val parts = buildList {
                 normalized.weeklyUsedPercent?.let { add("Weekly $it%") }
@@ -416,6 +563,29 @@ class MainActivity : ComponentActivity() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    /**
+     * Peringatan kuota menipis (v1.0.8). Notifikasi sekali per angka:
+     * diingatkan lagi bila naik >= 5%, atau bila kuota ter-reset lalu
+     * menipis lagi (angka turun di bawah catatan terakhir).
+     */
+    private fun checkLowQuota(
+        accountId: String,
+        accountLabel: String,
+        usedPercent: Int?,
+        kind: String,
+        kindLabel: String
+    ) {
+        val used = usedPercent ?: return
+        if (used < 80) return
+        val lastWarned = accountRepository.lastQuotaWarnedPercent(accountId, kind)
+        val shouldWarn = lastWarned == null || used < lastWarned || used >= lastWarned + 5
+        if (!shouldWarn) return
+        accountRepository.setQuotaWarnedPercent(accountId, kind, used)
+        MuseNotificationHelper.showLowQuotaWarning(
+            this, accountId, accountLabel, kindLabel, (100 - used).coerceAtLeast(0)
+        )
     }
 
     private fun deleteAccount(account: MuseAccount) {
