@@ -408,14 +408,14 @@ class SafeWebViewManager {
             }.getOrNull() ?: return
             if (parsed.weeklyUsedPercent == null && parsed.additionalUsedPercent == null) return
             val webView = cachedWebViews[accountId]
-            if (webView != null) webView.post { usageCallbacks[accountId]?.invoke(parsed, isManual) }
+            if (webView != null) webView.post { usageCallbacks[accountId]?.invoke(parsed, isManual); Unit }
             else usageCallbacks[accountId]?.invoke(parsed, isManual)
         }
 
         @JavascriptInterface
         fun onSyncFailed() {
             val webView = cachedWebViews[accountId]
-            if (webView != null) webView.post { syncFailedCallbacks[accountId]?.invoke() }
+            if (webView != null) webView.post { syncFailedCallbacks[accountId]?.invoke(); Unit }
             else syncFailedCallbacks[accountId]?.invoke()
         }
 
@@ -424,7 +424,7 @@ class SafeWebViewManager {
             val cleanState = vmState?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
             val cleanName = vmName?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
             val webView = cachedWebViews[accountId]
-            val block = { sessionStatusCallbacks[accountId]?.invoke(cleanState, cleanName, expired) }
+            val block: () -> Unit = { sessionStatusCallbacks[accountId]?.invoke(cleanState, cleanName, expired); Unit }
             if (webView != null) webView.post(block) else block()
         }
 
@@ -433,7 +433,7 @@ class SafeWebViewManager {
         @JavascriptInterface
         fun onIncomingMessage() {
             val webView = cachedWebViews[accountId]
-            val block = { incomingMessageCallbacks[accountId]?.invoke() }
+            val block: () -> Unit = { incomingMessageCallbacks[accountId]?.invoke(); Unit }
             if (webView != null) webView.post(block) else block()
         }
 
@@ -441,7 +441,7 @@ class SafeWebViewManager {
         fun onApprovalsUpdated(count: Int) {
             val safe = count.coerceIn(0, 99)
             val webView = cachedWebViews[accountId]
-            val block = { approvalsCallbacks[accountId]?.invoke(safe) }
+            val block: () -> Unit = { approvalsCallbacks[accountId]?.invoke(safe); Unit }
             if (webView != null) webView.post(block) else block()
         }
 
@@ -457,7 +457,7 @@ class SafeWebViewManager {
                 }
             }.getOrDefault(emptyList())
             val webView = cachedWebViews[accountId]
-            val block = { scheduledTasksCallbacks[accountId]?.invoke(list) }
+            val block: () -> Unit = { scheduledTasksCallbacks[accountId]?.invoke(list); Unit }
             if (webView != null) webView.post(block) else block()
         }
     }
