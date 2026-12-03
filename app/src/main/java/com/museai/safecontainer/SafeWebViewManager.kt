@@ -159,7 +159,8 @@ class SafeWebViewManager {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = false
+                // Login butuh IndexedDB (Google/Apple/Meta OAuth).
+                databaseEnabled = true
                 cacheMode = WebSettings.LOAD_DEFAULT
                 allowFileAccess = false
                 allowContentAccess = false
@@ -180,10 +181,16 @@ class SafeWebViewManager {
                     request: WebResourceRequest?
                 ): Boolean {
                     val uri = request?.url ?: return false
-                    // Only https://muse.ai stays inside the logged-in WebView.
-                    // Any other host opens in the external browser, so a
-                    // link can never run inside the authenticated session.
-                    if (uri.scheme?.lowercase() == "https" && isMuseHost(uri.host)) return false
+                    // muse.ai + host login resmi (Google/Apple/Meta) tetap
+                    // di dalam WebView, kalau tidak login tidak akan pernah
+                    // kembali ke sesi WebView (cookie login selesai di
+                    // browser luar). Host lain tetap dibuka di browser luar,
+                    // jadi link sembarang tidak bisa jalan di sesi login.
+                    // JS kuota tetap HANYA disuntik di muse.ai (lihat
+                    // onPageFinished), bukan di host login ini.
+                    if (uri.scheme?.lowercase() == "https" &&
+                        (isMuseHost(uri.host) || isAuthHost(uri.host))
+                    ) return false
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                     }
@@ -246,18 +253,44 @@ class SafeWebViewManager {
         return host.lowercase() == MuseAccount.MUSE_HOST
     }
 
+    // Host login resmi muse.ai. Daftar ini sengaja kecil dan eksplisit:
+    // Google (Continue with Google), Apple (Sign in with Apple),
+    // Facebook/Meta (Meta account). Tanpa ini, halaman login yang
+    // redirect ke host tersebut akan terbuka di browser luar dan
+    // sesinya tidak pernah kembali ke WebView — user tidak bisa login.
+    // Trade-off yang dicatat di SECURITY.md: host login ini ikut
+    // berbagi cookie WebView selama proses login, tapi JS kuota dan
+    // bridge TIDAK pernah disuntik/dipakai di luar muse.ai.
+    private fun isAuthHost(host: String?): Boolean {
+        if (host == null) return false
+        val h = host.lowercase()
+        return h == "accounts.google.com" ||
+            h.endsWith(".google.com") ||
+            h == "accounts.googleusercontent.com" ||
+            h.endsWith(".googleusercontent.com") ||
+            h == "gstatic.com" ||
+            h.endsWith(".gstatic.com") ||
+            h == "appleid.apple.com" ||
+            h == "facebook.com" ||
+            h.endsWith(".facebook.com") ||
+            h == "meta.com" ||
+            h.endsWith(".meta.com")
+    }
+
     private fun configureIsolatedProfile(webView: WebView, profileId: String) {
         if (isMultiProfileSupported) {
             ProfileStore.getInstance().getOrCreateProfile(profileId)
             WebViewCompat.setProfile(webView, profileId)
             val profile = ProfileStore.getInstance().getProfile(profileId)
             profile?.cookieManager?.setAcceptCookie(true)
-            // Third-party cookies OFF (original had them ON).
-            profile?.cookieManager?.setAcceptThirdPartyCookies(webView, false)
+            // Third-party cookies ON: login Google/Apple/Meta (OAuth)
+            // membutuhkannya. Ini mengembalikan perilaku versi asli;
+            // trade-off dicatat di SECURITY.md.
+            profile?.cookieManager?.setAcceptThirdPartyCookies(webView, true)
         } else {
             val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
-            cookieManager.setAcceptThirdPartyCookies(webView, false)
+            cookieManager.setAcceptThirdPartyCookies(webView, true)
         }
     }
 
