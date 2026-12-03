@@ -1,4 +1,4 @@
-# SECURITY.md — Muse Multi Safe
+# SECURITY.md — muse.ai clone app
 
 ## Model ancaman
 
