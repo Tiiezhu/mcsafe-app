@@ -12,10 +12,16 @@ dipertimbangkan:
    Tidak ada mekanisme teknis yang bisa mencegah builder yang
    memegang keystore untuk merilis update jahat — itu sebabnya
    "jaminan 100%" tidak pernah diklaim.
-2. **Halaman web berbahaya.** Link di dalam `muse.ai` yang
-   mengarah ke host lain dibuka di browser luar, bukan di WebView
-   yang sedang login. Hanya host persis `muse.ai` yang tinggal
-   di WebView.
+2. **Halaman web berbahaya.** v1.0.6: semua navigasi https kini
+   tetap di WebView (seperti aplikasi aslinya), karena allowlist
+   host v1.0.0/v1.0.1 memecahkan login — alur login muse.ai saat
+   belum login me-redirect ke host di luar daftar, sehingga
+   "Buka" malah membuka browser luar dan WebView kosong. Yang
+   tetap dijaga: JS kuota hanya disuntik di host persis `muse.ai`,
+   bridge tidak punya method yang mengembalikan cookie/token/isi
+   chat, dan Cookie unduhan hanya dikirim ke `muse.ai`. Risiko
+   sisa: tautan di dalam chat ke situs lain terbuka di WebView
+   yang sama — jangan login ke layanan lain dari tautan chat.
 3. **Pencurian sesi via JavaScript.** Bridge `SafeContainerBridge`
    hanya punya method yang mengembalikan angka/status generik.
    Tidak ada method yang mengembalikan cookie, token, atau isi
