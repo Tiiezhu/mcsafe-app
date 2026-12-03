@@ -6,6 +6,9 @@
          notifications on Android 13+). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Kunci aplikasi: verifikasi sidik jari / PIN dilakukan sistem,
+         aplikasi tidak pernah membaca data biometrik. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:allowBackup="false"
