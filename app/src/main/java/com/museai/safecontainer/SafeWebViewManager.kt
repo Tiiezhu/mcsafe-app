@@ -55,18 +55,21 @@ class SafeWebViewManager {
     private val incomingMessageCallbacks = mutableMapOf<String, () -> Unit>()
     private val approvalsCallbacks = mutableMapOf<String, (Int) -> Unit>()
     private val scheduledTasksCallbacks = mutableMapOf<String, (List<String>) -> Unit>()
+    private val pageUrlCallbacks = mutableMapOf<String, (String) -> Unit>()
 
     fun setAccountEventCallbacks(
         accountId: String,
         onSessionStatus: (vmState: String?, vmName: String?, expired: Boolean) -> Unit,
         onIncomingMessage: () -> Unit,
         onApprovalsUpdated: (Int) -> Unit,
-        onScheduledTasksUpdated: (List<String>) -> Unit
+        onScheduledTasksUpdated: (List<String>) -> Unit,
+        onPageUrl: (String) -> Unit = {}
     ) {
         sessionStatusCallbacks[accountId] = onSessionStatus
         incomingMessageCallbacks[accountId] = onIncomingMessage
         approvalsCallbacks[accountId] = onApprovalsUpdated
         scheduledTasksCallbacks[accountId] = onScheduledTasksUpdated
+        pageUrlCallbacks[accountId] = onPageUrl
     }
 
     fun triggerWebAction(accountId: String, testId: String): Boolean {
@@ -86,20 +89,6 @@ class SafeWebViewManager {
 
     val warmAccountIds: Set<String>
         get() = cachedWebViews.keys.toSet()
-
-    /**
-     * Nama profil yang benar-benar terikat ke WebView akun ini
-     * (via WebViewCompat.getProfile). Diagnostik v1.0.5: bila yang
-     * tampil di header bukan id akun yang dibuka, berarti WebView
-     * yang tampil adalah WebView akun lain (bug ganti akun) — bukan
-     * soal cookie. Bila namanya cocok tapi sesinya tetap akun lama,
-     * berarti penyimpanan profil berbagi (bug isolasi).
-     */
-    fun boundProfileName(accountId: String): String? {
-        if (!isMultiProfileSupported) return null
-        val webView = cachedWebViews[accountId] ?: return null
-        return runCatching { WebViewCompat.getProfile(webView).name }.getOrNull()
-    }
 
     val warmCount: Int
         get() = cachedWebViews.size
@@ -221,8 +210,14 @@ class SafeWebViewManager {
                     return true
                 }
 
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    pageUrlCallbacks[account.id]?.invoke(url ?: "")
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    pageUrlCallbacks[account.id]?.invoke(url ?: "")
                     if (view != null && isMuseHost(Uri.parse(url ?: "").host)) {
                         view.evaluateJavascript(QUOTA_OBSERVER_JS, null)
                     }
@@ -406,6 +401,31 @@ class SafeWebViewManager {
         if (clearCache) webView.clearCache(true)
         webView.removeAllViews()
         webView.destroy()
+    }
+
+    /**
+     * Logout akun ini saja: hapus cookie + data web profilnya, lalu
+     * muat ulang muse.ai sehingga muncul halaman login. Profilnya
+     * sendiri TIDAK dihapus dan WebView-nya TIDAK dihancurkan —
+     * beda dengan resetOrDeleteProfile yang menghapus semuanya.
+     * Akun lain tidak kena, karena yang dibersihkan hanya cookie
+     * dan storage profil ini.
+     */
+    fun logoutAccount(accountId: String) {
+        val webView = cachedWebViews[accountId] ?: return
+        if (isMultiProfileSupported) {
+            val profile = runCatching {
+                ProfileStore.getInstance().getProfile(accountId)
+            }.getOrNull()
+            profile?.cookieManager?.removeAllCookies(null)
+            profile?.cookieManager?.flush()
+            profile?.webStorage?.deleteAllData()
+        } else {
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            WebStorage.getInstance().deleteAllData()
+        }
+        webView.loadUrl(MuseAccount.MUSE_BASE_URL)
     }
 
     fun resetOrDeleteProfile(profileId: String) {
