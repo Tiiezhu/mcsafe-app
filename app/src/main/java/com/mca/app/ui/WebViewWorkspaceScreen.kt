@@ -64,11 +64,22 @@ fun WebViewWorkspaceScreen(
         // "muse.ai" untuk kembali.
         Row(modifier = Modifier.fillMaxWidth()) {
             val host = runCatching { android.net.Uri.parse(pageUrl).host }.getOrNull()
-            Text(
-                host ?: pageUrl.ifBlank { "memuat…" },
-                modifier = Modifier.weight(1f),
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-            )
+            val isMuse = host?.lowercase() == "muse.ai"
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    host ?: pageUrl.ifBlank { "memuat…" },
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                )
+                // R6: peringatan merah saat host bukan muse.ai — jangan
+                // masukkan kredensial di halaman seperti itu.
+                if (host != null && !isMuse) {
+                    Text(
+                        "Bukan muse.ai — jangan login di sini!",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                    )
+                }
+            }
             TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text("muse.ai") }
             TextButton(onClick = onLogout) { Text("Logout") }
         }
