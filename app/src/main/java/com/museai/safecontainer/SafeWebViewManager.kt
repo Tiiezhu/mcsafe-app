@@ -204,6 +204,22 @@ class SafeWebViewManager {
                     }
                 }
 
+                // Sebelumnya halaman error diam-diam hitam. Tampilkan
+                // alasannya supaya user bisa melapor dan kami bisa memperbaiki.
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: android.webkit.WebResourceError?
+                ) {
+                    if (request?.isForMainFrame != true) return
+                    val msg = error?.description?.toString().orEmpty()
+                    Toast.makeText(
+                        context,
+                        "Gagal memuat ${request.url.host}: $msg",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
                 override fun onRenderProcessGone(
                     view: WebView?,
                     detail: RenderProcessGoneDetail?
@@ -242,6 +258,12 @@ class SafeWebViewManager {
         }
 
         cachedWebViews[account.id] = webView
+        // BUG v1.0.0/v1.0.1: WebView baru TIDAK PERNAH loadUrl — hanya
+        // jalur WebView lama (cached) yang memuat targetUrl bila kosong.
+        // Akibatnya klik "Buka" pertama kali menampilkan WebView kosong
+        // berlatar gelap (blackscreen) selamanya. Perbaiki: muat muse.ai
+        // segera setelah WebView baru dibuat.
+        webView.loadUrl(account.targetUrl)
         return webView
     }
 
