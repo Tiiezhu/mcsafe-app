@@ -38,7 +38,9 @@ jobs:
 
       - name: Restore keystore and properties
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > keystore.jks
+          echo "keystore_b64_len=${#ANDROID_KEYSTORE_BASE64}"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > keystore.jks
+          ls -l keystore.jks
           cat > keystore.properties <<EOF
           storeFile=keystore.jks
           storePassword=$KEYSTORE_PASSWORD
