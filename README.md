@@ -6,7 +6,7 @@ Jetpack Compose) untuk `https://muse.ai`, dengan isolasi sesi penuh
 per profil via `androidx.webkit` (`ProfileStore` &
 `WebViewCompat.setProfile`).
 
-> **Versi:** `1.0.0-safe` (`versionCode 1`)
+> **Versi:** `1.0.8-safe` (`versionCode 2`)
 >
 > **Pernyataan jujur: TIDAK ADA jaminan keamanan 100%.** Yang
 > dijamin di sini adalah **transparansi**: source lengkap bisa
@@ -51,6 +51,21 @@ bukan copy-paste kode repo tersebut — dengan hardening di bawah.
   Badge unread/approval hanya dari hitungan elemen, bukan isi.
 - **Status VM / session expired** dari `/api/session` (hanya
   status, bukan isi chat), dan scheduled tasks hanya judulnya.
+- **Bilah alamat + Logout (v1.0.7)**: host halaman yang sedang
+  dibuka selalu terlihat; tombol "muse.ai" kembali ke beranda dan
+  "Logout" mengeluarkan akun itu saja (cookie + data web profilnya).
+- **Kunci aplikasi (v1.0.8, opt-in di tab Monitor)**: sidik jari /
+  PIN perangkat setiap dibuka dan setelah dijeda > 30 detik.
+  Verifikasi dilakukan sistem Android; tidak ada data biometrik
+  yang dibaca aplikasi.
+- **Peringatan kuota menipis (v1.0.8)**: notifikasi saat kuota
+  Weekly/Additional terpakai ≥ 80% (sekali per angka, naik lagi
+  tiap +5%), plus tulisan "Kuota menipis!" di kartu akun.
+- **Ekspor/impor daftar akun (v1.0.8, tab Monitor)**: file JSON
+  berisi nama + warna aksen saja; sesi login tidak ikut, akun impor
+  harus login ulang dan mendapat id profil baru.
+- **Hapus Semua Data (v1.0.8, tab Monitor)**: menghapus semua akun,
+  profil WebView, dan pengaturan setelah konfirmasi.
 
 ## Hardening (perbedaan dari versi asli)
 
