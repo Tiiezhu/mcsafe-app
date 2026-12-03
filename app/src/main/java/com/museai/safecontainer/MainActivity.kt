@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
     private var dailyActivity by mutableStateOf<List<DailyActivityPoint>>(emptyList())
     private var cookieAccountIds by mutableStateOf<Set<String>>(emptySet())
     private var warmAccountIds by mutableStateOf<Set<String>>(emptySet())
+    private var currentPageUrl by mutableStateOf("")
     private var webViewRenderEpoch by mutableIntStateOf(0)
     private var sessionStartElapsedMs: Long = 0L
 
@@ -138,12 +139,7 @@ class MainActivity : ComponentActivity() {
                     WebViewWorkspaceScreen(
                         activeAccount = activeAccount,
                         allAccounts = accounts,
-                        // Dibaca saat komposisi (bukan ditulis saat
-                        // komposisi): nilai tampil begitu ada
-                        // rekomposisi, mis. saat progres loading berubah.
-                        boundProfileName = { accountId ->
-                            webViewManager.boundProfileName(accountId)
-                        },
+                        pageUrl = currentPageUrl,
                         renderEpoch = webViewRenderEpoch,
                         webViewFactory = { context, account, onProgressChanged ->
                             webViewManager.setAccountEventCallbacks(
@@ -175,7 +171,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onScheduledTasksUpdated = { tasks ->
                                     updateAccountField(account.id) { it.copy(scheduledTasks = tasks) }
-                                }
+                                },
+                                onPageUrl = { url -> currentPageUrl = url }
                             )
                             webViewManager.getOrCreateWebView(
                                 context = context,
@@ -198,11 +195,26 @@ class MainActivity : ComponentActivity() {
                                 onShowFileChooser = ::launchFileChooser
                             ).also {
                                 warmAccountIds = webViewManager.warmAccountIds
+                                currentPageUrl = it.url ?: ""
                             }
                         },
                         onBackToAccounts = { returnToHome() },
                         onSwitchAccount = { nextAccount -> openAccount(nextAccount) },
                         onSyncUsage = { webView -> webViewManager.scanUsageNow(webView) },
+                        onBackToMuse = { webView ->
+                            webView.loadUrl(MuseAccount.MUSE_BASE_URL)
+                        },
+                        onLogout = {
+                            webViewManager.logoutAccount(activeAccount.id)
+                            updateAccountField(activeAccount.id) {
+                                it.copy(usageQuota = null, sessionExpired = false)
+                            }
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Berhasil logout dari ${activeAccount.label}.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
                         onWebAction = { testId -> webViewManager.triggerWebAction(activeAccount.id, testId) }
                     )
                 }
