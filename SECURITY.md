@@ -83,9 +83,13 @@ dipertimbangkan:
       `allowBackup=false`; `usesCleartextTraffic=false`;
       exported hanya `MainActivity`.
 - [ ] `SafeWebViewManager`: `allowFileAccess=false`,
-      `allowContentAccess=false`, third-party cookies `false`,
+      `allowContentAccess=false`,
       `mediaPlaybackRequiresUserGesture=true`,
-      `MIXED_CONTENT_NEVER_ALLOW`, `databaseEnabled=false`.
+      `MIXED_CONTENT_NEVER_ALLOW`.
+      v1.0.1: third-party cookies `true` dan `databaseEnabled=true`
+      — keduanya dibutuhkan login OAuth Google/Apple/Meta
+      (trade-off: host login ikut berbagi cookie selama login;
+      JS kuota tetap hanya di muse.ai).
 - [ ] Bridge: hanya method di `SafeUsageBridge`; tidak ada
       method yang mengembalikan cookie/token.
 - [ ] JS: tidak ada `window.fetch =`, tidak ada
