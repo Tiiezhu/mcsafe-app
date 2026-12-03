@@ -31,12 +31,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 fun WebViewWorkspaceScreen(
     activeAccount: MuseAccount,
     allAccounts: List<MuseAccount>,
-    boundProfileName: (String) -> String?,
+    pageUrl: String,
     renderEpoch: Int,
     webViewFactory: (Context, MuseAccount, (Int) -> Unit) -> WebView,
     onBackToAccounts: () -> Unit,
     onSwitchAccount: (MuseAccount) -> Unit,
     onSyncUsage: (WebView) -> Unit,
+    onBackToMuse: (WebView) -> Unit,
+    onLogout: () -> Unit,
     onWebAction: (String) -> Unit
 ) {
     var progress by remember { mutableIntStateOf(0) }
@@ -55,14 +57,21 @@ fun WebViewWorkspaceScreen(
             TextButton(onClick = { showSwitcher = !showSwitcher }) { Text("Ganti Akun") }
             TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text("Sync Kuota") }
         }
-        // Diagnostik v1.0.5: profil yang BENAR-BENAR terikat ke WebView
-        // yang tampil. Harus sama dengan id akun di atas. Bila beda,
-        // yang tampil adalah WebView akun lain. Bila sama tapi sesi
-        // tetap akun lama, berarti penyimpanan profil berbagi.
-        Text(
-            "Akun: ${activeAccount.id} • Profil WebView: ${boundProfileName(activeAccount.id) ?: "belum terikat"}",
-            style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-        )
+        // Bilah alamat: sejak v1.0.6 semua https tetap di WebView,
+        // jadi user harus bisa melihat sedang di host mana — ini
+        // pengaman dari halaman login palsu. Bila host bukan
+        // muse.ai, jangan masukkan kredensial di situ; pakai tombol
+        // "muse.ai" untuk kembali.
+        Row(modifier = Modifier.fillMaxWidth()) {
+            val host = runCatching { android.net.Uri.parse(pageUrl).host }.getOrNull()
+            Text(
+                host ?: pageUrl.ifBlank { "memuat…" },
+                modifier = Modifier.weight(1f),
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+            )
+            TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text("muse.ai") }
+            TextButton(onClick = onLogout) { Text("Logout") }
+        }
         if (progress in 1..99) {
             LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
         }
