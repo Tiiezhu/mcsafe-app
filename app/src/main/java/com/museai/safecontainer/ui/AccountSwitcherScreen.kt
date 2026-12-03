@@ -45,6 +45,13 @@ fun AccountSwitcherScreen(
                 "Isi chat tidak pernah dibaca atau disimpan.",
             style = MaterialTheme.typography.bodySmall
         )
+        if (!telemetry.multiProfileSupported) {
+            Text(
+                "Peringatan: WebView perangkat ini tidak mendukung Multi-Profile, jadi semua akun berbagi sesi login yang sama. Update Android System WebView di Play Store.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeTab.entries.forEach { tab ->
                 FilterChip(
@@ -126,6 +133,10 @@ fun MonitorPage(
         Text("RAM: ${"%.1f".format(telemetry.deviceRamUsedGb)} / ${"%.1f".format(telemetry.deviceRamTotalGb)} GB (${telemetry.deviceRamPercent}%)")
         Text("Heap aplikasi: ${telemetry.appHeapUsedMb} / ${telemetry.appHeapMaxMb} MB")
         Text("WebView: ${telemetry.webViewVersion}")
+        Text(
+            if (telemetry.multiProfileSupported) "Multi-Profile: didukung — tiap akun punya cookie sendiri"
+            else "Multi-Profile: TIDAK didukung — semua akun berbagi sesi! Update Android System WebView di Play Store, lalu buka lagi aplikasi ini."
+        )
         Text("Profil hangat: ${telemetry.warmWebViewCount} • Profil ber-cookie: ${telemetry.cookieProfileCount}")
         Text("muse.ai: ${telemetry.museOnline?.let { if (it) "online" else "offline" } ?: "belum dicek"} ${telemetry.museLatencyMs?.let { "($it ms)" } ?: ""}")
         Text("Diperbarui: ${telemetry.lastUpdatedText}")
