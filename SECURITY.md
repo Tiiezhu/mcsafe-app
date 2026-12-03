@@ -145,4 +145,4 @@ dipertimbangkan:
 
 Jangan buka issue publik berisi detail eksploitasi. Sampaikan
 secara privat ke pemilik repo ini beserta langkah reproduksi
-dan versi (`1.2.1-safe`) yang terpengaruh.
+dan versi (`1.3.0-safe`) yang terpengaruh.
