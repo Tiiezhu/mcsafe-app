@@ -9,8 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,7 +23,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
@@ -51,56 +57,116 @@ fun WebViewWorkspaceScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBackToAccounts) { Text("← Akun") }
-            Text(activeAccount.label, modifier = Modifier.weight(1f))
-            TextButton(onClick = { showSwitcher = !showSwitcher }) { Text("Ganti Akun") }
-            TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text("Sync Kuota") }
-        }
-        // Bilah alamat: sejak v1.0.6 semua https tetap di WebView,
-        // jadi user harus bisa melihat sedang di host mana — ini
-        // pengaman dari halaman login palsu. Bila host bukan
-        // muse.ai, jangan masukkan kredensial di situ; pakai tombol
-        // "muse.ai" untuk kembali.
-        Row(modifier = Modifier.fillMaxWidth()) {
-            val host = runCatching { android.net.Uri.parse(pageUrl).host }.getOrNull()
-            val isMuse = host?.lowercase() == "muse.ai"
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    host ?: pageUrl.ifBlank { "memuat…" },
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-                )
-                // R6: peringatan merah saat host bukan muse.ai — jangan
-                // masukkan kredensial di halaman seperti itu.
-                if (host != null && !isMuse) {
+        // Bilah atas: satu permukaan tonal yang memisahkan kontrol
+        // dari halaman web di bawahnya.
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onBackToAccounts) { Text("← Akun") }
                     Text(
-                        "Bukan muse.ai — jangan login di sini!",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                        activeAccount.label,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium
                     )
+                    TextButton(onClick = { showSwitcher = !showSwitcher }) { Text("Ganti Akun") }
+                    TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text("Sync Kuota") }
                 }
-            }
-            TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text("muse.ai") }
-            TextButton(onClick = onLogout) { Text("Logout") }
-        }
-        if (progress in 1..99) {
-            LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
-        }
-        if (showSwitcher) {
-            Column {
-                allAccounts.forEach { account ->
-                    TextButton(onClick = { showSwitcher = false; onSwitchAccount(account) }) {
-                        Text(if (account.id == activeAccount.id) "• ${account.label}" else account.label)
+                // Bilah alamat (v1.3.0): satu pil membulat — host di
+                // kiri, tombol di kanan. Bila host bukan muse.ai,
+                // pil berubah merah dan muncul peringatan; jangan
+                // masukkan kredensial di situ, pakai tombol "muse.ai".
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    val host = runCatching { android.net.Uri.parse(pageUrl).host }.getOrNull()
+                    val isMuse = host?.lowercase() == "muse.ai"
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isMuse) MaterialTheme.colorScheme.surfaceVariant
+                        else MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    host ?: pageUrl.ifBlank { "memuat…" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isMuse) MaterialTheme.colorScheme.onSurfaceVariant
+                                    else MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                // R6: peringatan merah saat host bukan muse.ai.
+                                if (host != null && !isMuse) {
+                                    Text(
+                                        "Bukan muse.ai — jangan login di sini!",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                            TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text("muse.ai") }
+                            TextButton(onClick = onLogout) { Text("Logout") }
+                        }
                     }
                 }
+                if (progress in 1..99) {
+                    LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    )
+                }
+                if (showSwitcher) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        tonalElevation = 4.dp
+                    ) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            allAccounts.forEach { account ->
+                                TextButton(onClick = { showSwitcher = false; onSwitchAccount(account) }) {
+                                    Text(if (account.id == activeAccount.id) "• ${account.label}" else account.label)
+                                }
+                            }
+                        }
+                    }
+                }
+                // Quick-bar: hanya memicu klik pada elemen web bernama,
+                // persis seperti fitur aslinya, tanpa membaca konten.
+                // Tiga tombol berbingkai sejajar, bukan teks berantakan.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onWebAction("hatch-chat-switcher-trigger") },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Chats") }
+                    OutlinedButton(
+                        onClick = { onWebAction("hatch-nav-search") },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Search") }
+                    OutlinedButton(
+                        onClick = { onWebAction("hatch-dock-more") },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Settings") }
+                }
             }
-        }
-        // Quick-bar: only triggers a click on a named web element,
-        // exactly like the original feature, without reading content.
-        Row {
-            TextButton(onClick = { onWebAction("hatch-chat-switcher-trigger") }) { Text("Chats") }
-            TextButton(onClick = { onWebAction("hatch-nav-search") }) { Text("Search") }
-            TextButton(onClick = { onWebAction("hatch-dock-more") }) { Text("Settings") }
         }
         Box(modifier = Modifier.fillMaxSize()) {
             // key(activeAccount.id, renderEpoch): WAJIB kunci pada id akun.
