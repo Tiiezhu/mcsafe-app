@@ -1,12 +1,12 @@
-# Muse Multi Safe
+# muse.ai clone app
 
-**Muse Multi Safe** (`com.museai.safecontainer`) adalah pengganti
+**muse.ai clone app** (`com.museai.safecontainer`) adalah pengganti
 clean-room untuk Muse Multi — container multi-akun Android (Kotlin +
 Jetpack Compose) untuk `https://muse.ai`, dengan isolasi sesi penuh
 per profil via `androidx.webkit` (`ProfileStore` &
 `WebViewCompat.setProfile`).
 
-> **Versi:** `1.0.8-safe` (`versionCode 2`)
+> **Versi:** `1.1.0-safe` (`versionCode 3`)
 >
 > **Pernyataan jujur: TIDAK ADA jaminan keamanan 100%.** Yang
 > dijamin di sini adalah **transparansi**: source lengkap bisa
@@ -136,7 +136,7 @@ berhasil dan dibandingkan dengan source.
    `INTERNET` + `POST_NOTIFICATIONS`, dan class di paket aplikasi
    tidak boleh satu huruf (ProGuard `-keep`).
 5. Jangan pernah pasang APK dari pihak ketiga yang mengaku
-   "Muse Multi Safe" — build sendiri dari source ini.
+   "muse.ai clone app" — build sendiri dari source ini.
 
 ## Model yang dipakai saat membangun repo ini
 
