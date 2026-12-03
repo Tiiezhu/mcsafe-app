@@ -1,9 +1,9 @@
-# ProGuard / R8 rules for Muse Multi Safe.
+# ProGuard / R8 rules for MCA App.
 # The scanned release_7 APK had single-letter classes inside the app
 # package even though the original repo claimed to -keep that package.
 # This file keeps the whole app package so a release build stays
 # attributable to its source classes.
--keep class com.museai.safecontainer.** { *; }
+-keep class com.mca.app.** { *; }
 
 # Keep AndroidX WebKit multi-profile interfaces & boundary classes
 -keep class androidx.webkit.** { *; }
