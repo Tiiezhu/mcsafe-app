@@ -2,7 +2,7 @@
 <resources>
     <style name="Theme.MuseMultiSafe" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">#FF2B6BFF</item>
-        <item name="android:navigationBarColor">#FFEBF3FF</item>
+        <item name="android:navigationBarColor">#FFDBEAFF</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>
