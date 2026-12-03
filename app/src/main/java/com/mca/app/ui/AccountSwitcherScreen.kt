@@ -69,7 +69,7 @@ fun AccountSwitcherScreen(
         )
         if (!telemetry.multiProfileSupported) {
             Text(
-                "Peringatan: WebView perangkat ini tidak mendukung Multi-Profile, jadi semua akun berbagi sesi login yang sama. Update Android System WebView di Play Store.",
+                "Mode satu akun: WebView perangkat ini tidak mendukung Multi-Profile, jadi hanya 1 akun yang bisa dipakai di sini. Update Android System WebView di Play Store untuk multi-akun.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
@@ -182,7 +182,7 @@ fun MonitorPage(
         Text("WebView: ${telemetry.webViewVersion}")
         Text(
             if (telemetry.multiProfileSupported) "Multi-Profile: didukung — tiap akun punya cookie sendiri"
-            else "Multi-Profile: TIDAK didukung — semua akun berbagi sesi! Update Android System WebView di Play Store, lalu buka lagi aplikasi ini."
+            else "Multi-Profile: TIDAK didukung — mode satu akun aktif. Update Android System WebView di Play Store, lalu buka lagi aplikasi ini."
         )
         Text("Profil hangat: ${telemetry.warmWebViewCount} • Profil ber-cookie: ${telemetry.cookieProfileCount}")
         Text("muse.ai: ${telemetry.museOnline?.let { if (it) "online" else "offline" } ?: "belum dicek"} ${telemetry.museLatencyMs?.let { "($it ms)" } ?: ""}")
