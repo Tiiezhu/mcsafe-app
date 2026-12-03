@@ -12,8 +12,8 @@ import android.view.Display
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +40,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    // FragmentActivity (bukan ComponentActivity) karena BiometricPrompt
+    // kunci aplikasi hanya menerima FragmentActivity. Semua API
+    // ComponentActivity (setContent, registerForActivityResult)
+    // tetap tersedia karena FragmentActivity adalah turunannya.
     private lateinit var accountRepository: AccountRepository
     private lateinit var telemetryCollector: TelemetryCollector
     private val webViewManager = SafeWebViewManager()
