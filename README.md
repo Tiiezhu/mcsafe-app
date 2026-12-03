@@ -59,7 +59,7 @@ bukan copy-paste kode repo tersebut — dengan hardening di bawah.
 | `allowBackup` | `true` | **`false`** |
 | `POST_NOTIFICATIONS` di manifest | ada di source, hilang di APK rilis | **dideklarasikan** |
 | `allowFileAccess` / `allowContentAccess` | `true` | **`false`** |
-| Third-party cookies | diterima | **ditolak** |
+| Third-party cookies | diterima | **diterima (v1.0.1: login OAuth butuh ini)** |
 | `mediaPlaybackRequiresUserGesture` | `false` | **`true`** |
 | `window.fetch` di-override | ya | **tidak** |
 | Hook `Notification` web | ya | **tidak** |
