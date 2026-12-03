@@ -1,0 +1,219 @@
+package com.museai.safecontainer
+
+import android.content.Context
+import com.museai.safecontainer.ui.AccentPreset
+import com.museai.safecontainer.ui.AccountStatus
+import com.museai.safecontainer.ui.DailyActivityPoint
+import com.museai.safecontainer.ui.MuseAccount
+import com.museai.safecontainer.ui.MuseUsageQuota
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * Local persistence only. Stored fields are limited to label, status,
+ * quota percentages and generic counts. Chat content, message text,
+ * tokens and cookies are never written here.
+ */
+class AccountRepository(context: Context) {
+    private val prefs = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun loadAccounts(): List<MuseAccount> {
+        if (!prefs.contains(KEY_ACCOUNTS)) {
+            val initial = listOf(
+                MuseAccount(
+                    id = "muse_profile_1",
+                    label = "Muse 1",
+                    status = AccountStatus.NEW,
+                    accentId = AccentPreset.TEAL.id,
+                    lastOpenedText = "Belum dibuka"
+                )
+            )
+            saveAccounts(initial)
+            return initial
+        }
+        val raw = prefs.getString(KEY_ACCOUNTS, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val status = AccountStatus.entries
+                        .firstOrNull { it.name == obj.optString("status", AccountStatus.NEW.name) }
+                        ?: AccountStatus.NEW
+                    add(
+                        MuseAccount(
+                            id = obj.getString("id"),
+                            label = obj.getString("label"),
+                            status = status,
+                            accentId = obj.optString("accentId", AccentPreset.TEAL.id),
+                            lastOpenedText = obj.optString("lastOpenedText", "Belum dibuka"),
+                            targetUrl = obj.optString("targetUrl", MuseAccount.MUSE_BASE_URL),
+                            openCount = obj.optInt("openCount", 0),
+                            totalSessionSeconds = obj.optLong("totalSessionSeconds", 0L),
+                            lastOpenedEpochMs = obj.optLong("lastOpenedEpochMs", 0L),
+                            vmState = obj.optString("vmState", "").takeIf { it.isNotBlank() },
+                            vmName = obj.optString("vmName", "").takeIf { it.isNotBlank() },
+                            sessionExpired = obj.optBoolean("sessionExpired", false),
+                            unreadCount = obj.optInt("unreadCount", 0).coerceIn(0, 99),
+                            pendingApprovalsCount = obj.optInt("pendingApprovalsCount", 0).coerceIn(0, 99),
+                            scheduledTasks = obj.optJSONArray("scheduledTasks")?.let { arr ->
+                                buildList(arr.length()) {
+                                    for (j in 0 until arr.length()) {
+                                        val item = arr.optString(j, "").trim().take(80)
+                                        if (item.isNotEmpty()) add(item)
+                                    }
+                                }
+                            } ?: emptyList(),
+                            usageQuota = obj.optJSONObject("usageQuota")?.let { q ->
+                                MuseUsageQuota(
+                                    planName = q.optString("planName", "").take(40),
+                                    weeklyUsedPercent = q.optInt("weeklyUsedPercent", -1)
+                                        .takeIf { it in 0..100 },
+                                    weeklyResetText = q.optString("weeklyResetText", "").take(40),
+                                    additionalUsedPercent = q.optInt("additionalUsedPercent", -1)
+                                        .takeIf { it in 0..100 },
+                                    additionalLeftText = q.optString("additionalLeftText", "").take(40),
+                                    additionalPermanent = q.optBoolean("additionalPermanent", false),
+                                    syncedAtEpochMs = q.optLong("syncedAtEpochMs", 0L),
+                                    syncedAtText = q.optString("syncedAtText", "").take(40)
+                                )
+                            }
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveAccounts(accounts: List<MuseAccount>) {
+        val array = JSONArray()
+        accounts.forEach { account ->
+            array.put(
+                JSONObject().apply {
+                    put("id", account.id)
+                    put("label", account.label.take(40))
+                    put("status", account.status.name)
+                    put("accentId", account.accentId)
+                    put("lastOpenedText", account.lastOpenedText)
+                    put("targetUrl", account.targetUrl)
+                    put("openCount", account.openCount)
+                    put("totalSessionSeconds", account.totalSessionSeconds)
+                    put("lastOpenedEpochMs", account.lastOpenedEpochMs)
+                    if (!account.vmState.isNullOrBlank()) put("vmState", account.vmState)
+                    if (!account.vmName.isNullOrBlank()) put("vmName", account.vmName)
+                    put("sessionExpired", account.sessionExpired)
+                    put("unreadCount", account.unreadCount)
+                    put("pendingApprovalsCount", account.pendingApprovalsCount)
+                    if (account.scheduledTasks.isNotEmpty()) {
+                        put("scheduledTasks", JSONArray(account.scheduledTasks))
+                    }
+                    account.usageQuota?.let { quota ->
+                        put(
+                            "usageQuota",
+                            JSONObject().apply {
+                                put("planName", quota.planName)
+                                quota.weeklyUsedPercent?.let { put("weeklyUsedPercent", it) }
+                                put("weeklyResetText", quota.weeklyResetText)
+                                quota.additionalUsedPercent?.let { put("additionalUsedPercent", it) }
+                                put("additionalLeftText", quota.additionalLeftText)
+                                put("additionalPermanent", quota.additionalPermanent)
+                                put("syncedAtEpochMs", quota.syncedAtEpochMs)
+                                put("syncedAtText", quota.syncedAtText)
+                            }
+                        )
+                    }
+                }
+            )
+        }
+        prefs.edit().putString(KEY_ACCOUNTS, array.toString()).apply()
+    }
+
+    fun recordDailyOpen() {
+        val keyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val todayKey = keyFormat.format(Date())
+        val map = loadDailyMap().toMutableMap()
+        map[todayKey] = (map[todayKey] ?: 0) + 1
+        val validKeys = recentDayKeys(14).toSet()
+        val trimmed = JSONObject()
+        map.filterKeys { it in validKeys }.forEach { (k, v) -> trimmed.put(k, v) }
+        prefs.edit().putString(KEY_DAILY_OPENS, trimmed.toString()).apply()
+    }
+
+    fun loadRecentDailyActivity(days: Int = 7): List<DailyActivityPoint> {
+        val map = loadDailyMap()
+        val keyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val labelFormat = SimpleDateFormat("EE", Locale("id", "ID"))
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -(days - 1))
+        return buildList(days) {
+            repeat(days) {
+                val date = cal.time
+                add(
+                    DailyActivityPoint(
+                        dayLabel = labelFormat.format(date).replace(".", "").take(3),
+                        count = map[keyFormat.format(date)] ?: 0
+                    )
+                )
+                cal.add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+    }
+
+    private fun loadDailyMap(): Map<String, Int> {
+        val raw = prefs.getString(KEY_DAILY_OPENS, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, obj.optInt(key, 0))
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun recentDayKeys(days: Int): List<String> {
+        val keyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -(days - 1))
+        return buildList(days) {
+            repeat(days) {
+                add(keyFormat.format(cal.time))
+                cal.add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+    }
+
+    fun nextSuggestedLabel(accounts: List<MuseAccount>): String {
+        val existing = accounts.map { it.label.trim().lowercase(Locale.ROOT) }.toSet()
+        var index = 1
+        while (existing.contains("muse $index")) index++
+        return "Muse $index"
+    }
+
+    fun newProfileId(): String =
+        "muse_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+
+    fun formatOpenedTimestamp(): String {
+        val formatter = SimpleDateFormat("dd MMM, HH:mm", Locale("id", "ID"))
+        return "Dibuka ${formatter.format(Date())}"
+    }
+
+    fun formatSyncTimestamp(): String {
+        val formatter = SimpleDateFormat("dd MMM, HH:mm", Locale("id", "ID"))
+        return formatter.format(Date())
+    }
+
+    companion object {
+        private const val PREFS_NAME = "muse_multi_safe_accounts"
+        private const val KEY_ACCOUNTS = "accounts_json"
+        private const val KEY_DAILY_OPENS = "daily_opens_json"
+    }
+}
