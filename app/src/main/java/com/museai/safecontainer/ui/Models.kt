@@ -112,7 +112,7 @@ data class HomeTelemetry(
     val profileStorageBytes: Long = 0L,
     val deviceFreeGb: Float = 0f,
     val webViewVersion: String = "-",
-    val multiProfileSupported: Boolean = true,
+    val multiProfileSupported: Boolean = false,
     val warmWebViewCount: Int = 0,
     val cookieProfileCount: Int = 0,
     val museOnline: Boolean? = null,
