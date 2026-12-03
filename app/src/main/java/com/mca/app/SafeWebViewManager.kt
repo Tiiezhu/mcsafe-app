@@ -148,7 +148,7 @@ class SafeWebViewManager {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(0xFF060A07.toInt())
+            setBackgroundColor(0xFF0A1730.toInt())
             isVerticalScrollBarEnabled = true
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -172,6 +172,10 @@ class SafeWebViewManager {
                 allowContentAccess = false
                 mediaPlaybackRequiresUserGesture = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                // Safe Browsing aktif eksplisit (default-nya memang aktif,
+                // tapi dengan semua https di WebView ini adalah satu-satunya
+                // pelindung phishing/malware untuk tautan arbitrer).
+                safeBrowsingEnabled = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 setSupportZoom(true)
@@ -239,6 +243,22 @@ class SafeWebViewManager {
                     ).show()
                 }
 
+                // Safe Browsing: jangan pernah lanjut diam-diam ke situs
+                // yang ditandai berbahaya — kembali ke halaman aman.
+                override fun onSafeBrowsingHit(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    threatType: Int,
+                    callback: android.webkit.SafeBrowsingResponse?
+                ) {
+                    Toast.makeText(
+                        context,
+                        "Situs ini diblokir Safe Browsing (berbahaya).",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    callback?.backToSafety(false)
+                }
+
                 override fun onRenderProcessGone(
                     view: WebView?,
                     detail: RenderProcessGoneDetail?
@@ -260,6 +280,19 @@ class SafeWebViewManager {
                     fileChooserParams: FileChooserParams?
                 ): Boolean {
                     if (filePathCallback == null || fileChooserParams == null) return false
+                    // File chooser hanya dari halaman muse.ai (R4): situs
+                    // lain di WebView ini tidak boleh memicu pilih file.
+                    val host = runCatching {
+                        Uri.parse(webView?.url).host?.lowercase()
+                    }.getOrNull()
+                    if (host != MuseAccount.MUSE_HOST) {
+                        Toast.makeText(
+                            context,
+                            "Pilih file hanya tersedia di muse.ai.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return false
+                    }
                     return onShowFileChooser(filePathCallback, fileChooserParams)
                 }
             }
@@ -320,31 +353,33 @@ class SafeWebViewManager {
         mimeType: String
     ) {
         val uri = Uri.parse(url)
-        // HTTPS only, and only muse.ai (or a host the muse.ai page
-        // itself asked for — in that case no Cookie header at all).
+        // HTTPS only, dan HANYA dari muse.ai (R3): halaman lain di
+        // WebView ini tidak boleh memicu unduhan file arbitrer.
         if (uri.scheme?.lowercase() != "https") {
             Toast.makeText(context, "Unduhan hanya mendukung HTTPS.", Toast.LENGTH_SHORT).show()
             return
         }
         val toMuse = isMuseHost(uri.host)
+        if (!toMuse) {
+            Toast.makeText(context, "Unduhan hanya dari muse.ai.", Toast.LENGTH_SHORT).show()
+            return
+        }
         runCatching {
             val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
             // Cookie is attached ONLY when downloading from muse.ai
             // itself. Never to any other host.
-            val cookie = if (toMuse) {
-                if (isMultiProfileSupported) {
-                    runCatching { ProfileStore.getInstance().getProfile(profileId) }
-                        .getOrNull()?.cookieManager?.getCookie(url)
-                } else {
-                    CookieManager.getInstance().getCookie(url)
-                }
-            } else null
+            val cookie = if (isMultiProfileSupported) {
+                runCatching { ProfileStore.getInstance().getProfile(profileId) }
+                    .getOrNull()?.cookieManager?.getCookie(url)
+            } else {
+                CookieManager.getInstance().getCookie(url)
+            }
             val request = DownloadManager.Request(uri).apply {
                 setMimeType(mimeType)
                 if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
                 if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
                 setTitle(fileName)
-                setDescription("Mengunduh dari Muse AI")
+                setDescription("Mengunduh dari MCA App")
                 setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
@@ -410,22 +445,30 @@ class SafeWebViewManager {
      * beda dengan resetOrDeleteProfile yang menghapus semuanya.
      * Akun lain tidak kena, karena yang dibersihkan hanya cookie
      * dan storage profil ini.
+     *
+     * R1: removeAllCookies itu asinkron — muat ulang HANYA setelah
+     * callback-nya jalan, supaya halaman tidak sempat dimuat dengan
+     * cookie lama.
      */
     fun logoutAccount(accountId: String) {
         val webView = cachedWebViews[accountId] ?: return
+        val reload = { webView.loadUrl(MuseAccount.MUSE_BASE_URL) }
         if (isMultiProfileSupported) {
             val profile = runCatching {
                 ProfileStore.getInstance().getProfile(accountId)
             }.getOrNull()
-            profile?.cookieManager?.removeAllCookies(null)
-            profile?.cookieManager?.flush()
-            profile?.webStorage?.deleteAllData()
+            if (profile == null) {
+                reload()
+                return
+            }
+            profile.cookieManager.removeAllCookies { reload() }
+            profile.cookieManager.flush()
+            profile.webStorage?.deleteAllData()
         } else {
-            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().removeAllCookies { reload() }
             CookieManager.getInstance().flush()
             WebStorage.getInstance().deleteAllData()
         }
-        webView.loadUrl(MuseAccount.MUSE_BASE_URL)
     }
 
     fun resetOrDeleteProfile(profileId: String) {
@@ -463,10 +506,22 @@ class SafeWebViewManager {
      * Minimal bridge: quota numbers, a sync-failure signal, and generic
      * session status. No method returns a cookie or token, and no
      * method accepts or returns message content.
+     *
+     * H3: addJavascriptInterface itu per-WebView, bukan per-origin —
+     * halaman mana pun di WebView ini bisa memanggil bridge. Karena
+     * itu SETIAP method memeriksa dulu apakah WebView sedang di host
+     * muse.ai; dari host lain, panggilan diabaikan diam-diam.
      */
     private inner class SafeUsageBridge(private val accountId: String) {
+        private fun isOnMuseHost(): Boolean =
+            runCatching {
+                Uri.parse(cachedWebViews[accountId]?.url).host?.lowercase() ==
+                    MuseAccount.MUSE_HOST
+            }.getOrDefault(false)
+
         @JavascriptInterface
         fun onUsageParsed(jsonPayload: String, isManual: Boolean) {
+            if (!isOnMuseHost()) return
             val parsed = runCatching {
                 val obj = JSONObject(jsonPayload)
                 MuseUsageQuota(
@@ -489,6 +544,7 @@ class SafeWebViewManager {
 
         @JavascriptInterface
         fun onSyncFailed() {
+            if (!isOnMuseHost()) return
             val webView = cachedWebViews[accountId]
             if (webView != null) webView.post { syncFailedCallbacks[accountId]?.invoke(); Unit }
             else syncFailedCallbacks[accountId]?.invoke()
@@ -496,6 +552,7 @@ class SafeWebViewManager {
 
         @JavascriptInterface
         fun onSessionStatus(vmState: String?, vmName: String?, expired: Boolean) {
+            if (!isOnMuseHost()) return
             val cleanState = vmState?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
             val cleanName = vmName?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
             val webView = cachedWebViews[accountId]
@@ -507,6 +564,7 @@ class SafeWebViewManager {
         // counts, and no message text is ever passed to native code.
         @JavascriptInterface
         fun onIncomingMessage() {
+            if (!isOnMuseHost()) return
             val webView = cachedWebViews[accountId]
             val block: () -> Unit = { incomingMessageCallbacks[accountId]?.invoke(); Unit }
             if (webView != null) webView.post(block) else block()
@@ -514,6 +572,7 @@ class SafeWebViewManager {
 
         @JavascriptInterface
         fun onApprovalsUpdated(count: Int) {
+            if (!isOnMuseHost()) return
             val safe = count.coerceIn(0, 99)
             val webView = cachedWebViews[accountId]
             val block: () -> Unit = { approvalsCallbacks[accountId]?.invoke(safe); Unit }
@@ -522,6 +581,7 @@ class SafeWebViewManager {
 
         @JavascriptInterface
         fun onScheduledTasksUpdated(tasksJson: String) {
+            if (!isOnMuseHost()) return
             val list = runCatching {
                 val arr = org.json.JSONArray(tasksJson)
                 buildList(arr.length()) {
