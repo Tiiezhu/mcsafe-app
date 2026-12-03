@@ -66,7 +66,7 @@ bukan copy-paste kode repo tersebut — dengan hardening di bawah.
 | Baca isi pesan (preview 140 karakter) | ya | **tidak pernah** |
 | Fallback action ID hardcoded | `406cd44…` | **tidak ada** |
 | Cookie download ke host lain | dikirim | **hanya ke `muse.ai`** |
-| Host selain `muse.ai` | tetap di WebView | **dibuka di browser luar** |
+| Host selain `muse.ai` | tetap di WebView | **tetap di WebView (v1.0.6: allowlist memecahkan login)** |
 | Subdomain `*.muse.ai` di WebView | diizinkan | **hanya host persis `muse.ai`** |
 | ProGuard `-keep` paket aplikasi | diklaim, tapi APK berisi class satu huruf | **`-keep com.museai.safecontainer.**` |
 | Download | http/https | **https saja** |
