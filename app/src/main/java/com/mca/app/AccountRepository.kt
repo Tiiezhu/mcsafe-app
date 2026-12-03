@@ -37,7 +37,20 @@ class AccountRepository(context: Context) {
             saveAccounts(initial)
             return initial
         }
-        val raw = prefs.getString(KEY_ACCOUNTS, null) ?: return emptyList()
+        // S3: bila JSON utama korup, JANGAN kembalikan list kosong yang
+        // lalu tertimpa saat save berikutnya (daftar akun hilang).
+        // Coba cadangan terakhir yang baik, lalu pulihkan yang utama.
+        parseAccounts(prefs.getString(KEY_ACCOUNTS, null))?.let { return it }
+        parseAccounts(prefs.getString(KEY_ACCOUNTS_BACKUP, null))?.let { good ->
+            saveAccounts(good)
+            return good
+        }
+        return emptyList()
+    }
+
+    // Mengurai JSON akun; null bila korup (bukan list kosong).
+    private fun parseAccounts(raw: String?): List<MuseAccount>? {
+        if (raw == null) return null
         return runCatching {
             val array = JSONArray(raw)
             buildList(array.length()) {
@@ -53,7 +66,10 @@ class AccountRepository(context: Context) {
                             status = status,
                             accentId = obj.optString("accentId", AccentPreset.TEAL.id),
                             lastOpenedText = obj.optString("lastOpenedText", "Belum dibuka"),
-                            targetUrl = obj.optString("targetUrl", MuseAccount.MUSE_BASE_URL),
+                            // R2: targetUrl selalu muse.ai — nilai tersimpan
+                            // diabaikan supaya prefs yang dirusak tidak bisa
+                            // mengarahkan WebView sesi ke host phishing.
+                            targetUrl = MuseAccount.MUSE_BASE_URL,
                             openCount = obj.optInt("openCount", 0),
                             totalSessionSeconds = obj.optLong("totalSessionSeconds", 0L),
                             lastOpenedEpochMs = obj.optLong("lastOpenedEpochMs", 0L),
@@ -88,10 +104,18 @@ class AccountRepository(context: Context) {
                     )
                 }
             }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
     fun saveAccounts(accounts: List<MuseAccount>) {
+        // S3: simpan salinan terakhir yang baik sebagai cadangan SEBELUM
+        // menimpa — tapi hanya bila isi sekarang masih bisa diurai,
+        // supaya cadangan tidak ikut tertimpa data korup.
+        prefs.getString(KEY_ACCOUNTS, null)?.let { current ->
+            if (parseAccounts(current) != null) {
+                prefs.edit().putString(KEY_ACCOUNTS_BACKUP, current).apply()
+            }
+        }
         val array = JSONArray()
         accounts.forEach { account ->
             array.put(
@@ -255,8 +279,9 @@ class AccountRepository(context: Context) {
     fun parseImportedAccounts(json: String): List<Pair<String, String>> {
         return runCatching {
             val array = JSONArray(json)
-            buildList(array.length()) {
-                for (i in 0 until array.length()) {
+            // S3: maks 100 akun per impor.
+            buildList(minOf(array.length(), 100)) {
+                for (i in 0 until minOf(array.length(), 100)) {
                     val obj = array.getJSONObject(i)
                     val label = obj.optString("label", "").trim().take(40)
                     if (label.isEmpty()) continue
@@ -280,6 +305,7 @@ class AccountRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "muse_multi_safe_accounts"
         private const val KEY_ACCOUNTS = "accounts_json"
+        private const val KEY_ACCOUNTS_BACKUP = "accounts_json_backup"
         private const val KEY_DAILY_OPENS = "daily_opens_json"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val KEY_QUOTA_WARNED_PREFIX = "quota_warned_"
