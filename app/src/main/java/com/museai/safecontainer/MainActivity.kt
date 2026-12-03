@@ -138,6 +138,12 @@ class MainActivity : ComponentActivity() {
                     WebViewWorkspaceScreen(
                         activeAccount = activeAccount,
                         allAccounts = accounts,
+                        // Dibaca saat komposisi (bukan ditulis saat
+                        // komposisi): nilai tampil begitu ada
+                        // rekomposisi, mis. saat progres loading berubah.
+                        boundProfileName = { accountId ->
+                            webViewManager.boundProfileName(accountId)
+                        },
                         renderEpoch = webViewRenderEpoch,
                         webViewFactory = { context, account, onProgressChanged ->
                             webViewManager.setAccountEventCallbacks(
