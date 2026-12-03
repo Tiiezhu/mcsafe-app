@@ -31,6 +31,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 fun WebViewWorkspaceScreen(
     activeAccount: MuseAccount,
     allAccounts: List<MuseAccount>,
+    boundProfileName: (String) -> String?,
     renderEpoch: Int,
     webViewFactory: (Context, MuseAccount, (Int) -> Unit) -> WebView,
     onBackToAccounts: () -> Unit,
@@ -54,6 +55,14 @@ fun WebViewWorkspaceScreen(
             TextButton(onClick = { showSwitcher = !showSwitcher }) { Text("Ganti Akun") }
             TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text("Sync Kuota") }
         }
+        // Diagnostik v1.0.5: profil yang BENAR-BENAR terikat ke WebView
+        // yang tampil. Harus sama dengan id akun di atas. Bila beda,
+        // yang tampil adalah WebView akun lain. Bila sama tapi sesi
+        // tetap akun lama, berarti penyimpanan profil berbagi.
+        Text(
+            "Akun: ${activeAccount.id} • Profil WebView: ${boundProfileName(activeAccount.id) ?: "belum terikat"}",
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+        )
         if (progress in 1..99) {
             LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
         }
