@@ -44,6 +44,14 @@ dipertimbangkan:
 - Tidak menyimpan token, cookie, atau isi chat di
   SharedPreferences — hanya label, status, persentase kuota,
   dan hitungan generik.
+- **Kunci aplikasi (v1.0.8, opt-in)** memakai BiometricPrompt
+  sistem: sidik jari / PIN diverifikasi Android, aplikasi tidak
+  pernah menerima atau menyimpan data biometrik. Kunci ini
+  melindungi dari orang yang memegang HP, bukan dari pemilik
+  HP yang dipaksa membuka — itu di luar jangkauan aplikasi mana pun.
+- **Ekspor akun (v1.0.8)** hanya berisi nama + warna aksen.
+  File ekspor tidak berisi sesi login, cookie, atau token; akun
+  impor mendapat id profil baru dan harus login ulang.
 - Tidak memakai fallback action ID hardcoded untuk
   `fetchSubscriptionAction`. Kalau discovery dinamis gagal,
   sync gagal secara terlihat (`onSyncFailed`).
