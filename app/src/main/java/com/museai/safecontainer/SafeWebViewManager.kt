@@ -84,6 +84,20 @@ class SafeWebViewManager {
     val warmAccountIds: Set<String>
         get() = cachedWebViews.keys.toSet()
 
+    /**
+     * Nama profil yang benar-benar terikat ke WebView akun ini
+     * (via WebViewCompat.getProfile). Diagnostik v1.0.5: bila yang
+     * tampil di header bukan id akun yang dibuka, berarti WebView
+     * yang tampil adalah WebView akun lain (bug ganti akun) — bukan
+     * soal cookie. Bila namanya cocok tapi sesinya tetap akun lama,
+     * berarti penyimpanan profil berbagi (bug isolasi).
+     */
+    fun boundProfileName(accountId: String): String? {
+        if (!isMultiProfileSupported) return null
+        val webView = cachedWebViews[accountId] ?: return null
+        return runCatching { WebViewCompat.getProfile(webView).name }.getOrNull()
+    }
+
     val warmCount: Int
         get() = cachedWebViews.size
 
