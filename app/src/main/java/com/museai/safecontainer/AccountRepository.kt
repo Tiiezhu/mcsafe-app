@@ -211,9 +211,77 @@ class AccountRepository(context: Context) {
         return formatter.format(Date())
     }
 
+    // ---- Kunci aplikasi (v1.0.8) ----
+    // Hanya flag on/off. Sidik jari / PIN tidak pernah disimpan di sini;
+    // verifikasi dilakukan sistem Android (BiometricPrompt).
+    fun isAppLockEnabled(): Boolean = prefs.getBoolean(KEY_APP_LOCK, false)
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_APP_LOCK, enabled).apply()
+    }
+
+    // ---- Peringatan kuota menipis (v1.0.8) ----
+    // Persen terakhir yang sudah diperingatkan, per akun dan per jenis
+    // kuota ("weekly"/"additional"). Dipakai agar notifikasi tidak
+    // berulang pada angka yang sama; naik lagi tiap +5%.
+    fun lastQuotaWarnedPercent(accountId: String, kind: String): Int? {
+        val value = prefs.getInt(KEY_QUOTA_WARNED_PREFIX + accountId + "_" + kind, -1)
+        return value.takeIf { it in 0..100 }
+    }
+
+    fun setQuotaWarnedPercent(accountId: String, kind: String, percent: Int) {
+        prefs.edit()
+            .putInt(KEY_QUOTA_WARNED_PREFIX + accountId + "_" + kind, percent.coerceIn(0, 100))
+            .apply()
+    }
+
+    // ---- Ekspor / impor daftar akun (v1.0.8) ----
+    // HANYA nama + warna aksen yang diekspor. Id profil dibuat baru
+    // saat impor, dan sesi login TIDAK ikut — akun impor harus login
+    // ulang. Tidak ada cookie, token, kuota, atau isi chat di file ini.
+    fun exportAccountsJson(accounts: List<MuseAccount>): String {
+        val array = JSONArray()
+        accounts.forEach { account ->
+            array.put(
+                JSONObject().apply {
+                    put("label", account.label.take(40))
+                    put("accentId", account.accentId)
+                }
+            )
+        }
+        return array.toString()
+    }
+
+    fun parseImportedAccounts(json: String): List<Pair<String, String>> {
+        return runCatching {
+            val array = JSONArray(json)
+            buildList(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val label = obj.optString("label", "").trim().take(40)
+                    if (label.isEmpty()) continue
+                    val accentId = obj.optString("accentId", AccentPreset.TEAL.id)
+                        .takeIf { id -> AccentPreset.entries.any { it.id == id } }
+                        ?: AccentPreset.TEAL.id
+                    add(label to accentId)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    // ---- Hapus semua data (v1.0.8) ----
+    // Menghapus SELURUH isi SharedPreferences aplikasi ini: akun,
+    // aktivitas harian, flag kunci, dan catatan peringatan kuota.
+    // Profil WebView (cookie/storage) dihapus terpisah oleh pemanggil.
+    fun clearAll() {
+        prefs.edit().clear().apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "muse_multi_safe_accounts"
         private const val KEY_ACCOUNTS = "accounts_json"
         private const val KEY_DAILY_OPENS = "daily_opens_json"
+        private const val KEY_APP_LOCK = "app_lock_enabled"
+        private const val KEY_QUOTA_WARNED_PREFIX = "quota_warned_"
     }
 }
