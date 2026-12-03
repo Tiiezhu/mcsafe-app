@@ -1,12 +1,12 @@
-# muse.ai clone app
+# MCA App
 
-**muse.ai clone app** (`com.museai.safecontainer`) adalah pengganti
+**MCA App** (`com.mca.app`) adalah pengganti
 clean-room untuk Muse Multi — container multi-akun Android (Kotlin +
 Jetpack Compose) untuk `https://muse.ai`, dengan isolasi sesi penuh
 per profil via `androidx.webkit` (`ProfileStore` &
 `WebViewCompat.setProfile`).
 
-> **Versi:** `1.1.0-safe` (`versionCode 3`)
+> **Versi:** `1.2.0-safe` (`versionCode 4`)
 >
 > **Pernyataan jujur: TIDAK ADA jaminan keamanan 100%.** Yang
 > dijamin di sini adalah **transparansi**: source lengkap bisa
@@ -83,7 +83,7 @@ bukan copy-paste kode repo tersebut — dengan hardening di bawah.
 | Cookie download ke host lain | dikirim | **hanya ke `muse.ai`** |
 | Host selain `muse.ai` | tetap di WebView | **tetap di WebView (v1.0.6: allowlist memecahkan login)** |
 | Subdomain `*.muse.ai` di WebView | diizinkan | **hanya host persis `muse.ai`** |
-| ProGuard `-keep` paket aplikasi | diklaim, tapi APK berisi class satu huruf | **`-keep com.museai.safecontainer.**` |
+| ProGuard `-keep` paket aplikasi | diklaim, tapi APK berisi class satu huruf | **`-keep com.mca.app.**` |
 | Download | http/https | **https saja** |
 
 ## Cara build
@@ -118,10 +118,10 @@ cp keystore.properties.example keystore.properties
 # Output: app/build/outputs/apk/release/app-release.apk
 ```
 
-**Status build di VM ini: BELUM BERHASIL — tidak ada JDK maupun
-Android SDK di VM** (`java: command not found`, tidak ada
-`$ANDROID_HOME`, tidak ada `sdkmanager`/`gradle`). Build harus
-dilakukan di mesin kamu (Android Studio) atau di CI. Jangan klaim
+**Status build di VM ini: build lokal tidak bisa — tidak ada JDK
+maupun Android SDK di VM** (`java: command not found`). Build
+dilakukan lewat GitHub Actions (workflow `Build APK` untuk debug
+dan `Build Release APK` untuk rilis bertanda tangan). Jangan klaim
 APK dari repo ini sudah terverifikasi sebelum ada build yang
 berhasil dan dibandingkan dengan source.
 
@@ -132,11 +132,11 @@ berhasil dan dibandingkan dengan source.
    kecuali komentar (tidak ada URL http).
 3. `grep -rE "AIza|AKIA|ghp_|sk-|eyJ" app/src/main` — harus kosong.
 4. Bandingkan APK hasil build sendiri dengan source: package
-   `com.museai.safecontainer`, versionCode 1, izin hanya
+   `com.mca.app`, versionCode 4, izin hanya
    `INTERNET` + `POST_NOTIFICATIONS`, dan class di paket aplikasi
    tidak boleh satu huruf (ProGuard `-keep`).
 5. Jangan pernah pasang APK dari pihak ketiga yang mengaku
-   "muse.ai clone app" — build sendiri dari source ini.
+   "MCA App" — build sendiri dari source ini.
 
 ## Model yang dipakai saat membangun repo ini
 
@@ -165,7 +165,7 @@ berhasil dan dibandingkan dengan source.
 app/src/main/
 ├── AndroidManifest.xml
 ├── proguard-rules.pro
-├── java/com/museai/safecontainer/
+├── java/com/mca/app/
 │   ├── MainActivity.kt
 │   ├── SafeWebViewManager.kt      # WebView pool + quota JS + bridge
 │   ├── MuseNotificationHelper.kt  # notifikasi generik saja
