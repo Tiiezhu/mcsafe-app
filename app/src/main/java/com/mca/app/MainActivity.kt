@@ -12,6 +12,7 @@ import android.view.Display
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.widget.Toast
+import java.security.MessageDigest
 import androidx.activity.compose.setContent
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,10 +85,17 @@ class MainActivity : FragmentActivity() {
     ) { uri ->
         if (uri == null) return@registerForActivityResult
         runCatching {
-            val json = contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader().readText()
-            } ?: return@registerForActivityResult
-            importAccounts(json)
+            // S3: batasi ukuran file impor (maks 1 MB) supaya file
+            // raksasa tidak membuat aplikasi macet/kehabisan memori.
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: return@registerForActivityResult
+            if (bytes.size > MAX_IMPORT_BYTES) {
+                Toast.makeText(
+                    this, "File impor terlalu besar (maks 1 MB).", Toast.LENGTH_SHORT
+                ).show()
+                return@registerForActivityResult
+            }
+            importAccounts(bytes.toString(Charsets.UTF_8))
         }.onFailure {
             Toast.makeText(this, "Gagal membaca file impor.", Toast.LENGTH_SHORT).show()
         }
@@ -115,10 +123,30 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         private const val LOCK_GRACE_MS = 30_000L
+        // Sidik jari SHA-256 sertifikat keystore rilis (S2). Ini BUKAN
+        // rahasia — sidik jari sertifikat itu publik. Debug build
+        // dilewati (BuildConfig.DEBUG) karena memakai debug keystore.
+        private const val EXPECTED_RELEASE_CERT_SHA256 =
+            "9D:8F:EA:93:07:E6:C3:CE:3C:8B:C4:AA:B6:02:A7:6F:17:43:BA:E4:F1:51:4F:7A:53:B2:58:D9:44:69:C0:BC"
+        private const val MAX_IMPORT_BYTES = 1_048_576
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Anti-repackaging (S2, v1.2.1): build rilis harus ditandatangani
+        // keystore resmi. Bila tidak cocok, beri peringatan dan keluar.
+        // Jujur saja: cek di source publik mudah di-patch penyerang
+        // serius, jadi ini hanya menghentikan repackaging kasual;
+        // mitigasi nyata adalah distribusi (build sendiri dari source).
+        if (!verifyReleaseSignature()) {
+            Toast.makeText(
+                this,
+                "Tanda tangan aplikasi tidak cocok — ini bukan MCA App resmi.",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
         enableHighRefreshRate()
         configureSystemBars(isHome = true)
         accountRepository = AccountRepository(this)
@@ -169,7 +197,20 @@ class MainActivity : FragmentActivity() {
                         onFilterSelected = { selectedFilter = it },
                         onRefreshTelemetry = { refreshTelemetry(probeNetwork = true, checkCookies = true) },
                         onOpenAccount = { target -> openAccount(target) },
-                        onAddAccountClick = { showAddSheet = true },
+                        onAddAccountClick = {
+                            // H1: mode satu akun bila WebView tidak mendukung
+                            // multi-profile — akun ke-2 akan berbagi cookie
+                            // dengan akun pertama (sesi ketukar).
+                            if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
+                                Toast.makeText(
+                                    this,
+                                    "WebView perangkat ini tidak mendukung multi-profil — hanya 1 akun yang bisa dipakai di sini.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                showAddSheet = true
+                            }
+                        },
                         onRenameAccount = { target, newLabel -> renameAccount(target, newLabel) },
                         onResetSession = { target -> resetAccountSession(target) },
                         onDeleteAccount = { target -> deleteAccount(target) },
@@ -178,7 +219,7 @@ class MainActivity : FragmentActivity() {
                         appLockEnabled = appLockEnabled,
                         onAppLockToggle = { enabled -> toggleAppLock(enabled) },
                         onExportAccounts = {
-                            exportAccountsLauncher.launch("muse-multi-safe-akun.json")
+                            exportAccountsLauncher.launch("mca-app-akun.json")
                         },
                         onImportAccounts = {
                             importAccountsLauncher.launch(arrayOf("application/json"))
@@ -308,6 +349,32 @@ class MainActivity : FragmentActivity() {
         super.onPause()
     }
 
+    // ---- Anti-repackaging (S2, v1.2.1) ----
+    private fun verifyReleaseSignature(): Boolean {
+        if (BuildConfig.DEBUG) return true
+        return runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageManager.getPackageInfo(
+                    packageName, PackageManager.GET_SIGNING_CERTIFICATES
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+            }
+            val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures
+            } ?: return false
+            val digest = MessageDigest.getInstance("SHA-256")
+            certs.any { cert ->
+                digest.digest(cert.toByteArray())
+                    .joinToString(":") { "%02X".format(it) } == EXPECTED_RELEASE_CERT_SHA256
+            }
+        }.getOrDefault(false)
+    }
+
     // ---- Kunci aplikasi (v1.0.8) ----
     private fun promptUnlock() {
         AppLockHelper.prompt(this) { success ->
@@ -317,9 +384,19 @@ class MainActivity : FragmentActivity() {
 
     private fun toggleAppLock(enabled: Boolean) {
         if (!enabled) {
-            appLockEnabled = false
-            accountRepository.setAppLockEnabled(false)
-            Toast.makeText(this, "Kunci aplikasi nonaktif.", Toast.LENGTH_SHORT).show()
+            // S1: mematikan kunci WAJIB autentikasi dulu — kalau tidak,
+            // siapa pun yang memegang HP yang sudah terbuka bisa
+            // mematikannya dari tab Monitor.
+            AppLockHelper.prompt(this) { success ->
+                if (!success) {
+                    Toast.makeText(this, "Kunci tetap aktif.", Toast.LENGTH_SHORT).show()
+                    return@prompt
+                }
+                appLockEnabled = false
+                isUnlocked = true
+                accountRepository.setAppLockEnabled(false)
+                Toast.makeText(this, "Kunci aplikasi nonaktif.", Toast.LENGTH_SHORT).show()
+            }
             return
         }
         if (!AppLockHelper.canAuthenticate(this)) {
@@ -341,6 +418,17 @@ class MainActivity : FragmentActivity() {
     // supaya tidak bentrok dengan profil WebView yang sudah ada.
     private fun importAccounts(json: String) {
         val parsed = accountRepository.parseImportedAccounts(json)
+        // H1: mode satu akun bila WebView tidak mendukung multi-profile.
+        if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty() &&
+            parsed.isNotEmpty()
+        ) {
+            Toast.makeText(
+                this,
+                "WebView perangkat ini tidak mendukung multi-profil — impor dibatalkan, hanya 1 akun yang bisa dipakai di sini.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         val existingLabels = accounts.map { it.label.trim().lowercase() }.toSet()
         val fresh = parsed.filterNot { (label, _) -> label.lowercase() in existingLabels }
         val created = fresh.map { (label, accentId) ->
@@ -436,16 +524,16 @@ class MainActivity : FragmentActivity() {
     @Suppress("DEPRECATION")
     private fun configureSystemBars(isHome: Boolean) {
         if (isHome) {
-            window.statusBarColor = 0xFF2A7566.toInt()
-            window.navigationBarColor = 0xFFFAF4DF.toInt()
+            window.statusBarColor = 0xFF2B6BFF.toInt()
+            window.navigationBarColor = 0xFFDBEAFF.toInt()
             WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = true
             }
         } else {
-            val obsidian = 0xFF060A07.toInt()
-            window.statusBarColor = obsidian
-            window.navigationBarColor = obsidian
+            val navy = 0xFF0A1730.toInt()
+            window.statusBarColor = navy
+            window.navigationBarColor = navy
             WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = false
