@@ -39,8 +39,11 @@ import org.json.JSONObject
  *   fallback action id.
  * - Downloads: https only, and the session Cookie header is sent
  *   ONLY to muse.ai itself, never to another host.
- * - External hosts open in the system browser, not in the logged-in
- *   WebView.
+ * - v1.0.6: all https navigations stay in the WebView (like the
+ *   original app). The host allowlist (v1.0.0/v1.0.1) broke login:
+ *   muse.ai's logged-out flow redirects to hosts outside the list,
+ *   so "Buka" opened the external browser and the in-app WebView
+ *   stayed empty. Quota JS is still injected only on muse.ai.
  */
 class SafeWebViewManager {
     private val cachedWebViews = LinkedHashMap<String, WebView>(4, 0.75f, true)
@@ -195,16 +198,23 @@ class SafeWebViewManager {
                     request: WebResourceRequest?
                 ): Boolean {
                     val uri = request?.url ?: return false
-                    // muse.ai + host login resmi (Google/Apple/Meta) tetap
-                    // di dalam WebView, kalau tidak login tidak akan pernah
-                    // kembali ke sesi WebView (cookie login selesai di
-                    // browser luar). Host lain tetap dibuka di browser luar,
-                    // jadi link sembarang tidak bisa jalan di sesi login.
-                    // JS kuota tetap HANYA disuntik di muse.ai (lihat
-                    // onPageFinished), bukan di host login ini.
-                    if (uri.scheme?.lowercase() == "https" &&
-                        (isMuseHost(uri.host) || isAuthHost(uri.host))
-                    ) return false
+                    // v1.0.6: SEMUA https tetap di dalam WebView. Pendekatan
+                    // allowlist (v1.0.0: hanya muse.ai; v1.0.1: + host login
+                    // Google/Apple/Meta) GAGAL di praktik: alur login
+                    // muse.ai saat belum login me-redirect ke host di luar
+                    // daftar, sehingga "Buka" malah membuka browser luar
+                    // dan WebView di aplikasi tetap kosong — login tidak
+                    // pernah bisa selesai di dalam aplikasi. Ini sama
+                    // dengan perilaku aplikasi aslinya. Yang tetap dijaga:
+                    // JS kuota HANYA disuntik di muse.ai (onPageFinished),
+                    // bridge hanya menulis angka kuota/hitungan (tidak ada
+                    // method yang mengembalikan cookie/token), dan unduhan
+                    // hanya mengirim Cookie ke muse.ai. Trade-off: tautan
+                    // di dalam chat yang mengarah ke situs lain kini
+                    // terbuka di WebView yang sama — jangan login ke
+                    // layanan lain dari tautan chat; pakai browser luar
+                    // untuk itu.
+                    if (uri.scheme?.lowercase() == "https") return false
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                     }
@@ -287,30 +297,6 @@ class SafeWebViewManager {
     private fun isMuseHost(host: String?): Boolean {
         if (host == null) return false
         return host.lowercase() == MuseAccount.MUSE_HOST
-    }
-
-    // Host login resmi muse.ai. Daftar ini sengaja kecil dan eksplisit:
-    // Google (Continue with Google), Apple (Sign in with Apple),
-    // Facebook/Meta (Meta account). Tanpa ini, halaman login yang
-    // redirect ke host tersebut akan terbuka di browser luar dan
-    // sesinya tidak pernah kembali ke WebView — user tidak bisa login.
-    // Trade-off yang dicatat di SECURITY.md: host login ini ikut
-    // berbagi cookie WebView selama proses login, tapi JS kuota dan
-    // bridge TIDAK pernah disuntik/dipakai di luar muse.ai.
-    private fun isAuthHost(host: String?): Boolean {
-        if (host == null) return false
-        val h = host.lowercase()
-        return h == "accounts.google.com" ||
-            h.endsWith(".google.com") ||
-            h == "accounts.googleusercontent.com" ||
-            h.endsWith(".googleusercontent.com") ||
-            h == "gstatic.com" ||
-            h.endsWith(".gstatic.com") ||
-            h == "appleid.apple.com" ||
-            h == "facebook.com" ||
-            h.endsWith(".facebook.com") ||
-            h == "meta.com" ||
-            h.endsWith(".meta.com")
     }
 
     private fun configureIsolatedProfile(webView: WebView, profileId: String) {
