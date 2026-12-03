@@ -1,10 +1,12 @@
 package com.museai.safecontainer.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,8 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.museai.safecontainer.BuildConfig
+import com.museai.safecontainer.R
 
 @Composable
 fun AccountSwitcherScreen(
@@ -52,7 +56,12 @@ fun AccountSwitcherScreen(
     onWipeAllData: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Muse Multi Safe", style = MaterialTheme.typography.headlineMedium)
+        // Logo utuh kiriman user (huruf M + nama aplikasi).
+        Image(
+            painter = painterResource(id = R.drawable.logo_full),
+            contentDescription = "Logo muse.ai clone app",
+            modifier = Modifier.height(72.dp)
+        )
         Text(
             "Kuota tersinkron hanya bila kamu minta (opt-in). " +
                 "Isi chat tidak pernah dibaca atau disimpan.",
