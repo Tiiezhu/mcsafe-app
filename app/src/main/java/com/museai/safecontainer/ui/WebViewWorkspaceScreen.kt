@@ -74,9 +74,17 @@ fun WebViewWorkspaceScreen(
             TextButton(onClick = { onWebAction("hatch-dock-more") }) { Text("Settings") }
         }
         Box(modifier = Modifier.fillMaxSize()) {
-            // key(renderEpoch): a renderer crash bumps the epoch and
-            // the WebView is recreated from scratch by the factory.
-            androidx.compose.runtime.key(renderEpoch) {
+            // key(activeAccount.id, renderEpoch): WAJIB kunci pada id akun.
+            // Sebelumnya hanya renderEpoch — factory AndroidView hanya
+            // dipanggil sekali saat pertama masuk komposisi, jadi saat
+            // ganti akun, factory TIDAK dipanggil lagi dan WebView akun
+            // lama tetap tampil (login "nyambung ke akun lama") padahal
+            // label header sudah ganti. Dengan kunci id akun, ganti akun
+            // membuat ulang AndroidView lewat factory, dan
+            // getOrCreateWebView mengembalikan WebView akun itu (yang
+            // sudah di-cache, sesinya tetap terjaga). Renderer crash
+            // tetap membuat ulang lewat renderEpoch seperti sebelumnya.
+            androidx.compose.runtime.key(activeAccount.id, renderEpoch) {
                 AndroidView(
                     factory = { context ->
                         webViewFactory(context, activeAccount) { progress = it }
