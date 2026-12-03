@@ -1,4 +1,4 @@
-# SECURITY.md — muse.ai clone app
+# SECURITY.md — MCA App
 
 ## Model ancaman
 
@@ -112,7 +112,7 @@ dipertimbangkan:
 - [ ] Download: skema `https` saja; `Cookie` hanya bila host
       persis `muse.ai`.
 - [ ] `proguard-rules.pro` memuat
-      `-keep class com.museai.safecontainer.**`.
+      `-keep class com.mca.app.**`.
 - [ ] Build dari source ini dan bandingkan: package, version,
       izin, dan daftar class dengan source.
 - [ ] Tidak ada file `.jks`, `keystore.properties`, `.apk`,
