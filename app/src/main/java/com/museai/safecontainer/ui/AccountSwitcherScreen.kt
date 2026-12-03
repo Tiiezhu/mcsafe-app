@@ -8,15 +8,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.museai.safecontainer.BuildConfig
 
 @Composable
 fun AccountSwitcherScreen(
@@ -36,7 +44,12 @@ fun AccountSwitcherScreen(
     onResetSession: (MuseAccount) -> Unit,
     onDeleteAccount: (MuseAccount) -> Unit,
     onCloseWarmTab: (MuseAccount) -> Unit,
-    onCloseAllWarmTabs: () -> Unit
+    onCloseAllWarmTabs: () -> Unit,
+    appLockEnabled: Boolean,
+    onAppLockToggle: (Boolean) -> Unit,
+    onExportAccounts: () -> Unit,
+    onImportAccounts: () -> Unit,
+    onWipeAllData: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Muse Multi Safe", style = MaterialTheme.typography.headlineMedium)
@@ -86,6 +99,15 @@ fun AccountSwitcherScreen(
                                 account.usageQuota?.let { q ->
                                     q.weeklyUsedPercent?.let { Text("Weekly: $it% terpakai") }
                                     q.additionalUsedPercent?.let { Text("Additional: $it% terpakai") }
+                                    // Peringatan kuota menipis (v1.0.8).
+                                    val lowWeekly = (q.weeklyUsedPercent ?: 0) >= 80
+                                    val lowAdditional = (q.additionalUsedPercent ?: 0) >= 80
+                                    if (lowWeekly || lowAdditional) {
+                                        Text(
+                                            "Kuota menipis!",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
                                 if (account.sessionExpired) {
                                     Text("Sesi kedaluwarsa", color = MaterialTheme.colorScheme.error)
@@ -110,7 +132,16 @@ fun AccountSwitcherScreen(
                     Text("Tambah Akun")
                 }
             }
-            HomeTab.MONITOR -> MonitorPage(telemetry = telemetry, accounts = accounts, onRefreshTelemetry = onRefreshTelemetry)
+            HomeTab.MONITOR -> MonitorPage(
+                telemetry = telemetry,
+                accounts = accounts,
+                onRefreshTelemetry = onRefreshTelemetry,
+                appLockEnabled = appLockEnabled,
+                onAppLockToggle = onAppLockToggle,
+                onExportAccounts = onExportAccounts,
+                onImportAccounts = onImportAccounts,
+                onWipeAllData = onWipeAllData
+            )
             HomeTab.SESSIONS -> SessionsPage(
                 accounts = accounts,
                 warmAccountIds = warmAccountIds,
@@ -126,10 +157,17 @@ fun AccountSwitcherScreen(
 fun MonitorPage(
     telemetry: HomeTelemetry,
     accounts: List<MuseAccount>,
-    onRefreshTelemetry: () -> Unit
+    onRefreshTelemetry: () -> Unit,
+    appLockEnabled: Boolean,
+    onAppLockToggle: (Boolean) -> Unit,
+    onExportAccounts: () -> Unit,
+    onImportAccounts: () -> Unit,
+    onWipeAllData: () -> Unit
 ) {
+    var showWipeConfirm by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Monitor", style = MaterialTheme.typography.titleLarge)
+        Text("Versi aplikasi: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         Text("RAM: ${"%.1f".format(telemetry.deviceRamUsedGb)} / ${"%.1f".format(telemetry.deviceRamTotalGb)} GB (${telemetry.deviceRamPercent}%)")
         Text("Heap aplikasi: ${telemetry.appHeapUsedMb} / ${telemetry.appHeapMaxMb} MB")
         Text("WebView: ${telemetry.webViewVersion}")
@@ -145,6 +183,51 @@ fun MonitorPage(
         accounts.forEach { account ->
             Text("${account.label}: ${account.scheduledTasks.size} tugas terjadwal")
             account.scheduledTasks.take(5).forEach { Text("• $it") }
+        }
+        Text("Pengaturan", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Kunci aplikasi (sidik jari / PIN)")
+            Switch(checked = appLockEnabled, onCheckedChange = onAppLockToggle)
+        }
+        Text(
+            "Bila aktif, aplikasi meminta verifikasi perangkat setiap dibuka dan setelah dijeda lebih dari 30 detik.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onExportAccounts) { Text("Ekspor Akun") }
+            Button(onClick = onImportAccounts) { Text("Impor Akun") }
+        }
+        Text(
+            "Ekspor hanya menyimpan nama dan warna akun — sesi login tidak ikut, jadi akun impor harus login ulang.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        TextButton(onClick = { showWipeConfirm = true }) {
+            Text("Hapus Semua Data", color = MaterialTheme.colorScheme.error)
+        }
+        if (showWipeConfirm) {
+            AlertDialog(
+                onDismissRequest = { showWipeConfirm = false },
+                title = { Text("Hapus semua data?") },
+                text = {
+                    Text(
+                        "Semua akun, sesi login, kuota tersimpan, dan pengaturan akan dihapus. " +
+                            "Tindakan ini tidak bisa dibatalkan."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showWipeConfirm = false
+                        onWipeAllData()
+                    }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showWipeConfirm = false }) { Text("Batal") }
+                }
+            )
         }
     }
 }
