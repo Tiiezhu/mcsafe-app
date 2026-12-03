@@ -1,7 +1,6 @@
 package com.mca.app.ui
 
 import android.provider.Settings
-import androidx.compose.animation.core.FastOutSlowEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -76,7 +75,8 @@ fun MascotStage(modifier: Modifier = Modifier) {
             initialValue = -14f,
             targetValue = 14f,
             animationSpec = infiniteRepeatable(
-                animation = tween(3600, easing = FastOutSlowEasing),
+                // tween() tanpa easing memakai easing bawaan.
+                animation = tween(3600),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "rotY"
@@ -85,7 +85,7 @@ fun MascotStage(modifier: Modifier = Modifier) {
             initialValue = 7f,
             targetValue = -7f,
             animationSpec = infiniteRepeatable(
-                animation = tween(4200, easing = FastOutSlowEasing),
+                animation = tween(4200),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "rotX"
@@ -94,7 +94,7 @@ fun MascotStage(modifier: Modifier = Modifier) {
             initialValue = -9f,
             targetValue = 9f,
             animationSpec = infiniteRepeatable(
-                animation = tween(2400, easing = FastOutSlowEasing),
+                animation = tween(2400),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "floatY"
