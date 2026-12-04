@@ -1,11 +1,32 @@
 name: Build Release APK
 
+# Signed release build. Run manually from the Actions tab.
+# Requires 4 secrets in the repo (Settings > Secrets and variables > Actions):
+#   KEYSTORE_ENC_PASSWORD — AES-256 passphrase to unlock
+#     keystore.jks.enc.b64, which is committed to the repo (the
+#     encrypted file is useless without this passphrase)
+#   KEYSTORE_PASSWORD     — keystore password
+#   KEY_ALIAS             — key alias inside the keystore
+#   KEY_PASSWORD          — key password
+# The keystore was created with keytool -genkeypair (RSA 2048,
+# validity 10000 days); its alias is the value stored in the
+# KEY_ALIAS secret. Without all four secrets, this workflow
+# fails with a clear message.
+# The release build enables minify + shrinkResources (see
+# app/build.gradle.kts), so the APK is smaller than the debug one.
+# A GitHub Release is published from the release APK (tag
+# v<versionName>, read from app/build.gradle.kts). Re-running is
+# safe: an existing release with the same tag is skipped,
+# not recreated.
+
 on:
   workflow_dispatch:
 
 jobs:
   build-release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -28,7 +49,7 @@ jobs:
       - name: Check signing secrets
         run: |
           for v in KEYSTORE_ENC_PASSWORD KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            if [ -z "${!v}" ]; then echo "Secret $v belum diisi (Settings > Secrets and variables > Actions)."; exit 1; fi
+            if [ -z "${!v}" ]; then echo "Secret $v is not set (Settings > Secrets and variables > Actions)."; exit 1; fi
           done
         env:
           KEYSTORE_ENC_PASSWORD: ${{ secrets.KEYSTORE_ENC_PASSWORD }}
@@ -38,6 +59,13 @@ jobs:
 
       - name: Restore keystore and properties
         run: |
+          # The keystore is NOT stored as a base64 secret — a 3536-char
+          # value was once truncated to 3051 chars when pasted through
+          # the web UI (run #2), so decoding always failed.
+          # Instead, the AES-256-CBC (PBKDF2) encrypted file is
+          # committed to the repo as keystore.jks.enc.b64; only its
+          # short passphrase is stored as a secret.
+          # The encrypted file is useless without the passphrase.
           base64 -d keystore.jks.enc.b64 > keystore.jks.enc
           openssl enc -d -aes-256-cbc -pbkdf2 -in keystore.jks.enc -out keystore.jks -pass "pass:$KEYSTORE_ENC_PASSWORD"
           ls -l keystore.jks
@@ -60,6 +88,18 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: muse-multi-safe-release
+          name: mcsafe-release
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping."
+          else
+            gh release create "$TAG" --title "MCSafe App $TAG" --notes "See CHANGELOG.md for details." app/build/outputs/apk/release/app-release.apk
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
