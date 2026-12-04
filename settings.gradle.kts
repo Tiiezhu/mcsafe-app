@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "muse-multi-safe"
+rootProject.name = "mcsafe"
 include(":app")
