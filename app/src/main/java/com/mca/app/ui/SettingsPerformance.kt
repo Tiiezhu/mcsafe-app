@@ -22,10 +22,10 @@ import androidx.compose.ui.unit.dp
  * This file only draws the rows. The wiring (what each callback
  * does) lives with the merger agent in SettingsScreen/MainActivity:
  *   onClearCache  -> SafeWebViewManager.clearCache()
- *                    + toast s.toastCacheCleared
+ *                    + toast s.settings.toastCacheCleared
  *   onMemoryBoost -> clearCache() + sleepAllAccounts()
- *                    + toast s.toastMemoryBoosted
- *   onSleepAll    -> sleepAllAccounts() + toast s.toastSlept
+ *                    + toast s.settings.toastMemoryBoosted
+ *   onSleepAll    -> sleepAllAccounts() + toast s.accounts.toastSlept
  *
  * Row/title helpers are local copies of the ones in SettingsScreen.kt
  * (those are private to that file, so they cannot be reused here).
@@ -40,7 +40,7 @@ fun PerformanceSection(
     val s = LocalAppStrings.current
     Column(modifier = modifier) {
         Text(
-            text = s.performance,
+            text = s.settings.performance,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -51,9 +51,9 @@ fun PerformanceSection(
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column {
-                PerformanceRow(s.clearCache, onClearCache)
-                PerformanceRow(s.memoryBoost, onMemoryBoost)
-                PerformanceRow(s.sleepAll, onSleepAll)
+                PerformanceRow(s.settings.clearCache, onClearCache)
+                PerformanceRow(s.settings.memoryBoost, onMemoryBoost)
+                PerformanceRow(s.accounts.sleepAll, onSleepAll)
             }
         }
     }

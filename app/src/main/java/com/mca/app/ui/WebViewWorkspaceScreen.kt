@@ -70,14 +70,14 @@ fun WebViewWorkspaceScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onBackToAccounts) { Text("← ${s.dashboard}") }
+                    TextButton(onClick = onBackToAccounts) { Text("← ${s.workspace.dashboard}") }
                     Text(
                         activeAccount.label,
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium
                     )
-                    TextButton(onClick = { showSwitcher = !showSwitcher }) { Text(s.switchAccount) }
-                    TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text(s.syncQuota) }
+                    TextButton(onClick = { showSwitcher = !showSwitcher }) { Text(s.misc.switchAccount) }
+                    TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text(s.misc.syncQuota) }
                 }
                 // Bilah alamat (v1.3.0): satu pil membulat — host di
                 // kiri, tombol di kanan. Bila host bukan muse.ai,
@@ -100,7 +100,7 @@ fun WebViewWorkspaceScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    host ?: pageUrl.ifBlank { s.loading },
+                                    host ?: pageUrl.ifBlank { s.misc.loading },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isMuse) MaterialTheme.colorScheme.onSurfaceVariant
                                     else MaterialTheme.colorScheme.onErrorContainer
@@ -108,14 +108,14 @@ fun WebViewWorkspaceScreen(
                                 // R6: peringatan merah saat host bukan muse.ai.
                                 if (host != null && !isMuse) {
                                     Text(
-                                        s.notMuseWarning,
+                                        s.workspace.notMuseWarning,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }
                             }
-                            TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text(s.openInMuse) }
-                            TextButton(onClick = onLogout) { Text(s.logout) }
+                            TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text(s.workspace.openInMuse) }
+                            TextButton(onClick = onLogout) { Text(s.workspace.logout) }
                         }
                     }
                 }
@@ -157,15 +157,15 @@ fun WebViewWorkspaceScreen(
                     OutlinedButton(
                         onClick = { onWebAction("hatch-chat-switcher-trigger") },
                         modifier = Modifier.weight(1f)
-                    ) { Text(s.quickChats) }
+                    ) { Text(s.misc.quickChats) }
                     OutlinedButton(
                         onClick = { onWebAction("hatch-nav-search") },
                         modifier = Modifier.weight(1f)
-                    ) { Text(s.quickSearch) }
+                    ) { Text(s.misc.quickSearch) }
                     OutlinedButton(
                         onClick = { onWebAction("hatch-dock-more") },
                         modifier = Modifier.weight(1f)
-                    ) { Text(s.tabSettings) }
+                    ) { Text(s.nav.tabSettings) }
                 }
             }
         }

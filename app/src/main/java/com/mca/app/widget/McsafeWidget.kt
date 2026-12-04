@@ -51,14 +51,14 @@ class McsafeWidget : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.widget_mcsafe)
         val s = stringsFor(context)
         if (first.label == null) {
-            views.setTextViewText(R.id.widget_account_name, s.widgetNoAccount)
-            views.setTextViewText(R.id.widget_quota, s.widgetAddAccount)
+            views.setTextViewText(R.id.widget_account_name, s.misc.widgetNoAccount)
+            views.setTextViewText(R.id.widget_quota, s.misc.widgetAddAccount)
         } else {
             views.setTextViewText(R.id.widget_account_name, first.label)
             views.setTextViewText(
                 R.id.widget_quota,
-                if (first.weeklyUsed != null) s.widgetWeeklyUsed.replace("{n}", first.weeklyUsed.toString())
-                else s.widgetQuotaNotSynced
+                if (first.weeklyUsed != null) s.misc.widgetWeeklyUsed.replace("{n}", first.weeklyUsed.toString())
+                else s.misc.widgetQuotaNotSynced
             )
         }
         val intent = Intent(context, MainActivity::class.java).apply {

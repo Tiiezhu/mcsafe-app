@@ -3,6 +3,19 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.1] - 2026-12-04
+
+### Fixed
+
+- Release crash on launch (`VerifyError: Rejecting invocation, expected
+  15 argument registers`): the `AppStrings` data class had 279
+  constructor parameters, needing 280 Dalvik registers — over Android's
+  255-register limit. It is now split into 9 small data classes per
+  feature (at most 67 parameters each) held by a plain `AppStrings`
+  container class, with all call sites updated to `s.<group>.<key>`.
+  No string text changed in any of the 8 languages, and no other
+  constructor or function in the app takes more than 100 parameters.
+
 ## [1.5.0] - 2026-12-04
 
 ### Added

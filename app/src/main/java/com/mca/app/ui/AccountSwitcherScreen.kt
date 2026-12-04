@@ -116,8 +116,8 @@ fun AccountSwitcherScreen(
                     label = {
                         Text(
                             when (tab) {
-                                HomeTab.ACCOUNTS -> LocalAppStrings.current.tabAccounts
-                                HomeTab.SETTINGS -> LocalAppStrings.current.tabSettings
+                                HomeTab.ACCOUNTS -> LocalAppStrings.current.nav.tabAccounts
+                                HomeTab.SETTINGS -> LocalAppStrings.current.nav.tabSettings
                             }
                         )
                     }
@@ -234,7 +234,7 @@ private fun AccountsGridHome(
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            s.roomsTitle,
+                            s.workspace.roomsTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -257,7 +257,7 @@ private fun AccountsGridHome(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Text(
-                            s.singleAccountMode,
+                            s.workspace.singleAccountMode,
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(14.dp)
                         )
@@ -266,7 +266,7 @@ private fun AccountsGridHome(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    "$activeCount ${s.statusActive} • $sleepCount ${s.statusSleep}",
+                    "$activeCount ${s.accounts.statusActive} • $sleepCount ${s.accounts.statusSleep}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -277,7 +277,7 @@ private fun AccountsGridHome(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionHeader(title = s.accountsTitle)
+                    SectionHeader(title = s.accounts.accountsTitle)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         AccountFilter.entries.forEach { filter ->
                             FilterChip(
@@ -286,9 +286,9 @@ private fun AccountsGridHome(
                                 label = {
                                     Text(
                                         when (filter) {
-                                            AccountFilter.ALL -> s.filterAll
-                                            AccountFilter.ACTIVE -> s.filterActive
-                                            AccountFilter.NEW -> s.filterNew
+                                            AccountFilter.ALL -> s.accounts.filterAll
+                                            AccountFilter.ACTIVE -> s.accounts.filterActive
+                                            AccountFilter.NEW -> s.accounts.filterNew
                                         }
                                     )
                                 }
@@ -301,7 +301,7 @@ private fun AccountsGridHome(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(s.searchAccounts) },
+                    placeholder = { Text(s.accounts.searchAccounts) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -309,7 +309,7 @@ private fun AccountsGridHome(
             if (visible.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        s.noAccounts,
+                        s.accounts.noAccounts,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -345,7 +345,7 @@ private fun AccountsGridHome(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            s.addAccount,
+                            s.accounts.addAccount,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -360,23 +360,23 @@ private fun AccountsGridHome(
         var text by remember(target.id) { mutableStateOf(target.note) }
         AlertDialog(
             onDismissRequest = { noteTarget = null },
-            title = { Text(s.editNote) },
+            title = { Text(s.accounts.editNote) },
             text = {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(80) },
-                    placeholder = { Text(s.noteHint) },
+                    placeholder = { Text(s.accounts.noteHint) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
                 TextButton(onClick = { onEditNote(target, text.trim()); noteTarget = null }) {
-                    Text(s.save)
+                    Text(s.accounts.save)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { noteTarget = null }) { Text(s.cancel) }
+                TextButton(onClick = { noteTarget = null }) { Text(s.accounts.cancel) }
             }
         )
     }
@@ -387,12 +387,12 @@ private fun AccountsGridHome(
             title = { Text(target.label) },
             confirmButton = {
                 TextButton(onClick = { onResetSession(target); manageTarget = null }) {
-                    Text(s.reset)
+                    Text(s.accounts.reset)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { onDeleteAccount(target); manageTarget = null }) {
-                    Text(s.delete, color = MaterialTheme.colorScheme.error)
+                    Text(s.accounts.delete, color = MaterialTheme.colorScheme.error)
                 }
             }
         )
@@ -469,7 +469,7 @@ private fun AccountGridCell(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = s.editNote,
+                        contentDescription = s.accounts.editNote,
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -477,7 +477,7 @@ private fun AccountGridCell(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusChip(
-                    text = if (account.sleeping) s.statusSleep else s.statusActive,
+                    text = if (account.sleeping) s.accounts.statusSleep else s.accounts.statusActive,
                     containerColor = if (account.sleeping) MaterialTheme.colorScheme.surfaceVariant
                     else Color(0xFF2E7D32),
                     contentColor = if (account.sleeping) MaterialTheme.colorScheme.onSurfaceVariant
@@ -485,7 +485,7 @@ private fun AccountGridCell(
                 )
                 if ((used ?: 0) >= 100) {
                     StatusChip(
-                        text = s.quotaExhausted,
+                        text = s.accounts.quotaExhausted,
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -511,7 +511,7 @@ private fun AccountGridCell(
             }
             Text(
                 text = stats?.takeIf { it.lastOpenedAt > 0L }?.let {
-                    s.lastOpened.replace("{t}", formatLastOpened(it.lastOpenedAt))
+                    s.accounts.lastOpened.replace("{t}", formatLastOpened(it.lastOpenedAt))
                 } ?: "-",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -525,7 +525,7 @@ private fun AccountGridCell(
                     modifier = Modifier.weight(1f).height(30.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp)
                 ) {
-                    Text(s.open, style = MaterialTheme.typography.labelMedium)
+                    Text(s.accounts.open, style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(
                     onClick = onSleepToggle,
@@ -533,7 +533,7 @@ private fun AccountGridCell(
                     contentPadding = PaddingValues(horizontal = 4.dp)
                 ) {
                     Text(
-                        if (account.sleeping) s.wakeAccount else s.sleepAccount,
+                        if (account.sleeping) s.accounts.wakeAccount else s.accounts.sleepAccount,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1
                     )
@@ -570,19 +570,19 @@ private fun CompactHero(telemetry: HomeTelemetry, mascotAnimation: Boolean) {
                     color = Color.White
                 )
                 Text(
-                    s.heroTagline,
+                    s.nav.heroTagline,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.75f)
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusChip(
-                        text = if (telemetry.museOnline == true) s.statusOnline else s.statusOffline,
+                        text = if (telemetry.museOnline == true) s.nav.statusOnline else s.nav.statusOffline,
                         containerColor = Color.White.copy(alpha = 0.14f),
                         contentColor = Color.White
                     )
                     StatusChip(
-                        text = "${s.webViewLabel} ${telemetry.webViewVersion}",
+                        text = "${s.nav.webViewLabel} ${telemetry.webViewVersion}",
                         containerColor = Color.White.copy(alpha = 0.14f),
                         contentColor = Color.White
                     )
@@ -618,13 +618,13 @@ fun MonitorPage(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        s.webViewOutdated,
+                        s.settings.webViewOutdated,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Text(
-                        s.webViewOutdatedDesc,
+                        s.settings.webViewOutdatedDesc,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -647,34 +647,34 @@ fun MonitorPage(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SectionHeader(title = s.monitorDevice)
-                InfoRow(s.versionLabel, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                SectionHeader(title = s.workspace.monitorDevice)
+                InfoRow(s.workspace.versionLabel, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 InfoRow(
-                    s.rowRam,
+                    s.workspace.rowRam,
                     "${"%.1f".format(telemetry.deviceRamUsedGb)} / ${"%.1f".format(telemetry.deviceRamTotalGb)} GB (${telemetry.deviceRamPercent}%)"
                 )
-                InfoRow(s.rowHeap, "${telemetry.appHeapUsedMb} / ${telemetry.appHeapMaxMb} MB")
-                InfoRow(s.rowWebViewVersion, telemetry.webViewVersion)
+                InfoRow(s.workspace.rowHeap, "${telemetry.appHeapUsedMb} / ${telemetry.appHeapMaxMb} MB")
+                InfoRow(s.workspace.rowWebViewVersion, telemetry.webViewVersion)
                 InfoRow(
-                    s.rowMultiProfile,
-                    if (telemetry.multiProfileSupported) s.multiProfileOn
-                    else "${s.multiProfileOff} — ${s.singleAccountMode}"
+                    s.workspace.rowMultiProfile,
+                    if (telemetry.multiProfileSupported) s.workspace.multiProfileOn
+                    else "${s.workspace.multiProfileOff} — ${s.workspace.singleAccountMode}"
                 )
                 InfoRow(
-                    s.rowStorageUsed,
+                    s.workspace.rowStorageUsed,
                     "${telemetry.profileStorageBytes / (1024 * 1024)} MB"
                 )
-                InfoRow(s.rowFreeSpace, "${"%.1f".format(telemetry.deviceFreeGb)} GB")
+                InfoRow(s.workspace.rowFreeSpace, "${"%.1f".format(telemetry.deviceFreeGb)} GB")
                 InfoRow(
-                    s.rowMuseStatus,
+                    s.workspace.rowMuseStatus,
                     (telemetry.museOnline?.let { if (it) "online" else "offline" } ?: "—") +
                         (telemetry.museLatencyMs?.let { " ($it ms)" } ?: "")
                 )
-                InfoRow(s.rowLastUpdated, telemetry.lastUpdatedText)
+                InfoRow(s.workspace.rowLastUpdated, telemetry.lastUpdatedText)
                 Button(
                     onClick = onRefreshTelemetry,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(s.refresh) }
+                ) { Text(s.workspace.refresh) }
             }
         }
         Card(
@@ -686,10 +686,10 @@ fun MonitorPage(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                SectionHeader(title = s.accountsTitle)
+                SectionHeader(title = s.accounts.accountsTitle)
                 accounts.forEach { account ->
                     Text(
-                        "${account.label}: ${account.scheduledTasks.size} ${s.sessionsTitle.lowercase()}",
+                        "${account.label}: ${account.scheduledTasks.size} ${s.workspace.sessionsTitle.lowercase()}",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     account.scheduledTasks.take(5).forEach { Text("• $it") }
@@ -722,7 +722,7 @@ fun SessionsPage(
                 val warm = accounts.filter { it.id in warmAccountIds }
                 if (warm.isEmpty()) {
                     Text(
-                        s.sessionsEmpty,
+                        s.workspace.sessionsEmpty,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
@@ -733,15 +733,15 @@ fun SessionsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(account.label)
-                            TextButton(onClick = { onCloseWarmTab(account) }) { Text(s.close) }
+                            TextButton(onClick = { onCloseWarmTab(account) }) { Text(s.workspace.close) }
                         }
                     }
                 }
-                InfoRow(s.statCookies, cookieAccountIds.size.toString())
+                InfoRow(s.nav.statCookies, cookieAccountIds.size.toString())
                 Button(
                     onClick = onCloseAllWarmTabs,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(s.closeAll) }
+                ) { Text(s.workspace.closeAll) }
             }
         }
     }

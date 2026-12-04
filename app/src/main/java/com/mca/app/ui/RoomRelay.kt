@@ -263,7 +263,7 @@ class RoomRelay(
                         "Quota low for ${role.name} (${used}% used) — stopping the room",
                         RoomLogLevel.WARN, onEvent
                     )
-                    notifyRoom(stringsFor().roomPaused, stringsFor().roomNotifQuotaLowBody.replace("{n}", role.name))
+                    notifyRoom(stringsFor().rooms.roomPaused, stringsFor().rooms.roomNotifQuotaLowBody.replace("{n}", role.name))
                     endStatus = RoomStatus.NEEDS_ATTENTION
                     endReason = "Quota low (${used}% used)"
                     break
@@ -393,7 +393,7 @@ class RoomRelay(
             endReason = e.reason
             logRoom(room.id, e.reason, RoomLogLevel.ERROR, onEvent)
             Toast.makeText(context, e.reason, Toast.LENGTH_LONG).show()
-            notifyRoom(stringsFor().roomStopped, e.reason)
+            notifyRoom(stringsFor().rooms.roomStopped, e.reason)
         } finally {
             finishRun(room.id, current, endStatus, endReason, onEvent)
         }
@@ -415,7 +415,7 @@ class RoomRelay(
         onEvent(RoomEvent.StatusChanged(roomId, RoomStatus.NEEDS_ATTENTION))
         onEvent(RoomEvent.NeedsAttention(roomId, reason))
         logRoom(roomId, "Waiting for your decision: $reason", RoomLogLevel.WARN, onEvent)
-        notifyRoom(stringsFor().roomNeedsAttention, reason)
+        notifyRoom(stringsFor().rooms.roomNeedsAttention, reason)
         val gate = CompletableDeferred<Boolean>()
         approvalGate = gate
         val approved = try {
@@ -455,7 +455,7 @@ class RoomRelay(
         endReason?.let { logRoom(roomId, it, RoomLogLevel.INFO, onEvent) }
         logRoom(roomId, "Room finished (${endStatus.name})", RoomLogLevel.INFO, onEvent)
         if (endStatus == RoomStatus.DONE) {
-            notifyRoom(stringsFor().roomNotifFinishedTitle, stringsFor().roomNotifFinishedBody.replace("{n}", finished.name))
+            notifyRoom(stringsFor().rooms.roomNotifFinishedTitle, stringsFor().rooms.roomNotifFinishedBody.replace("{n}", finished.name))
         }
         finishSummary(roomId, finished, onEvent)
     }
@@ -500,9 +500,9 @@ class RoomRelay(
         // Matched by role ID, not by name — names are user-editable.
         val s = stringsFor()
         val (kind, title) = when (role.id) {
-            DefaultRoleIds.SCRIPTER -> RoomArtifactKind.SCRIPT to s.roomArtifactScript
-            DefaultRoleIds.EDITOR -> RoomArtifactKind.EDIT_PLAN to s.roomArtifactEditPlan
-            DefaultRoleIds.ADMIN -> RoomArtifactKind.CAPTION to s.roomArtifactCaption
+            DefaultRoleIds.SCRIPTER -> RoomArtifactKind.SCRIPT to s.rooms.roomArtifactScript
+            DefaultRoleIds.EDITOR -> RoomArtifactKind.EDIT_PLAN to s.rooms.roomArtifactEditPlan
+            DefaultRoleIds.ADMIN -> RoomArtifactKind.CAPTION to s.rooms.roomArtifactCaption
             else -> return
         }
         repository.upsertArtifact(roomId, RoomArtifact(kind, title, text))
@@ -797,7 +797,7 @@ fun RoomModeBanner(relay: RoomRelay, modifier: Modifier = Modifier) {
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) {
         Text(
-            text = s.roomRunning,
+            text = s.rooms.roomRunning,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )

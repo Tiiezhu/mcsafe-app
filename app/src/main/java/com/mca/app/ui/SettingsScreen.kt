@@ -92,7 +92,7 @@ fun SettingsScreen(
     ) {
         item {
             // ---- Profil ----
-            SectionTitle(s.sectionProfile)
+            SectionTitle(s.settings.sectionProfile)
             SettingsCard {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -118,48 +118,48 @@ fun SettingsScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "$accountsCount ${s.profileAccounts}",
+                            "$accountsCount ${s.settings.profileAccounts}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                NavRow(s.profileOpenMonitor) { onNavigateToScreen(Screen.Monitor) }
-                NavRow(s.profileOpenSessions) { onNavigateToScreen(Screen.Sessions) }
-                NavRow(s.activityScreenTitle) { onNavigateToScreen(Screen.Activity) }
-                NavRow(s.statsTitle) { onNavigateToScreen(Screen.Stats) }
-                NavRow(s.profileOpenAccounts) { onNavigateToScreen(Screen.Home) }
+                NavRow(s.settings.profileOpenMonitor) { onNavigateToScreen(Screen.Monitor) }
+                NavRow(s.settings.profileOpenSessions) { onNavigateToScreen(Screen.Sessions) }
+                NavRow(s.misc.activityScreenTitle) { onNavigateToScreen(Screen.Activity) }
+                NavRow(s.workspace.statsTitle) { onNavigateToScreen(Screen.Stats) }
+                NavRow(s.settings.profileOpenAccounts) { onNavigateToScreen(Screen.Home) }
             }
         }
         item {
             // ---- Tampilan ----
-            SectionTitle(s.sectionAppearance)
+            SectionTitle(s.settings.sectionAppearance)
             SettingsCard {
                 Text(
-                    s.themeLabel,
+                    s.settings.themeLabel,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 14.dp)
                 )
                 ThemeMode.entries.forEach { mode ->
                     RadioRow(
                         label = when (mode) {
-                            ThemeMode.SYSTEM -> s.themeSystem
-                            ThemeMode.LIGHT -> s.themeLight
-                            ThemeMode.DARK -> s.themeDark
+                            ThemeMode.SYSTEM -> s.settings.themeSystem
+                            ThemeMode.LIGHT -> s.settings.themeLight
+                            ThemeMode.DARK -> s.settings.themeDark
                         },
                         selected = uiSettings.themeMode == mode,
                         onClick = { onUiSettingsChange(uiSettings.copy(themeMode = mode)) }
                     )
                 }
                 Text(
-                    s.fontSize,
+                    s.settings.fontSize,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 4.dp)
                 )
                 listOf(
-                    0.85f to s.fontSmall,
-                    1f to s.fontNormal,
-                    1.15f to s.fontLarge
+                    0.85f to s.settings.fontSmall,
+                    1f to s.settings.fontNormal,
+                    1.15f to s.settings.fontLarge
                 ).forEach { (scale, label) ->
                     RadioRow(
                         label = label,
@@ -171,8 +171,8 @@ fun SettingsScreen(
                     )
                 }
                 SwitchRow(
-                    label = s.forceDarkPage,
-                    hint = s.forceDarkPageDesc,
+                    label = s.settings.forceDarkPage,
+                    hint = s.settings.forceDarkPageDesc,
                     checked = forceDarkPage,
                     onCheckedChange = {
                         UiPrefs.setForceDarkPage(context, it)
@@ -183,15 +183,15 @@ fun SettingsScreen(
         }
         item {
             // ---- Bahasa ----
-            SectionTitle(s.sectionLanguage)
+            SectionTitle(s.settings.sectionLanguage)
             SettingsCard {
                 Text(
-                    s.languageLabel,
+                    s.settings.languageLabel,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 14.dp)
                 )
                 RadioRow(
-                    label = s.languageAuto,
+                    label = s.settings.languageAuto,
                     selected = uiSettings.language == AppLanguage.AUTO,
                     onClick = { onUiSettingsChange(uiSettings.copy(language = AppLanguage.AUTO)) }
                 )
@@ -206,10 +206,10 @@ fun SettingsScreen(
         }
         item {
             // ---- Kustomisasi ----
-            SectionTitle(s.sectionCustomize)
+            SectionTitle(s.settings.sectionCustomize)
             SettingsCard {
                 Text(
-                    s.accentLabel,
+                    s.settings.accentLabel,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 14.dp)
                 )
@@ -240,23 +240,23 @@ fun SettingsScreen(
                     }
                 }
                 Text(
-                    s.densityLabel,
+                    s.settings.densityLabel,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 4.dp)
                 )
                 RadioRow(
-                    label = s.densityCompact,
+                    label = s.settings.densityCompact,
                     selected = uiSettings.compact,
                     onClick = { onUiSettingsChange(uiSettings.copy(compact = true)) }
                 )
                 RadioRow(
-                    label = s.densityComfortable,
+                    label = s.settings.densityComfortable,
                     selected = !uiSettings.compact,
                     onClick = { onUiSettingsChange(uiSettings.copy(compact = false)) }
                 )
                 SwitchRow(
-                    label = s.mascotAnimationLabel,
-                    hint = s.mascotAnimationHint,
+                    label = s.settings.mascotAnimationLabel,
+                    hint = s.settings.mascotAnimationHint,
                     checked = uiSettings.mascotAnimation,
                     onCheckedChange = { onUiSettingsChange(uiSettings.copy(mascotAnimation = it)) }
                 )
@@ -264,17 +264,17 @@ fun SettingsScreen(
         }
         item {
             // ---- Data ----
-            SectionTitle(s.monitorSettings)
+            SectionTitle(s.workspace.monitorSettings)
             SettingsCard {
                 SwitchRow(
-                    label = s.appLock,
-                    hint = s.appLockHint,
+                    label = s.workspace.appLock,
+                    hint = s.workspace.appLockHint,
                     checked = appLockEnabled,
                     onCheckedChange = onAppLockToggle
                 )
                 SwitchRow(
-                    label = s.dataSaver,
-                    hint = s.dataSaverDesc,
+                    label = s.settings.dataSaver,
+                    hint = s.settings.dataSaverDesc,
                     checked = dataSaver,
                     onCheckedChange = {
                         UiPrefs.setDataSaver(context, it)
@@ -282,17 +282,17 @@ fun SettingsScreen(
                     }
                 )
                 SwitchRow(
-                    label = s.autoQuotaSync,
-                    hint = s.autoQuotaSyncDesc,
+                    label = s.misc.autoQuotaSync,
+                    hint = s.misc.autoQuotaSyncDesc,
                     checked = autoQuotaSync,
                     onCheckedChange = {
                         UiPrefs.setAutoQuotaSync(context, it)
                         autoQuotaSync = it
                     }
                 )
-                NavRow(s.exportAccounts, onClick = onExportAccounts)
-                NavRow(s.importAccounts, onClick = onImportAccounts)
-                NavRow(s.wipeAllData, onClick = { showWipe = true })
+                NavRow(s.workspace.exportAccounts, onClick = onExportAccounts)
+                NavRow(s.workspace.importAccounts, onClick = onImportAccounts)
+                NavRow(s.workspace.wipeAllData, onClick = { showWipe = true })
             }
             Spacer(Modifier.height(12.dp))
             PerformanceSection(
@@ -303,42 +303,42 @@ fun SettingsScreen(
         }
         item {
             // ---- Tentang ----
-            SectionTitle(s.sectionAbout)
+            SectionTitle(s.settings.sectionAbout)
             SettingsCard {
-                InfoRowText(s.aboutVersion, BuildConfig.VERSION_NAME)
-                NavRow(s.aboutGithub) { onOpenUrl(MCSAFE_GITHUB_URL) }
+                InfoRowText(s.settings.aboutVersion, BuildConfig.VERSION_NAME)
+                NavRow(s.settings.aboutGithub) { onOpenUrl(MCSAFE_GITHUB_URL) }
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(s.aboutCheckUpdate, style = MaterialTheme.typography.bodyLarge)
+                        Text(s.settings.aboutCheckUpdate, style = MaterialTheme.typography.bodyLarge)
                         OutlinedButton(
                             onClick = onCheckUpdate,
                             enabled = updateState != UpdateState.Checking
-                        ) { Text(if (updateState == UpdateState.Checking) s.updateChecking else s.refresh) }
+                        ) { Text(if (updateState == UpdateState.Checking) s.settings.updateChecking else s.workspace.refresh) }
                     }
                     when (val state = updateState) {
                         UpdateState.Latest -> Text(
-                            s.updateLatest,
+                            s.settings.updateLatest,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp)
                         )
                         is UpdateState.Available -> {
                             Text(
-                                "${s.updateAvailable} ${state.tag}",
+                                "${s.settings.updateAvailable} ${state.tag}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(top = 8.dp)
                             )
                             OutlinedButton(
                                 onClick = { onOpenUrl(state.url) },
                                 modifier = Modifier.padding(top = 8.dp)
-                            ) { Text(s.updateOpenReleases) }
+                            ) { Text(s.settings.updateOpenReleases) }
                         }
                         UpdateState.Failed -> Text(
-                            s.updateFailed,
+                            s.settings.updateFailed,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(top = 8.dp)
@@ -347,16 +347,16 @@ fun SettingsScreen(
                     }
                 }
                 SwitchRow(
-                    label = s.autoUpdate,
-                    hint = s.autoUpdateDesc,
+                    label = s.settings.autoUpdate,
+                    hint = s.misc.autoUpdateDesc,
                     checked = autoUpdate,
                     onCheckedChange = {
                         UiPrefs.setAutoUpdateCheck(context, it)
                         autoUpdate = it
                     }
                 )
-                NavRow(s.aboutChangelog) { showChangelog = true }
-                NavRow(s.aboutPrivacy) { showPrivacy = true }
+                NavRow(s.settings.aboutChangelog) { showChangelog = true }
+                NavRow(s.settings.aboutPrivacy) { showPrivacy = true }
             }
         }
     }
@@ -364,10 +364,12 @@ fun SettingsScreen(
     if (showChangelog) {
         AlertDialog(
             onDismissRequest = { showChangelog = false },
-            title = { Text(s.changelogTitle) },
+            title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.0 — Minimalist 1:1 account grid with Sleep, separate " +
+                    "1.5.1 — Fix release crash on launch (VerifyError): strings table "
+                        + "split into small per-feature groups; no text changed.\n\n" +
+                        "1.5.0 — Minimalist 1:1 account grid with Sleep, separate " +
                         "Monitor / Sessions / Activity / Stats screens, " +
                         "account shortcuts, auto quota sync, performance " +
                         "tools (clear cache, memory boost, sleep all), text " +
@@ -391,8 +393,8 @@ fun SettingsScreen(
     if (showPrivacy) {
         AlertDialog(
             onDismissRequest = { showPrivacy = false },
-            title = { Text(s.privacyTitle) },
-            text = { Text(s.privacyBody) },
+            title = { Text(s.settings.privacyTitle) },
+            text = { Text(s.settings.privacyBody) },
             confirmButton = {
                 TextButton(onClick = { showPrivacy = false }) { Text("OK") }
             }
@@ -401,13 +403,13 @@ fun SettingsScreen(
     if (showWipe) {
         AlertDialog(
             onDismissRequest = { showWipe = false },
-            title = { Text(s.wipeTitle) },
-            text = { Text(s.wipeBody) },
+            title = { Text(s.workspace.wipeTitle) },
+            text = { Text(s.workspace.wipeBody) },
             confirmButton = {
-                Button(onClick = { showWipe = false; onWipeAllData() }) { Text(s.wipeConfirm) }
+                Button(onClick = { showWipe = false; onWipeAllData() }) { Text(s.workspace.wipeConfirm) }
             },
             dismissButton = {
-                TextButton(onClick = { showWipe = false }) { Text(s.cancel) }
+                TextButton(onClick = { showWipe = false }) { Text(s.accounts.cancel) }
             }
         )
     }

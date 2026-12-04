@@ -37,30 +37,30 @@ object MuseNotificationHelper {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_MESSAGES,
-                s.channelMessages,
+                s.notifications.channelMessages,
                 NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = s.channelMessagesDesc }
+            ).apply { description = s.notifications.channelMessagesDesc }
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_APPROVALS,
-                s.channelApprovals,
+                s.notifications.channelApprovals,
                 NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = s.channelApprovalsDesc }
+            ).apply { description = s.notifications.channelApprovalsDesc }
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_QUOTA,
-                s.channelQuota,
+                s.notifications.channelQuota,
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = s.channelQuotaDesc }
+            ).apply { description = s.notifications.channelQuotaDesc }
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_SESSION,
-                s.channelSession,
+                s.notifications.channelSession,
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = s.channelSessionDesc }
+            ).apply { description = s.notifications.channelSessionDesc }
         )
     }
 
@@ -91,8 +91,8 @@ object MuseNotificationHelper {
         val s = stringsFor(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_SESSION)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(s.sessionExpiredTitle)
-            .setContentText(s.sessionExpiredBody.replace("{n}", accountName))
+            .setContentTitle(s.settings.sessionExpiredTitle)
+            .setContentText(s.settings.sessionExpiredBody.replace("{n}", accountName))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(buildAccountPendingIntent(context, accountId, 400))
@@ -122,8 +122,8 @@ object MuseNotificationHelper {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_QUOTA)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(s.quotaResetTitle)
-            .setContentText(s.quotaResetBody)
+            .setContentTitle(s.settings.quotaResetTitle)
+            .setContentText(s.settings.quotaResetBody)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(openApp)
@@ -148,13 +148,13 @@ object MuseNotificationHelper {
         if (!canPostNotifications(context)) return
         ensureChannels(context)
         val s = stringsFor(context)
-        val contentText = s.notifQuotaLowBody
+        val contentText = s.notifications.notifQuotaLowBody
             .replace("{n}", quotaKind)
             .replace("{t}", accountLabel)
             .replace("{m}", remainingPercent.toString())
         val notification = NotificationCompat.Builder(context, CHANNEL_QUOTA)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("$accountLabel • ${s.channelQuota}")
+            .setContentTitle("$accountLabel • ${s.notifications.channelQuota}")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
@@ -170,10 +170,10 @@ object MuseNotificationHelper {
         if (!canPostNotifications(context)) return
         ensureChannels(context)
         val s = stringsFor(context)
-        val contentText = s.notifNewMessageBody.replace("{n}", accountLabel)
+        val contentText = s.notifications.notifNewMessageBody.replace("{n}", accountLabel)
         val notification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("$accountLabel • ${s.notifNewMessageSuffix}")
+            .setContentTitle("$accountLabel • ${s.notifications.notifNewMessageSuffix}")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -189,12 +189,12 @@ object MuseNotificationHelper {
         if (count <= 0 || !canPostNotifications(context)) return
         ensureChannels(context)
         val s = stringsFor(context)
-        val contentText = s.notifApprovalBody
+        val contentText = s.notifications.notifApprovalBody
             .replace("{n}", count.toString())
             .replace("{t}", accountLabel)
         val notification = NotificationCompat.Builder(context, CHANNEL_APPROVALS)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("$accountLabel • ${s.notifApprovalSuffix}")
+            .setContentTitle("$accountLabel • ${s.notifications.notifApprovalSuffix}")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

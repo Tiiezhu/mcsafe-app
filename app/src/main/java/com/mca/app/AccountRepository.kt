@@ -32,7 +32,7 @@ class AccountRepository(context: Context) {
 
     // v1.5.0 — pass 2: stored "Belum dibuka" default follows the app
     // language. (The field itself is legacy: nothing renders it — the
-    // UI shows lastOpenedAt via s.lastOpened instead.)
+    // UI shows lastOpenedAt via s.accounts.lastOpened instead.)
     private fun stringsFor(): AppStrings {
         val language = AppLanguage.fromCode(getLanguageCode())
         val resolved = when (language) {
@@ -52,7 +52,7 @@ class AccountRepository(context: Context) {
                     label = "Muse 1",
                     status = AccountStatus.NEW,
                     accentId = AccentPreset.TEAL.id,
-                    lastOpenedText = stringsFor().neverOpened
+                    lastOpenedText = stringsFor().accounts.neverOpened
                 )
             )
             saveAccounts(initial)
@@ -86,7 +86,7 @@ class AccountRepository(context: Context) {
                             label = obj.getString("label"),
                             status = status,
                             accentId = obj.optString("accentId", AccentPreset.TEAL.id),
-                            lastOpenedText = obj.optString("lastOpenedText", stringsFor().neverOpened),
+                            lastOpenedText = obj.optString("lastOpenedText", stringsFor().accounts.neverOpened),
                             // v1.5.0: field baru — akun lama tanpanya memakai default.
                             note = obj.optString("note", "").take(80),
                             sleeping = obj.optBoolean("sleeping", false),

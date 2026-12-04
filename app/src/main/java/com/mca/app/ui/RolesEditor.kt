@@ -59,7 +59,7 @@ private fun argbOf(accent: AppAccent): Long =
  * Roles are data, not code: deleting a role never deletes rooms that
  * use it — the relay logs a warning and skips that member instead.
  *
- * All user-facing strings come from AppStrings via s.<key>.
+ * All user-facing strings come from AppStrings via s.<group>.<key>.
  */
 @Composable
 fun RolesEditorScreen(
@@ -79,10 +79,10 @@ fun RolesEditorScreen(
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = s.roomBack)
+                Icon(Icons.Filled.ArrowBack, contentDescription = s.rooms.roomBack)
             }
             Text(
-                text = s.roomRoles,
+                text = s.rooms.roomRoles,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
@@ -90,7 +90,7 @@ fun RolesEditorScreen(
             Button(onClick = { showAdd = true }) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
-                Text(s.addRole)
+                Text(s.rooms.addRole)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -126,20 +126,20 @@ fun RolesEditorScreen(
                                 onClick = { onMoveRole(index, index - 1) },
                                 enabled = index > 0
                             ) {
-                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = s.roomMoveUp)
+                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = s.rooms.roomMoveUp)
                             }
                             IconButton(
                                 onClick = { onMoveRole(index, index + 1) },
                                 enabled = index < roles.lastIndex
                             ) {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = s.roomMoveDown)
+                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = s.rooms.roomMoveDown)
                             }
                         }
                         IconButton(onClick = { editingRole = role }) {
-                            Icon(Icons.Filled.Edit, contentDescription = s.editRole)
+                            Icon(Icons.Filled.Edit, contentDescription = s.rooms.editRole)
                         }
                         IconButton(onClick = { roleToDelete = role }) {
-                            Icon(Icons.Filled.Delete, contentDescription = s.deleteRole)
+                            Icon(Icons.Filled.Delete, contentDescription = s.rooms.deleteRole)
                         }
                     }
                 }
@@ -165,16 +165,16 @@ fun RolesEditorScreen(
     if (roleToDelete != null) {
         AlertDialog(
             onDismissRequest = { roleToDelete = null },
-            title = { Text(s.deleteRole) },
-            text = { Text(s.roomDeleteRoleConfirm.replace("{n}", roleToDelete?.name ?: "")) },
+            title = { Text(s.rooms.deleteRole) },
+            text = { Text(s.rooms.roomDeleteRoleConfirm.replace("{n}", roleToDelete?.name ?: "")) },
             confirmButton = {
                 TextButton(onClick = {
                     roleToDelete?.let { onDeleteRole(it) }
                     roleToDelete = null
-                }) { Text(s.delete) }
+                }) { Text(s.accounts.delete) }
             },
             dismissButton = {
-                TextButton(onClick = { roleToDelete = null }) { Text(s.cancel) }
+                TextButton(onClick = { roleToDelete = null }) { Text(s.accounts.cancel) }
             }
         )
     }
@@ -198,26 +198,26 @@ private fun RoleEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (role == null) s.addRole else s.editRole) },
+        title = { Text(if (role == null) s.rooms.addRole else s.rooms.editRole) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(40) },
-                    label = { Text(s.roleName) },
+                    label = { Text(s.rooms.roleName) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = instruction,
                     onValueChange = { instruction = it.take(2000) },
-                    label = { Text(s.roleInstruction) },
-                    placeholder = { Text(s.roleInstructionHint) },
+                    label = { Text(s.rooms.roleInstruction) },
+                    placeholder = { Text(s.rooms.roleInstructionHint) },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = s.roomColor,
+                    text = s.rooms.roomColor,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -250,7 +250,7 @@ private fun RoleEditDialog(
             TextButton(onClick = {
                 if (name.isBlank()) {
                     android.widget.Toast.makeText(
-                        context, s.roomEnterRoleName, android.widget.Toast.LENGTH_SHORT
+                        context, s.rooms.roomEnterRoleName, android.widget.Toast.LENGTH_SHORT
                     ).show()
                     return@TextButton
                 }
@@ -262,10 +262,10 @@ private fun RoleEditDialog(
                         colorArgb = colorArgb
                     )
                 )
-            }) { Text(s.save) }
+            }) { Text(s.accounts.save) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(s.cancel) }
+            TextButton(onClick = onDismiss) { Text(s.accounts.cancel) }
         }
     )
 }

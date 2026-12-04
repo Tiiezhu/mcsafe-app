@@ -85,7 +85,7 @@ fun QuotaBar(label: String, usedPercent: Int?, modifier: Modifier = Modifier) {
         ) {
             Text(label, style = MaterialTheme.typography.bodySmall)
             Text(
-                s.quotaUsedPercent.replace("{n}", usedPercent.toString()),
+                s.misc.quotaUsedPercent.replace("{n}", usedPercent.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (low) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant
@@ -168,10 +168,10 @@ fun ActivityChart(points: List<DailyActivityPoint>, modifier: Modifier = Modifie
     val s = LocalAppStrings.current
     val max = (points.maxOfOrNull { it.count } ?: 0).coerceAtLeast(1)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(s.activityTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(s.nav.activityTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (points.all { it.count == 0 }) {
             Text(
-                s.activityEmpty,
+                s.nav.activityEmpty,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

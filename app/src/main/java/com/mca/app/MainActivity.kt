@@ -108,9 +108,9 @@ class MainActivity : FragmentActivity() {
             contentResolver.openOutputStream(uri)?.use { stream ->
                 stream.write(accountRepository.exportAccountsJson(accounts).toByteArray())
             }
-            Toast.makeText(this, currentStrings().toastExported.replace("{n}", accounts.size.toString()), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, currentStrings().toasts.toastExported.replace("{n}", accounts.size.toString()), Toast.LENGTH_SHORT).show()
         }.onFailure {
-            Toast.makeText(this, currentStrings().toastExportFailed, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, currentStrings().toasts.toastExportFailed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -140,13 +140,13 @@ class MainActivity : FragmentActivity() {
             } ?: return@registerForActivityResult
             if (bytes == null) {
                 Toast.makeText(
-                    this, currentStrings().toastImportTooBig, Toast.LENGTH_SHORT
+                    this, currentStrings().toasts.toastImportTooBig, Toast.LENGTH_SHORT
                 ).show()
                 return@registerForActivityResult
             }
             importAccounts(bytes.toString(Charsets.UTF_8))
         }.onFailure {
-            Toast.makeText(this, currentStrings().toastImportFailed, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, currentStrings().toasts.toastImportFailed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -205,7 +205,7 @@ class MainActivity : FragmentActivity() {
         if (!verifyReleaseSignature()) {
             Toast.makeText(
                 this,
-                currentStrings().toastSignatureMismatch,
+                currentStrings().toasts.toastSignatureMismatch,
                 Toast.LENGTH_LONG
             ).show()
             finish()
@@ -216,7 +216,7 @@ class MainActivity : FragmentActivity() {
         if (!BuildConfig.DEBUG && SecurityChecks.isDebuggerAttached()) {
             Toast.makeText(
                 this,
-                currentStrings().toastDebuggerDetected,
+                currentStrings().toasts.toastDebuggerDetected,
                 Toast.LENGTH_LONG
             ).show()
             finish()
@@ -270,7 +270,7 @@ class MainActivity : FragmentActivity() {
         if (!webViewManager.isMultiProfileSupported) {
             Toast.makeText(
                 this,
-                currentStrings().toastMultiProfileUnsupported,
+                currentStrings().toasts.toastMultiProfileUnsupported,
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -381,7 +381,7 @@ class MainActivity : FragmentActivity() {
                                         if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
                                             Toast.makeText(
                                                 this@MainActivity,
-                                                currentStrings().toastSingleAccountOnly,
+                                                currentStrings().toasts.toastSingleAccountOnly,
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         } else {
@@ -426,7 +426,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                             Screen.Monitor -> SubScreenScaffold(
-                                title = currentStrings().monitorTitle,
+                                title = currentStrings().workspace.monitorTitle,
                                 onBack = { currentScreen = Screen.Home }
                             ) {
                                 MonitorPage(
@@ -436,7 +436,7 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
                             Screen.Sessions -> SubScreenScaffold(
-                                title = currentStrings().sessionsTitle,
+                                title = currentStrings().workspace.sessionsTitle,
                                 onBack = { currentScreen = Screen.Home }
                             ) {
                                 SessionsPage(
@@ -448,13 +448,13 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
                             Screen.Activity -> SubScreenScaffold(
-                                title = currentStrings().activityScreenTitle,
+                                title = currentStrings().misc.activityScreenTitle,
                                 onBack = { currentScreen = Screen.Home }
                             ) {
                                 ActivityScreen(dailyActivity = dailyActivity)
                             }
                             Screen.Stats -> SubScreenScaffold(
-                                title = currentStrings().statsTitle,
+                                title = currentStrings().workspace.statsTitle,
                                 onBack = { currentScreen = Screen.Home }
                             ) {
                                 StatsScreen(accounts = accounts, accountStats = accountStats)
@@ -510,7 +510,7 @@ class MainActivity : FragmentActivity() {
                                     onUsageSyncFailed = {
                                         Toast.makeText(
                                             this@MainActivity,
-                                            currentStrings().toastLoginFirst,
+                                            currentStrings().toasts.toastLoginFirst,
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
@@ -537,7 +537,7 @@ class MainActivity : FragmentActivity() {
                                 }
                                 Toast.makeText(
                                     this@MainActivity,
-                                    currentStrings().toastLoggedOut,
+                                    currentStrings().toasts.toastLoggedOut,
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
@@ -678,20 +678,20 @@ class MainActivity : FragmentActivity() {
             // mematikannya dari tab Monitor.
             AppLockHelper.prompt(this) { success ->
                 if (!success) {
-                    Toast.makeText(this, currentStrings().toastLockStillOn, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, currentStrings().toasts.toastLockStillOn, Toast.LENGTH_SHORT).show()
                     return@prompt
                 }
                 appLockEnabled = false
                 isUnlocked = true
                 accountRepository.setAppLockEnabled(false)
-                Toast.makeText(this, currentStrings().toastLockOff, Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, currentStrings().toasts.toastLockOff, Toast.LENGTH_SHORT).show()
             }
             return
         }
         if (!AppLockHelper.canAuthenticate(this)) {
             Toast.makeText(
                 this,
-                currentStrings().toastNoBiometric,
+                currentStrings().toasts.toastNoBiometric,
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -699,7 +699,7 @@ class MainActivity : FragmentActivity() {
         appLockEnabled = true
         isUnlocked = true
         accountRepository.setAppLockEnabled(true)
-        Toast.makeText(this, currentStrings().toastLockOn, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, currentStrings().toasts.toastLockOn, Toast.LENGTH_SHORT).show()
     }
 
     // ---- Impor akun (v1.0.8) ----
@@ -713,7 +713,7 @@ class MainActivity : FragmentActivity() {
         ) {
             Toast.makeText(
                 this,
-                currentStrings().toastImportBlockedSingle,
+                currentStrings().toasts.toastImportBlockedSingle,
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -726,7 +726,7 @@ class MainActivity : FragmentActivity() {
                 label = label,
                 status = AccountStatus.NEW,
                 accentId = accentId,
-                lastOpenedText = currentStrings().neverOpened
+                lastOpenedText = currentStrings().accounts.neverOpened
             )
         }
         if (created.isNotEmpty()) {
@@ -737,12 +737,12 @@ class MainActivity : FragmentActivity() {
         Toast.makeText(
             this,
             when {
-                parsed.isEmpty() -> currentStrings().importEmpty
-                created.isEmpty() -> currentStrings().importAllExist
-                skipped > 0 -> currentStrings().importPartial
+                parsed.isEmpty() -> currentStrings().toasts.importEmpty
+                created.isEmpty() -> currentStrings().toasts.importAllExist
+                skipped > 0 -> currentStrings().toasts.importPartial
                     .replace("{n}", created.size.toString())
                     .replace("{m}", skipped.toString())
-                else -> currentStrings().importDone
+                else -> currentStrings().toasts.importDone
                     .replace("{n}", created.size.toString())
             },
             Toast.LENGTH_LONG
@@ -774,7 +774,7 @@ class MainActivity : FragmentActivity() {
         selectedHomeTab = HomeTab.ACCOUNTS
         currentScreen = Screen.Home
         refreshTelemetry(probeNetwork = false, checkCookies = true)
-        Toast.makeText(this, currentStrings().toastAllDataDeleted, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, currentStrings().toasts.toastAllDataDeleted, Toast.LENGTH_SHORT).show()
     }
 
     private fun refreshTelemetry(probeNetwork: Boolean, checkCookies: Boolean = true) {
@@ -931,7 +931,7 @@ class MainActivity : FragmentActivity() {
         warmAccountIds = webViewManager.warmAccountIds
         Toast.makeText(
             this,
-            if (sleeping) currentStrings().toastSlept else currentStrings().toastWoken,
+            if (sleeping) currentStrings().accounts.toastSlept else currentStrings().accounts.toastWoken,
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -947,13 +947,13 @@ class MainActivity : FragmentActivity() {
         accounts = updated
         accountRepository.saveAccounts(updated)
         warmAccountIds = webViewManager.warmAccountIds
-        Toast.makeText(this, currentStrings().toastSlept, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, currentStrings().accounts.toastSlept, Toast.LENGTH_SHORT).show()
     }
 
     /** Bersihkan cache (Performa > Bersihkan Cache). */
     private fun clearAppCache() {
         webViewManager.clearCache()
-        Toast.makeText(this, currentStrings().toastCacheCleared, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, currentStrings().settings.toastCacheCleared, Toast.LENGTH_SHORT).show()
     }
 
     /** Memory Boost: bersihkan cache + tidurkan semua akun. */
@@ -964,7 +964,7 @@ class MainActivity : FragmentActivity() {
         accounts = updated
         accountRepository.saveAccounts(updated)
         warmAccountIds = webViewManager.warmAccountIds
-        Toast.makeText(this, currentStrings().toastMemoryBoosted, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, currentStrings().settings.toastMemoryBoosted, Toast.LENGTH_SHORT).show()
     }
 
     // ---- Ruang (v1.5.0, Agent B) ----
@@ -1047,7 +1047,7 @@ class MainActivity : FragmentActivity() {
         warmAccountIds = webViewManager.warmAccountIds
         val updated = accounts.map { item ->
             if (item.id == account.id) {
-                item.copy(status = AccountStatus.NEW, lastOpenedText = currentStrings().sessionResetLabel, usageQuota = null)
+                item.copy(status = AccountStatus.NEW, lastOpenedText = currentStrings().lock.sessionResetLabel, usageQuota = null)
             } else item
         }
         accounts = updated
@@ -1073,12 +1073,12 @@ class MainActivity : FragmentActivity() {
         checkLowQuota(accountId, target.label, normalized.additionalUsedPercent, "additional", "Additional")
         if (showToast) {
             val parts = buildList {
-                normalized.weeklyUsedPercent?.let { add("${currentStrings().quotaWeekly} $it%") }
-                normalized.additionalUsedPercent?.let { add("${currentStrings().quotaAdditional} $it%") }
+                normalized.weeklyUsedPercent?.let { add("${currentStrings().accounts.quotaWeekly} $it%") }
+                normalized.additionalUsedPercent?.let { add("${currentStrings().accounts.quotaAdditional} $it%") }
             }.joinToString(" • ")
             Toast.makeText(
                 this,
-                currentStrings().toastQuotaSaved.replace("{n}", target.label) +
+                currentStrings().toasts.toastQuotaSaved.replace("{n}", target.label) +
                     (if (parts.isNotEmpty()) ": $parts" else ""),
                 Toast.LENGTH_SHORT
             ).show()

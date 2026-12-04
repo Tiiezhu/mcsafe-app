@@ -72,7 +72,7 @@ import java.util.Locale
  * the relay, and refreshes state from RoomRepository on every
  * RoomEvent. This screen never talks to a WebView directly.
  *
- * All user-facing strings come from AppStrings via s.<key>.
+ * All user-facing strings come from AppStrings via s.<group>.<key>.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,26 +124,26 @@ fun RoomScreen(
         Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = s.roomBack)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = s.rooms.roomBack)
                 }
                 Text(
-                    text = s.roomsTitle,
+                    text = s.workspace.roomsTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onOpenRolesEditor) { Text(s.roomRoles) }
+                TextButton(onClick = onOpenRolesEditor) { Text(s.rooms.roomRoles) }
                 Spacer(Modifier.width(4.dp))
                 Button(onClick = { showCreate = true }) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text(s.createRoom)
+                    Text(s.rooms.createRoom)
                 }
             }
             Spacer(Modifier.height(12.dp))
             if (rooms.isEmpty()) {
                 Text(
-                    text = s.roomNoRooms,
+                    text = s.rooms.roomNoRooms,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -181,16 +181,16 @@ fun RoomScreen(
     if (roomToDelete != null) {
         AlertDialog(
             onDismissRequest = { roomToDelete = null },
-            title = { Text(s.roomDeleteConfirm) },
+            title = { Text(s.rooms.roomDeleteConfirm) },
             text = { Text(roomToDelete?.name ?: "") },
             confirmButton = {
                 TextButton(onClick = {
                     roomToDelete?.let { onDeleteRoom(it) }
                     roomToDelete = null
-                }) { Text(s.delete) }
+                }) { Text(s.accounts.delete) }
             },
             dismissButton = {
-                TextButton(onClick = { roomToDelete = null }) { Text(s.cancel) }
+                TextButton(onClick = { roomToDelete = null }) { Text(s.accounts.cancel) }
             }
         )
     }
@@ -230,14 +230,14 @@ private fun RoomListCard(
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = s.roomMembersCount.replace("{n}", room.members.size.toString()),
+                    text = s.rooms.roomMembersCount.replace("{n}", room.members.size.toString()),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onEdit) { Text(s.roomEdit) }
+                TextButton(onClick = onEdit) { Text(s.rooms.roomEdit) }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = s.delete)
+                    Icon(Icons.Filled.Delete, contentDescription = s.accounts.delete)
                 }
             }
         }
@@ -248,12 +248,12 @@ private fun RoomListCard(
 private fun RoomStatusChip(status: RoomStatus) {
     val s = LocalAppStrings.current
     val label = when (status) {
-        RoomStatus.IDLE -> s.roomNotStarted
-        RoomStatus.RUNNING -> s.roomRunning
-        RoomStatus.PAUSED -> s.roomPaused
-        RoomStatus.NEEDS_ATTENTION -> s.roomNeedsAttention
-        RoomStatus.DONE -> s.roomStepDone
-        RoomStatus.STOPPED -> s.roomStopped
+        RoomStatus.IDLE -> s.rooms.roomNotStarted
+        RoomStatus.RUNNING -> s.rooms.roomRunning
+        RoomStatus.PAUSED -> s.rooms.roomPaused
+        RoomStatus.NEEDS_ATTENTION -> s.rooms.roomNeedsAttention
+        RoomStatus.DONE -> s.rooms.roomStepDone
+        RoomStatus.STOPPED -> s.rooms.roomStopped
     }
     val container = when (status) {
         RoomStatus.RUNNING -> MaterialTheme.colorScheme.primaryContainer
@@ -298,26 +298,26 @@ private fun RoomFormView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = if (room == null) s.createRoom else s.roomEditTitle,
+            text = if (room == null) s.rooms.createRoom else s.rooms.roomEditTitle,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(60) },
-            label = { Text(s.roomName) },
+            label = { Text(s.rooms.roomName) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = topic,
             onValueChange = { topic = it.take(2000) },
-            label = { Text(s.roomTopic) },
+            label = { Text(s.rooms.roomTopic) },
             minLines = 2,
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            text = s.roomMembers,
+            text = s.rooms.roomMembers,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -383,14 +383,14 @@ private fun RoomFormView(
             }
         }
         NumberStepperRow(
-            label = s.roomMessageCap,
+            label = s.rooms.roomMessageCap,
             value = messageCap,
             range = 5..200,
             step = 5,
             onChange = { messageCap = it }
         )
         NumberStepperRow(
-            label = s.roomRevisionRounds,
+            label = s.rooms.roomRevisionRounds,
             value = revisionRounds,
             range = 0..5,
             step = 1,
@@ -401,13 +401,13 @@ private fun RoomFormView(
                 onClick = {
                     if (name.isBlank()) {
                         android.widget.Toast.makeText(
-                            context, s.roomEnterName, android.widget.Toast.LENGTH_SHORT
+                            context, s.rooms.roomEnterName, android.widget.Toast.LENGTH_SHORT
                         ).show()
                         return@Button
                     }
                     if (selectedMembers.isEmpty()) {
                         android.widget.Toast.makeText(
-                            context, s.roomSelectMember, android.widget.Toast.LENGTH_SHORT
+                            context, s.rooms.roomSelectMember, android.widget.Toast.LENGTH_SHORT
                         ).show()
                         return@Button
                     }
@@ -430,9 +430,9 @@ private fun RoomFormView(
                     )
                 },
                 modifier = Modifier.weight(1f)
-            ) { Text(s.save) }
+            ) { Text(s.accounts.save) }
             OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
-                Text(s.cancel)
+                Text(s.accounts.cancel)
             }
         }
     }
@@ -489,13 +489,13 @@ private fun RoomRunView(
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
-    val tabs = listOf(s.roomTimeline, s.roomLog, s.roomResults, s.roomSummary)
+    val tabs = listOf(s.rooms.roomTimeline, s.rooms.roomLog, s.rooms.roomResults, s.rooms.roomSummary)
     var tab by remember { mutableIntStateOf(0) }
 
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = s.roomBack)
+                Icon(Icons.Filled.ArrowBack, contentDescription = s.rooms.roomBack)
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -519,10 +519,10 @@ private fun RoomRunView(
         // Stage indicator.
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
-                RoomStage.DRAFT to s.roomStepDraft,
-                RoomStage.REVIEW to s.roomStepReview,
-                RoomStage.REVISE to s.roomStepRevise,
-                RoomStage.DONE to s.roomStepDone
+                RoomStage.DRAFT to s.rooms.roomStepDraft,
+                RoomStage.REVIEW to s.rooms.roomStepReview,
+                RoomStage.REVISE to s.rooms.roomStepRevise,
+                RoomStage.DONE to s.rooms.roomStepDone
             ).forEach { (stage, label) ->
                 val selected = stage == currentStage
                 AssistChip(
@@ -543,7 +543,7 @@ private fun RoomRunView(
                 Button(onClick = onStop, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.Stop, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text(s.stopRoom)
+                    Text(s.rooms.stopRoom)
                 }
             } else {
                 Button(
@@ -553,12 +553,12 @@ private fun RoomRunView(
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text(s.startRoom)
+                    Text(s.rooms.startRoom)
                 }
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.Edit, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text(s.roomEdit)
+                    Text(s.rooms.roomEdit)
                 }
             }
         }
@@ -570,7 +570,7 @@ private fun RoomRunView(
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
-                        text = s.roomNeedsAttention,
+                        text = s.rooms.roomNeedsAttention,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.error
@@ -578,10 +578,10 @@ private fun RoomRunView(
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { onApproveReview(true) }) {
-                            Text(s.roomApprove)
+                            Text(s.rooms.roomApprove)
                         }
                         OutlinedButton(onClick = { onApproveReview(false) }) {
-                            Text(s.roomRequestRevision)
+                            Text(s.rooms.roomRequestRevision)
                         }
                     }
                 }
@@ -616,7 +616,7 @@ private fun RoomTimelineTab(
     val s = LocalAppStrings.current
     if (room.messages.isEmpty()) {
         Text(
-            text = s.roomNoMessages,
+            text = s.rooms.roomNoMessages,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(4.dp)
@@ -643,10 +643,10 @@ private fun RoomMessageCard(
     val accountLabel = accounts.firstOrNull { it.id == message.accountId }?.label
         ?: message.accountId
     val stageLabel = when (message.stage) {
-        RoomStage.DRAFT -> s.roomStepDraft
-        RoomStage.REVIEW -> s.roomStepReview
-        RoomStage.REVISE -> s.roomStepRevise
-        RoomStage.DONE -> s.roomStepDone
+        RoomStage.DRAFT -> s.rooms.roomStepDraft
+        RoomStage.REVIEW -> s.rooms.roomStepReview
+        RoomStage.REVISE -> s.rooms.roomStepRevise
+        RoomStage.DONE -> s.rooms.roomStepDone
     }
     Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
         Column(Modifier.padding(12.dp)) {
@@ -691,7 +691,7 @@ private fun RoomLogTab(room: Room) {
     val s = LocalAppStrings.current
     if (room.log.isEmpty()) {
         Text(
-            text = s.roomNoLog,
+            text = s.rooms.roomNoLog,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(4.dp)
@@ -733,7 +733,7 @@ private fun RoomResultsTab(room: Room) {
     val context = androidx.compose.ui.platform.LocalContext.current
     if (room.artifacts.isEmpty()) {
         Text(
-            text = s.roomNoResults,
+            text = s.rooms.roomNoResults,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(4.dp)
@@ -755,10 +755,10 @@ private fun RoomResultsTab(room: Room) {
                         OutlinedButton(onClick = {
                             clipboard.setText(AnnotatedString(artifact.content))
                             android.widget.Toast.makeText(
-                                context, s.roomCopied, android.widget.Toast.LENGTH_SHORT
+                                context, s.rooms.roomCopied, android.widget.Toast.LENGTH_SHORT
                             ).show()
                         }) {
-                            Text(s.roomCopy)
+                            Text(s.rooms.roomCopy)
                         }
                     }
                     Spacer(Modifier.height(4.dp))
@@ -782,7 +782,7 @@ private fun RoomSummaryTab(
 ) {
     val s = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SummaryRow(s.roomMessages, room.messages.size.toString())
+        SummaryRow(s.rooms.roomMessages, room.messages.size.toString())
         val durationMs = if (room.startedAtEpochMs > 0L && room.finishedAtEpochMs > 0L) {
             room.finishedAtEpochMs - room.startedAtEpochMs
         } else if (room.startedAtEpochMs > 0L) {
@@ -790,12 +790,12 @@ private fun RoomSummaryTab(
         } else {
             0L
         }
-        SummaryRow(s.roomTotalTime, formatDuration(durationMs))
-        // Quota used per account (existing key s.statsQuotaUsed).
+        SummaryRow(s.rooms.roomTotalTime, formatDuration(durationMs))
+        // Quota used per account (existing key s.settings.statsQuotaUsed).
         room.members.map { it.accountId }.distinct().forEach { accountId ->
             val used = quotaUsedByAccount[accountId]
             SummaryRow(
-                "${s.statsQuotaUsed} ($accountId)",
+                "${s.settings.statsQuotaUsed} ($accountId)",
                 used?.let { "$it%" } ?: "—"
             )
         }

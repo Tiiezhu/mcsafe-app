@@ -27,17 +27,17 @@ fun AddAccountSheet(
     val s = LocalAppStrings.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(s.addAccount)
+            Text(s.accounts.addAccount)
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it.take(40) },
-                label = { Text(s.labelField) },
+                label = { Text(s.accounts.labelField) },
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
                 onClick = { onCreateAndOpen(label.trim().ifEmpty { suggestedLabel }, AccentPreset.TEAL.id) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(s.createAndOpen) }
+            ) { Text(s.accounts.createAndOpen) }
         }
     }
 }

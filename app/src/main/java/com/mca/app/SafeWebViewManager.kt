@@ -299,7 +299,7 @@ class SafeWebViewManager {
                     val msg = error?.description?.toString().orEmpty()
                     Toast.makeText(
                         context,
-                        stringsFor(context).toastLoadFailed
+                        stringsFor(context).toasts.toastLoadFailed
                             .replace("{n}", "${request.url.host}")
                             .replace("{t}", msg),
                         Toast.LENGTH_LONG
@@ -316,7 +316,7 @@ class SafeWebViewManager {
                 ) {
                     Toast.makeText(
                         context,
-                        stringsFor(context).toastSafeBrowsingBlocked,
+                        stringsFor(context).toasts.toastSafeBrowsingBlocked,
                         Toast.LENGTH_LONG
                     ).show()
                     callback?.backToSafety(false)
@@ -351,7 +351,7 @@ class SafeWebViewManager {
                     if (host != MuseAccount.MUSE_HOST) {
                         Toast.makeText(
                             context,
-                            stringsFor(context).toastFileChooserMuseOnly,
+                            stringsFor(context).toasts.toastFileChooserMuseOnly,
                             Toast.LENGTH_SHORT
                         ).show()
                         return false
@@ -419,12 +419,12 @@ class SafeWebViewManager {
         // HTTPS only, dan HANYA dari muse.ai (R3): halaman lain di
         // WebView ini tidak boleh memicu unduhan file arbitrer.
         if (uri.scheme?.lowercase() != "https") {
-            Toast.makeText(context, stringsFor(context).toastDownloadHttpsOnly, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toasts.toastDownloadHttpsOnly, Toast.LENGTH_SHORT).show()
             return
         }
         val toMuse = isMuseHost(uri.host)
         if (!toMuse) {
-            Toast.makeText(context, stringsFor(context).toastDownloadMuseOnly, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toasts.toastDownloadMuseOnly, Toast.LENGTH_SHORT).show()
             return
         }
         runCatching {
@@ -442,7 +442,7 @@ class SafeWebViewManager {
                 if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
                 if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
                 setTitle(fileName)
-                setDescription(stringsFor(context).downloadDescription)
+                setDescription(stringsFor(context).notifications.downloadDescription)
                 setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
@@ -450,9 +450,9 @@ class SafeWebViewManager {
             }
             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
-            Toast.makeText(context, stringsFor(context).toastDownloading.replace("{n}", fileName), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toasts.toastDownloading.replace("{n}", fileName), Toast.LENGTH_SHORT).show()
         }.onFailure {
-            Toast.makeText(context, stringsFor(context).toastDownloadFailed, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toasts.toastDownloadFailed, Toast.LENGTH_SHORT).show()
         }
     }
 

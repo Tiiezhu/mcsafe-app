@@ -50,7 +50,7 @@ fun SubScreenScaffold(
             onClick = onBack,
             modifier = Modifier.padding(top = 4.dp)
         ) {
-            Text("‹ ${s.dashboard}", style = MaterialTheme.typography.titleMedium)
+            Text("‹ ${s.workspace.dashboard}", style = MaterialTheme.typography.titleMedium)
         }
         Text(
             title,
@@ -87,7 +87,7 @@ fun ActivityScreen(dailyActivity: List<DailyActivityPoint>) {
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(s.activityOpens, style = MaterialTheme.typography.bodyLarge)
+                Text(s.nav.activityOpens, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     total.toString(),
                     style = MaterialTheme.typography.titleMedium,
@@ -108,7 +108,7 @@ fun StatsScreen(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (accounts.isEmpty()) {
             Text(
-                s.noAccounts,
+                s.accounts.noAccounts,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -133,14 +133,14 @@ fun StatsScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-                    InfoRow(s.statsOpens, stats?.opens?.toString() ?: "0")
+                    InfoRow(s.settings.statsOpens, stats?.opens?.toString() ?: "0")
                     InfoRow(
-                        s.statsLastOpened,
+                        s.settings.statsLastOpened,
                         stats?.takeIf { it.lastOpenedAt > 0L }?.let {
                             formatLastOpened(it.lastOpenedAt)
                         } ?: "-"
                     )
-                    InfoRow(s.statsQuotaUsed, used?.let { "$it%" } ?: "-")
+                    InfoRow(s.settings.statsQuotaUsed, used?.let { "$it%" } ?: "-")
                 }
             }
         }

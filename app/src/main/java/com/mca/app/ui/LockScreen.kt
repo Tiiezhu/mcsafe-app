@@ -28,13 +28,13 @@ fun LockScreen(onUnlockRequest: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(s.lockTitle, style = MaterialTheme.typography.headlineMedium)
+        Text(s.lock.lockTitle, style = MaterialTheme.typography.headlineMedium)
         Text(
-            s.lockHint,
+            s.lock.lockHint,
             style = MaterialTheme.typography.bodyMedium
         )
         Button(onClick = onUnlockRequest, modifier = Modifier.padding(top = 16.dp)) {
-            Text(s.lockButton)
+            Text(s.lock.lockButton)
         }
     }
 }
