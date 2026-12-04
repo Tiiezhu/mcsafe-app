@@ -96,14 +96,14 @@ fun AnimatedBanner(
     val twoPi = (2f * PI).toFloat()
     // Bob ±6dp, 3.4 s period; rotationY ±6deg, 5.2 s; rotationX ±3deg,
     // 6.1 s; breath 1.0 -> 1.02, 2.6 s. Cycles per 12 s clock loop.
-    val bobPx = with(density) { (sin(phase * twoPi * 3.529f) * 6.dp).toPx() }
+    val bobPx = with(density) { (6.dp * sin(phase * twoPi * 3.529f)).toPx() }
     val rotY = sin(phase * twoPi * 2.308f) * 6f
     val rotX = sin(phase * twoPi * 1.967f) * 3f
     val breathe = 1f + 0.02f * (0.5f + 0.5f * sin(phase * twoPi * 4.615f))
     val bob01 = (bobPx / with(density) { 6.dp.toPx() } + 1f) / 2f
     // Blobs drift 11 s / 13.5 s, amplitude ~24dp.
-    val blob1X = with(density) { (sin(phase * twoPi * 1.091f) * 24.dp).toPx() }
-    val blob2X = with(density) { (cos(phase * twoPi * 0.889f) * 24.dp).toPx() }
+    val blob1X = with(density) { (24.dp * sin(phase * twoPi * 1.091f)).toPx() }
+    val blob2X = with(density) { (24.dp * cos(phase * twoPi * 0.889f)).toPx() }
     // Orbit angle, 14 s per revolution.
     val orbitAngle = phase * twoPi * 0.857f
     // Parallax from the home grid scroll.
