@@ -63,7 +63,7 @@ binary on purpose; Android Studio creates it on sync, or run
 ## Install
 
 - Install the release APK from the
-  [Releases](https://github.com/Tiiezhu/mca-app/releases) page.
+  [Releases](https://github.com/Tiiezhu/mcsafe-app/releases) page.
   It installs over a previous release (same signature).
 - Debug and release builds are signed differently — uninstall one
   before installing the other. Uninstalling deletes all accounts
