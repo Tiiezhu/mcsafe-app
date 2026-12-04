@@ -19,6 +19,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +34,8 @@ import androidx.lifecycle.lifecycleScope
 import com.mca.app.ui.AccountFilter
 import com.mca.app.ui.AccountStats
 import com.mca.app.ui.AccountStatus
+import com.mca.app.ui.AccountSwitcherScreen
+import com.mca.app.ui.AddAccountSheet
 import com.mca.app.ui.ActivityScreen
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
@@ -377,7 +380,7 @@ class MainActivity : FragmentActivity() {
                                         // dengan akun pertama (sesi ketukar).
                                         if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
                                             Toast.makeText(
-                                                this,
+                                                this@MainActivity,
                                                 currentStrings().toastSingleAccountOnly,
                                                 Toast.LENGTH_LONG
                                             ).show()

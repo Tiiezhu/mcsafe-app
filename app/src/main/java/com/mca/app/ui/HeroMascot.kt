@@ -79,7 +79,7 @@ fun MascotStage(
     // composition, same as systemMotionOn above.
     val powerSaverOn = runCatching {
         (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
-            ?.isPowerSaverMode == true
+            ?.isPowerSaverMode() == true
     }.getOrDefault(false)
     val motionOn = enabled && systemMotionOn && !powerSaverOn
     val density = LocalDensity.current.density

@@ -9,7 +9,6 @@ import com.mca.app.ui.AccentPreset
 import com.mca.app.ui.AccountStats
 import com.mca.app.ui.AccountStatus
 import com.mca.app.ui.AppAccent
-import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.DailyActivityPoint
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseUsageQuota
@@ -19,7 +18,6 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 /**

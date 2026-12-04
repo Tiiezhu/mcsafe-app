@@ -37,7 +37,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
-import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
 
@@ -218,7 +217,7 @@ class RoomRelay(
 
         try {
             while (queue.isNotEmpty()) {
-                runJob?.ensureActive()
+                if (runJob?.isActive == false) throw CancellationException()
                 if (sentCount >= room.messageCap) {
                     endReason = "Message limit reached (${room.messageCap})"
                     break
