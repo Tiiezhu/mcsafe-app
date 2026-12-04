@@ -17,29 +17,43 @@ import androidx.activity.compose.setContent
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.mca.app.ui.AccountFilter
 import com.mca.app.ui.AccountStatus
 import com.mca.app.ui.AccountSwitcherScreen
 import com.mca.app.ui.AddAccountSheet
+import com.mca.app.ui.AppAccent
+import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.DailyActivityPoint
 import com.mca.app.ui.HomeTab
 import com.mca.app.ui.HomeTelemetry
+import com.mca.app.ui.LocalAppStrings
+import com.mca.app.ui.LocalCompact
 import com.mca.app.ui.LockScreen
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseSafeTheme
 import com.mca.app.ui.MuseUsageQuota
+import com.mca.app.ui.ThemeMode
+import com.mca.app.ui.UiSettings
+import com.mca.app.ui.UpdateState
 import com.mca.app.ui.WebViewWorkspaceScreen
+import com.mca.app.ui.appStringsFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
 
 class MainActivity : FragmentActivity() {
     // FragmentActivity (bukan ComponentActivity) karena BiometricPrompt
@@ -74,9 +88,9 @@ class MainActivity : FragmentActivity() {
             contentResolver.openOutputStream(uri)?.use { stream ->
                 stream.write(accountRepository.exportAccountsJson(accounts).toByteArray())
             }
-            Toast.makeText(this, "Daftar ${accounts.size} akun diekspor.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, currentStrings().toastExported.replace("{n}", accounts.size.toString()), Toast.LENGTH_SHORT).show()
         }.onFailure {
-            Toast.makeText(this, "Gagal mengekspor akun.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, currentStrings().toastExportFailed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -91,13 +105,13 @@ class MainActivity : FragmentActivity() {
                 ?: return@registerForActivityResult
             if (bytes.size > MAX_IMPORT_BYTES) {
                 Toast.makeText(
-                    this, "File impor terlalu besar (maks 1 MB).", Toast.LENGTH_SHORT
+                    this, currentStrings().toastImportTooBig, Toast.LENGTH_SHORT
                 ).show()
                 return@registerForActivityResult
             }
             importAccounts(bytes.toString(Charsets.UTF_8))
         }.onFailure {
-            Toast.makeText(this, "Gagal membaca file impor.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, currentStrings().toastImportFailed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -113,6 +127,11 @@ class MainActivity : FragmentActivity() {
     private var currentPageUrl by mutableStateOf("")
     private var webViewRenderEpoch by mutableIntStateOf(0)
     private var sessionStartElapsedMs: Long = 0L
+
+    // Pengaturan (v1.4.0): tema, bahasa, aksen, kepadatan, animasi maskot.
+    private var uiSettings by mutableStateOf(UiSettings())
+    private var securityStatus by mutableStateOf(SecurityStatus())
+    private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
 
     // Kunci aplikasi (v1.0.8). isUnlocked=false saat cold start bila
     // kunci aktif; dikunci lagi bila aplikasi dijeda lebih dari
@@ -141,15 +160,34 @@ class MainActivity : FragmentActivity() {
         if (!verifyReleaseSignature()) {
             Toast.makeText(
                 this,
-                "Tanda tangan aplikasi tidak cocok — ini bukan MCA App resmi.",
+                "App signature mismatch — this is not the official MCSafe App.",
                 Toast.LENGTH_LONG
             ).show()
             finish()
             return
         }
+        // Anti-debug (v1.4.0): debugger yang menempel pada build rilis
+        // bukan pemakaian normal. Build debug dikecualikan.
+        if (!BuildConfig.DEBUG && SecurityChecks.isDebuggerAttached()) {
+            Toast.makeText(
+                this,
+                "Debugger detected — the app cannot run while being debugged.",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
+        accountRepository = AccountRepository(this)
+        uiSettings = UiSettings(
+            themeMode = ThemeMode.fromCode(accountRepository.getThemeMode()),
+            language = AppLanguage.fromCode(accountRepository.getLanguageCode()),
+            accent = AppAccent.fromId(accountRepository.getAppAccentId()),
+            compact = accountRepository.isCompactDensity(),
+            mascotAnimation = accountRepository.isMascotAnimationEnabled()
+        )
+        securityStatus = SecurityChecks.collect()
         enableHighRefreshRate()
         configureSystemBars(isHome = true)
-        accountRepository = AccountRepository(this)
         telemetryCollector = TelemetryCollector(this)
         accounts = accountRepository.loadAccounts()
         dailyActivity = accountRepository.loadRecentDailyActivity()
@@ -161,12 +199,16 @@ class MainActivity : FragmentActivity() {
         if (!webViewManager.isMultiProfileSupported) {
             Toast.makeText(
                 this,
-                "WebView perangkat tidak mendukung Multi-Profile terisolasi.",
+                currentStrings().toastMultiProfileUnsupported,
                 Toast.LENGTH_LONG
             ).show()
         }
         setContent {
-            MuseSafeTheme {
+            CompositionLocalProvider(
+                LocalAppStrings provides appStringsFor(resolveLanguage()),
+                LocalCompact provides uiSettings.compact
+            ) {
+                MuseSafeTheme(themeMode = uiSettings.themeMode, accent = uiSettings.accent) {
                 if (appLockEnabled && !isUnlocked) {
                     LockScreen(onUnlockRequest = { promptUnlock() })
                     return@MuseSafeTheme
@@ -193,6 +235,12 @@ class MainActivity : FragmentActivity() {
                         dailyActivity = dailyActivity,
                         warmAccountIds = warmAccountIds,
                         cookieAccountIds = cookieAccountIds,
+                        uiSettings = uiSettings,
+                        onUiSettingsChange = { applyUiSettings(it) },
+                        securityStatus = securityStatus,
+                        updateState = updateState,
+                        onCheckUpdate = { checkForUpdate() },
+                        onOpenUrl = { openUrl(it) },
                         onHomeTabSelected = { selectedHomeTab = it },
                         onFilterSelected = { selectedFilter = it },
                         onRefreshTelemetry = { refreshTelemetry(probeNetwork = true, checkCookies = true) },
@@ -204,7 +252,7 @@ class MainActivity : FragmentActivity() {
                             if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
                                 Toast.makeText(
                                     this,
-                                    "WebView perangkat ini tidak mendukung multi-profil — hanya 1 akun yang bisa dipakai di sini.",
+                                    currentStrings().toastSingleAccountOnly,
                                     Toast.LENGTH_LONG
                                 ).show()
                             } else {
@@ -219,7 +267,7 @@ class MainActivity : FragmentActivity() {
                         appLockEnabled = appLockEnabled,
                         onAppLockToggle = { enabled -> toggleAppLock(enabled) },
                         onExportAccounts = {
-                            exportAccountsLauncher.launch("mca-app-akun.json")
+                            exportAccountsLauncher.launch("mcsafe-akun.json")
                         },
                         onImportAccounts = {
                             importAccountsLauncher.launch(arrayOf("application/json"))
@@ -312,13 +360,14 @@ class MainActivity : FragmentActivity() {
                             }
                             Toast.makeText(
                                 this@MainActivity,
-                                "Berhasil logout dari ${activeAccount.label}.",
+                                currentStrings().toastLoggedOut,
                                 Toast.LENGTH_SHORT
                             ).show()
                         },
                         onWebAction = { testId -> webViewManager.triggerWebAction(activeAccount.id, testId) }
                     )
                 }
+            }
             }
         }
     }
@@ -347,6 +396,64 @@ class MainActivity : FragmentActivity() {
         webViewManager.flushAllCookies()
         webViewManager.pauseAllWebViews()
         super.onPause()
+    }
+
+    // ---- Pengaturan (v1.4.0) ----
+    private fun resolveLanguage(): AppLanguage = when (val lang = uiSettings.language) {
+        AppLanguage.AUTO ->
+            AppLanguage.fromDeviceLocale(Locale.getDefault().toLanguageTag())
+                ?: AppLanguage.ID
+        else -> lang
+    }
+
+    private fun currentStrings() = appStringsFor(resolveLanguage())
+
+    private fun applyUiSettings(next: UiSettings) {
+        uiSettings = next
+        accountRepository.setThemeMode(next.themeMode.code)
+        accountRepository.setLanguageCode(next.language.code)
+        accountRepository.setAppAccentId(next.accent.id)
+        accountRepository.setCompactDensity(next.compact)
+        accountRepository.setMascotAnimationEnabled(next.mascotAnimation)
+    }
+
+    /** In-app update check: latest GitHub release vs this build. */
+    private fun checkForUpdate() {
+        if (updateState == UpdateState.Checking) return
+        updateState = UpdateState.Checking
+        lifecycleScope.launch {
+            updateState = withContext(Dispatchers.IO) {
+                runCatching {
+                    val url = URL("https://api.github.com/repos/Tiiezhu/mcsafe-app/releases/latest")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "MCSafe-App")
+                    }
+                    try {
+                        if (conn.responseCode != 200) return@runCatching UpdateState.Failed
+                        val body = conn.inputStream.bufferedReader().readText()
+                        val obj = JSONObject(body)
+                        val tag = obj.optString("tag_name", "")
+                        val htmlUrl = obj.optString(
+                            "html_url",
+                            "https://github.com/Tiiezhu/mcsafe-app/releases"
+                        )
+                        if (tag.isBlank()) UpdateState.Failed
+                        else if (tag == "v" + BuildConfig.VERSION_NAME) UpdateState.Latest
+                        else UpdateState.Available(tag, htmlUrl)
+                    } finally {
+                        conn.disconnect()
+                    }
+                }.getOrDefault(UpdateState.Failed)
+            }
+        }
+    }
+
+    private fun openUrl(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
     // ---- Anti-repackaging (S2, v1.2.1) ----
@@ -524,7 +631,7 @@ class MainActivity : FragmentActivity() {
     @Suppress("DEPRECATION")
     private fun configureSystemBars(isHome: Boolean) {
         if (isHome) {
-            window.statusBarColor = 0xFF2B6BFF.toInt()
+            window.statusBarColor = uiSettings.accent.lightPrimary.toArgb()
             window.navigationBarColor = 0xFFDBEAFF.toInt()
             WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = false
