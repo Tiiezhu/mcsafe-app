@@ -584,6 +584,10 @@ class MainActivity : FragmentActivity() {
                                             },
                                             onOpenAccount = { target -> openAccount(target) },
                                             onOpenRooms = { showRooms = true },
+                                            onApproveReview = { approved ->
+                                                if (approved) roomRelay.approvePendingReview()
+                                                else roomRelay.requestRevisionFromReview()
+                                            },
                                             onBack = {
                                                 if (officeFromRoom) {
                                                     currentScreen = Screen.Room(officeRoom?.id)
