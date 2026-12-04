@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.McaApp" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.MCSafe" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">#FF2B6BFF</item>
         <item name="android:navigationBarColor">#FFDBEAFF</item>
         <item name="android:windowLightNavigationBar">true</item>
