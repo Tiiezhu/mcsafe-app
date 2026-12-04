@@ -38,11 +38,11 @@ data class RoomMember(
 )
 
 enum class RoomStatus {
-    IDLE, RUNNING, PAUSED, NEEDS_ATTENTION, DONE, STOPPED
+    IDLE, RUNNING, NEEDS_ATTENTION, DONE, STOPPED
 }
 
 enum class RoomStage {
-    DRAFT, REVIEW, REVISE, DONE
+    DRAFT, REVIEW, REVISE
 }
 
 @Immutable

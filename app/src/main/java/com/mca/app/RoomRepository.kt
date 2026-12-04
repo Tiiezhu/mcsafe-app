@@ -13,7 +13,6 @@ import com.mca.app.ui.RolePreset
 import com.mca.app.ui.defaultRoles
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 /**
  * Persistence for Rooms + role presets (v1.5.0).
@@ -35,9 +34,6 @@ import java.util.UUID
 class RoomRepository(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    fun newId(prefix: String): String =
-        prefix + UUID.randomUUID().toString().replace("-", "").take(12)
 
     // ---- Role presets ----
 

@@ -250,7 +250,6 @@ private fun RoomStatusChip(status: RoomStatus) {
     val label = when (status) {
         RoomStatus.IDLE -> s.rooms.roomNotStarted
         RoomStatus.RUNNING -> s.rooms.roomRunning
-        RoomStatus.PAUSED -> s.rooms.roomPaused
         RoomStatus.NEEDS_ATTENTION -> s.rooms.roomNeedsAttention
         RoomStatus.DONE -> s.rooms.roomStepDone
         RoomStatus.STOPPED -> s.rooms.roomStopped
@@ -521,8 +520,7 @@ private fun RoomRunView(
             listOf(
                 RoomStage.DRAFT to s.rooms.roomStepDraft,
                 RoomStage.REVIEW to s.rooms.roomStepReview,
-                RoomStage.REVISE to s.rooms.roomStepRevise,
-                RoomStage.DONE to s.rooms.roomStepDone
+                RoomStage.REVISE to s.rooms.roomStepRevise
             ).forEach { (stage, label) ->
                 val selected = stage == currentStage
                 AssistChip(
@@ -633,7 +631,7 @@ private fun RoomRunView(
             0 -> RoomTimelineTab(room = room, roles = roles, accounts = accounts)
             1 -> RoomLogTab(room = room)
             2 -> RoomResultsTab(room = room)
-            else -> RoomSummaryTab(room = room, quotaUsedByAccount = quotaUsedByAccount)
+            else -> RoomSummaryTab(room = room, accounts = accounts, quotaUsedByAccount = quotaUsedByAccount)
         }
     }
 }
@@ -677,7 +675,6 @@ private fun RoomMessageCard(
         RoomStage.DRAFT -> s.rooms.roomStepDraft
         RoomStage.REVIEW -> s.rooms.roomStepReview
         RoomStage.REVISE -> s.rooms.roomStepRevise
-        RoomStage.DONE -> s.rooms.roomStepDone
     }
     Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
         Column(Modifier.padding(12.dp)) {
@@ -736,7 +733,7 @@ private fun RoomLogTab(room: Room) {
         itemsIndexed(room.log, key = { index, _ -> index }) { _, entry ->
             val color = when (entry.level) {
                 RoomLogLevel.ERROR -> MaterialTheme.colorScheme.error
-                RoomLogLevel.WARN -> MaterialTheme.colorScheme.tertiary
+                RoomLogLevel.WARN -> MaterialTheme.colorScheme.secondary
                 RoomLogLevel.INFO -> MaterialTheme.colorScheme.onSurface
             }
             Row {
@@ -809,6 +806,7 @@ private fun RoomResultsTab(room: Room) {
 @Composable
 private fun RoomSummaryTab(
     room: Room,
+    accounts: List<MuseAccount>,
     quotaUsedByAccount: Map<String, Int?>
 ) {
     val s = LocalAppStrings.current
@@ -823,10 +821,12 @@ private fun RoomSummaryTab(
         }
         SummaryRow(s.rooms.roomTotalTime, formatDuration(durationMs))
         // Quota used per account (existing key s.settings.statsQuotaUsed).
+        // Audit (v1.5.3, S11): show the account label, not the raw id.
         room.members.map { it.accountId }.distinct().forEach { accountId ->
             val used = quotaUsedByAccount[accountId]
+            val label = accounts.firstOrNull { it.id == accountId }?.label ?: accountId
             SummaryRow(
-                "${s.settings.statsQuotaUsed} ($accountId)",
+                "${s.settings.statsQuotaUsed} ($label)",
                 used?.let { "$it%" } ?: "—"
             )
         }

@@ -282,7 +282,7 @@ class SafeWebViewManager {
                             if (ctx != null && UiPrefs.isAutoQuotaSync(ctx) &&
                                 (!UiPrefs.isDataSaver(ctx) || QuotaSync.isOnWifi(ctx))
                             ) {
-                                scanUsageNowAuto(view)
+                                scanUsageNow(view, isManual = false)
                             }
                         }
                     }
@@ -473,8 +473,6 @@ class SafeWebViewManager {
     // (cookie/sesi) TIDAK disentuh, jadi login tetap hidup dan akun
     // bangun dengan membuat WebView baru saat dibuka lagi.
 
-    fun isSleeping(accountId: String): Boolean = accountId in sleepingAccountIds
-
     fun sleepAccount(accountId: String) {
         sleepingAccountIds.add(accountId)
         destroyWebView(accountId, clearCache = false)
@@ -547,10 +545,18 @@ class SafeWebViewManager {
 
     fun destroyWebView(profileId: String, clearCache: Boolean = true) {
         autoSyncedAccountIds.remove(profileId)
+        // Audit (v1.5.3, S6): clear ALL callback maps, not 4 of 9 —
+        // a stale session/approvals callback would fire into a
+        // destroyed WebView's account after a profile reset.
         progressCallbacks.remove(profileId)
         usageCallbacks.remove(profileId)
         syncFailedCallbacks.remove(profileId)
         rendererGoneCallbacks.remove(profileId)
+        sessionStatusCallbacks.remove(profileId)
+        incomingMessageCallbacks.remove(profileId)
+        approvalsCallbacks.remove(profileId)
+        scheduledTasksCallbacks.remove(profileId)
+        pageUrlCallbacks.remove(profileId)
         val webView = cachedWebViews.remove(profileId) ?: return
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading()
@@ -622,24 +628,17 @@ class SafeWebViewManager {
         cachedWebViews.keys.toList().forEach { destroyWebView(it, clearCache = false) }
     }
 
-    /** Manual, opt-in quota sync. Does nothing unless the page is muse.ai. */
-    fun scanUsageNow(webView: WebView) {
-        webView.evaluateJavascript(QUOTA_OBSERVER_JS) {
-            webView.evaluateJavascript(
-                "window.__safeSyncUsageNow && window.__safeSyncUsageNow(true)", null
-            )
-        }
-    }
-
     /**
-     * Automatic quota sync (v1.5.0 #9): same as scanUsageNow, but a
-     * failed sync stays silent — an auto-sync must never toast
-     * "login first" on a logged-out account's every page load.
+     * Quota sync. [isManual] = true for the explicit sync action
+     * (a failed sync toasts "login first"); false for the automatic
+     * first-load sync, which must stay silent on a logged-out
+     * account (v1.5.0 #9). Audit (v1.5.3, S5): the two old
+     * near-duplicate functions are one function with this flag.
      */
-    fun scanUsageNowAuto(webView: WebView) {
+    fun scanUsageNow(webView: WebView, isManual: Boolean = true) {
         webView.evaluateJavascript(QUOTA_OBSERVER_JS) {
             webView.evaluateJavascript(
-                "window.__safeSyncUsageNow && window.__safeSyncUsageNow(false)", null
+                "window.__safeSyncUsageNow && window.__safeSyncUsageNow($isManual)", null
             )
         }
     }

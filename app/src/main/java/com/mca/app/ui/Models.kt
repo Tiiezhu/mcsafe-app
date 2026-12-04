@@ -14,37 +14,27 @@ enum class AccountFilter(val label: String) {
     NEW("Baru")
 }
 
-enum class HomeTab(val label: String) {
-    ACCOUNTS("Akun"),
-    SETTINGS("Pengaturan")
-}
-
 /**
- * Navigasi tingkat atas (v1.5.0). Monitor / Sesi / Aktivitas /
- * Statistik adalah layar terpisah yang dibuka dari Pengaturan >
- * Profil, bukan tab beranda. Room menampilkan RoomScreen
- * (MainActivity, state showRooms) dan editor peran
- * (RolesEditorScreen, state showRolesEditor).
+ * Navigasi tingkat atas (v1.5.0, split v1.5.3). Monitor / Sesi /
+ * Aktivitas / Statistik adalah layar terpisah yang dibuka dari
+ * Profil, bukan tab beranda. Profil / Kostumisasi / Bahasa /
+ * Tentang adalah layar terpisah yang dibuka dari menu samping.
+ * Room menampilkan RoomScreen (MainActivity, state showRooms)
+ * dan editor peran (RolesEditorScreen, state showRolesEditor).
  */
 sealed interface Screen {
     data object Home : Screen
+    data object Profile : Screen
+    data object Customize : Screen
+    data object Language : Screen
     data object Monitor : Screen
     data object Sessions : Screen
     data object Activity : Screen
     data object Stats : Screen
     data object Settings : Screen
     data object Help : Screen
+    data object About : Screen
     data class Room(val roomId: String?) : Screen
-}
-
-/**
- * Settings sections (v1.5.2): the side menu opens Settings scrolled
- * to one of these. Order matches the LazyColumn items in
- * SettingsScreen (Profile 0 … About 5) — scrollToItem uses the
- * ordinal, so keep them in sync when reordering sections.
- */
-enum class SettingsSection {
-    PROFILE, APPEARANCE, LANGUAGE, CUSTOMIZE, DATA, ABOUT
 }
 
 /**
@@ -115,9 +105,8 @@ data class MuseAccount(
     val status: AccountStatus = AccountStatus.NEW,
     val accentId: String = AccentPreset.TEAL.id,
     val lastOpenedText: String = "Belum dibuka",
-    // Catatan bebas per akun (v1.5.0) + status Sleep (v1.5.0):
-    // akun Sleep tidak memegang WebView hangat (hemat RAM).
-    val note: String = "",
+    // Status Sleep (v1.5.0): akun Sleep tidak memegang WebView
+    // hangat (hemat RAM).
     val sleeping: Boolean = false,
     val targetUrl: String = MUSE_BASE_URL,
     val openCount: Int = 0,
@@ -180,7 +169,6 @@ data class HomeTelemetry(
     // v1.5.0: peringatan WebView usang (nilai dipetakan agen penggabung).
     val webViewStale: Boolean = false,
     val webViewLastUpdate: String = "-",
-    val multiProfileSupported: Boolean = false,
     val warmWebViewCount: Int = 0,
     val cookieProfileCount: Int = 0,
     val museOnline: Boolean? = null,

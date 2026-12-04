@@ -11,10 +11,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 
-// Brand palette follows the mascot: blue logo on a pale blue field.
-// Light: background #DBEAFF. Dark: deep navy #0A1730. The accent is
-// the one deliberate color (antislop: accent at the key moment only),
-// chosen by the user in Settings — blue by default.
+// Palette v1.5.3 ("Midnight ledger", brief §2): quiet, ledger-like
+// neutrals with one safir blue as the deliberate accent. Light
+// background #F7F8FA, dark background #0A1424. The accent is the
+// one deliberate color, chosen by the user in Settings — blue by
+// default. Components read only these tokens (via colorScheme /
+// AppAccent), never raw hex in the UI code.
 enum class ThemeMode(val code: String) {
     SYSTEM("system"),
     LIGHT("light"),
@@ -32,12 +34,13 @@ enum class AppAccent(
     val lightPrimary: Color,
     val darkPrimary: Color
 ) {
-    BLUE("blue", "Blue", Color(0xFF2B6BFF), Color(0xFF6B9BFF)),
-    TEAL("teal", "Teal", Color(0xFF0E7C6B), Color(0xFF4DB8A6)),
-    VIOLET("violet", "Violet", Color(0xFF6C4CF1), Color(0xFFA78BFA)),
-    PINK("pink", "Pink", Color(0xFFD6336C), Color(0xFFF472A0)),
-    AMBER("amber", "Amber", Color(0xFFB97A0A), Color(0xFFF2B544)),
-    GREEN("green", "Green", Color(0xFF1E7A3C), Color(0xFF5CB87A));
+    // Retuned v1.5.3 (brief §2): 800/300 pairs.
+    BLUE("blue", "Blue", Color(0xFF1E40AF), Color(0xFF8FB0F7)),
+    TEAL("teal", "Teal", Color(0xFF0F766E), Color(0xFF5EEAD4)),
+    VIOLET("violet", "Violet", Color(0xFF5B21B6), Color(0xFFC4B5FD)),
+    PINK("pink", "Pink", Color(0xFFBE185D), Color(0xFFF9A8D4)),
+    AMBER("amber", "Amber", Color(0xFF92400E), Color(0xFFFCD34D)),
+    GREEN("green", "Green", Color(0xFF166534), Color(0xFF86EFAC));
 
     companion object {
         fun fromId(id: String): AppAccent =
@@ -67,20 +70,44 @@ fun MuseSafeTheme(
     val colors = if (darkTheme) {
         darkColorScheme(
             primary = accent.darkPrimary,
-            onPrimary = Color(0xFF0A1730),
-            secondary = Color(0xFF93B4FF),
-            background = Color(0xFF0A1730),
-            surface = Color(0xFF12233F),
-            surfaceVariant = Color(0xFF1B3055)
+            onPrimary = Color(0xFF0A1424),
+            primaryContainer = Color(0xFF1A2C47),
+            onPrimaryContainer = Color(0xFFE9EEF6),
+            secondary = Color(0xFF7E9CCB),
+            secondaryContainer = Color(0xFF1A2C47),
+            onSecondaryContainer = Color(0xFFE9EEF6),
+            // Semantic success green (brief §2 token): the "Aktif"
+            // status dot. tertiary is otherwise unused.
+            tertiary = Color(0xFF4ADE80),
+            background = Color(0xFF0A1424),
+            surface = Color(0xFF101E33),
+            surfaceVariant = Color(0xFF1A2C47),
+            onSurface = Color(0xFFE9EEF6),
+            onSurfaceVariant = Color(0xFF9DADC4),
+            outline = Color(0xFF24344E),
+            error = Color(0xFFF2B8B5),
+            errorContainer = Color(0xFF5C1A16)
         )
     } else {
         lightColorScheme(
             primary = accent.lightPrimary,
             onPrimary = Color(0xFFFFFFFF),
-            secondary = Color(0xFF1E40AF),
-            background = Color(0xFFDBEAFF),
+            primaryContainer = Color(0xFFD7E3F8),
+            onPrimaryContainer = Color(0xFF0F1B2D),
+            secondary = Color(0xFF3D5A80),
+            secondaryContainer = Color(0xFFDCE6F5),
+            onSecondaryContainer = Color(0xFF0F1B2D),
+            // Semantic success green (brief §2 token): the "Aktif"
+            // status dot. tertiary is otherwise unused.
+            tertiary = Color(0xFF1B6B3A),
+            background = Color(0xFFF7F8FA),
             surface = Color(0xFFFFFFFF),
-            surfaceVariant = Color(0xFFC9DCFB)
+            surfaceVariant = Color(0xFFEDF0F5),
+            onSurface = Color(0xFF0F1B2D),
+            onSurfaceVariant = Color(0xFF52657E),
+            outline = Color(0xFFDFE4EC),
+            error = Color(0xFFB3261E),
+            errorContainer = Color(0xFFFDECEA)
         )
     }
     // v1.5.0 (#22): user font size. Only the font scale is

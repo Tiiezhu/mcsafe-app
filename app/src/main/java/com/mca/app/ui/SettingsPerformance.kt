@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * v1.5.0 — "Performa" section: Bersihkan Cache, Peningkatan
- * Memori, Tidurkan Semua Akun. Since v1.5.2 it lives on Home
- * (Settings keeps the same section — the brief allows both).
+ * Memori, Tidurkan Semua Akun. Since v1.5.3 it lives in Settings
+ * only (removed from Home, brief §5).
  *
  * This file only draws the rows. The wiring (what each callback
  * does) lives in MainActivity:
@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
  *                    + toast s.settings.toastMemoryBoosted
  *   onSleepAll    -> sleepAllAccounts() + toast s.accounts.toastSlept
  *
- * v1.5.2: glass card + the main action (Memory Boost) as a full
- * width aurora button (§7); the other two stay plain glass rows.
+ * v1.5.3: solid card + the main action (Memory Boost) as a full
+ * width primary button; the other two stay plain rows.
  */
 @Composable
 fun PerformanceSection(
@@ -47,9 +47,9 @@ fun PerformanceSection(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        GlassCard(
+        SolidCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(16.dp)
         ) {
             Column {
                 PerformanceRow(s.settings.clearCache, onClearCache)
@@ -57,7 +57,7 @@ fun PerformanceSection(
             }
         }
         Spacer(Modifier.height(8.dp))
-        AuroraButton(
+        PrimaryButton(
             text = s.settings.memoryBoost,
             onClick = onMemoryBoost,
             modifier = Modifier.fillMaxWidth()

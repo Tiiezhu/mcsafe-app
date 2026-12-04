@@ -87,8 +87,6 @@ class AccountRepository(context: Context) {
                             status = status,
                             accentId = obj.optString("accentId", AccentPreset.TEAL.id),
                             lastOpenedText = obj.optString("lastOpenedText", stringsFor().accounts.neverOpened),
-                            // v1.5.0: field baru — akun lama tanpanya memakai default.
-                            note = obj.optString("note", "").take(80),
                             sleeping = obj.optBoolean("sleeping", false),
                             // R2: targetUrl selalu muse.ai — nilai tersimpan
                             // diabaikan supaya prefs yang dirusak tidak bisa
@@ -149,7 +147,6 @@ class AccountRepository(context: Context) {
                     put("status", account.status.name)
                     put("accentId", account.accentId)
                     put("lastOpenedText", account.lastOpenedText)
-                    if (account.note.isNotBlank()) put("note", account.note.take(80))
                     if (account.sleeping) put("sleeping", true)
                     put("targetUrl", account.targetUrl)
                     put("openCount", account.openCount)

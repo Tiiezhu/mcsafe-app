@@ -3,6 +3,62 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.3] - 2026-12-04
+
+### Added
+
+- Animated mascot banner (native Compose, same banner art): drifting
+  color blobs, 14 rising particles, an orbit ellipse with three dots,
+  and the mascot bobbing/breathing with a shadow that shrinks as it
+  rises; tap the mascot for a 650 ms spin. Parallax on home scroll.
+  The mascot-animation setting now gates the banner animation.
+- Seven separate side-menu screens: Home, Profile, Customize,
+  Language, Settings, Help, About — each its own screen with its own
+  content (no more merged Settings scroll). Drawer rows stagger in
+  on open; the selected row has a solid fill + 3dp primary bar.
+- Rename account (long-press a card, "Ubah nama akun"): edits the
+  account label, saved immediately; empty names are rejected and
+  duplicates fall back to the next suggested label.
+
+### Changed
+
+- Palette "Midnight ledger": quiet light (#F7F8FA) and dark (#0A1424)
+  neutrals, safir blue primary, retuned 6 accents (800/300 pairs).
+  Glassmorphism and aurora elements are gone (solid surfaces, 1dp
+  outline borders, no glow); primary actions use one solid button.
+- Account grid back to 1:1 (3 columns on a 360dp phone, ~104dp cells).
+- Performance tools back to Settings only (removed from Home).
+- Loading screen: same animated banner + 48dp progress ring; the
+  cold-start delay is now 250 ms (was 900 ms).
+- Monitor latency row is labeled as network latency (muse.ai), not
+  app speed; the 200-500 ms HEAD latency from Indonesia is normal.
+- Update check runs at most once per 24 h (was every cold start);
+  telemetry loop is 15 s (was 5 s).
+
+### Fixed
+
+- Add-account "+" cell and account cells now respond to taps
+  (pressScale was consuming the tap before clickable).
+- The multi-profile gate, warning toast and red card are deleted:
+  the user's phone supports multi-profile, so the gate was the
+  wrong diagnosis; the shared-profile fallback stays for phones
+  that do not support it.
+- Account note removed (it was saved but never shown anywhere);
+  rename replaces it.
+- Room review verdict: "tidak setuju" no longer counts as approval.
+- Room summary quota row shows the account label, not the raw id.
+- destroyWebView now clears all 9 callback maps (was 4 of 9).
+- Data-saver Wi-Fi check works (ACCESS_NETWORK_STATE added).
+
+### Removed
+
+- Dead code: HeroMascot.kt, GlassComponents.kt, QuotaBar, StatCard,
+  tapHint/tapAction, SecurityChecks root/emulator checks,
+  showApprovalAlert + approvals channel, RoomSummary payload,
+  RoomStatus.PAUSED, RoomStage.DONE, RoomRepository.newId,
+  the guaranteed-no-op maybeAutoSync call, the duplicate shortcut
+  publish at onCreate, and 50 unused i18n keys.
+
 ## [1.5.2] - 2026-12-04
 
 ### Added

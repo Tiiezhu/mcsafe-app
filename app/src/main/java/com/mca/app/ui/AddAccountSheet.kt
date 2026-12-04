@@ -33,8 +33,8 @@ fun AddAccountSheet(
                 label = { Text(s.accounts.labelField) },
                 modifier = Modifier.fillMaxWidth()
             )
-            // v1.5.2: the create action is a primary action — aurora (§7).
-            AuroraButton(
+            // v1.5.3: the create action is a primary action.
+            PrimaryButton(
                 text = s.accounts.createAndOpen,
                 onClick = { onCreateAndOpen(label.trim().ifEmpty { suggestedLabel }, AccentPreset.TEAL.id) },
                 modifier = Modifier.fillMaxWidth()

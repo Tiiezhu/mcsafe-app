@@ -3,8 +3,11 @@
 
     <!-- Only two permissions. POST_NOTIFICATIONS is declared here for
          real (the scanned release_7 APK omitted it, breaking
-         notifications on Android 13+). -->
+         notifications on Android 13+). ACCESS_NETWORK_STATE (v1.5.3,
+         audit S17) lets the data-saver Wi-Fi check actually work —
+         without it isOnWifi() always returned false. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Kunci aplikasi: verifikasi sidik jari / PIN dilakukan sistem,
          aplikasi tidak pernah membaca data biometrik. -->

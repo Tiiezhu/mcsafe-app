@@ -23,17 +23,7 @@ import java.util.Locale
  */
 class TelemetryCollector(private val context: Context) {
 
-    // v1.5.0 (#26): WebView package age, refreshed on every snapshot.
-    // Stale when the package was last updated more than 180 days ago.
-    // Mapped into HomeTelemetry.webViewStale/webViewLastUpdate in
-    // collectLocalSnapshot below (Monitor shows the warning).
-    var webViewStale: Boolean = false
-        private set
-    var webViewLastUpdate: String = "-"
-        private set
-
     fun collectLocalSnapshot(
-        multiProfileSupported: Boolean,
         warmWebViewCount: Int,
         cookieProfileCount: Int,
         previous: HomeTelemetry
@@ -54,8 +44,6 @@ class TelemetryCollector(private val context: Context) {
             WebViewCompat.getCurrentWebViewPackage(context)?.versionName ?: "System WebView"
         }.getOrDefault("System WebView")
         val (stale, lastUpdate) = webViewFreshness()
-        webViewStale = stale
-        webViewLastUpdate = lastUpdate
         return previous.copy(
             appHeapUsedMb = heapUsedMb,
             appHeapMaxMb = heapMaxMb,
@@ -67,7 +55,6 @@ class TelemetryCollector(private val context: Context) {
             webViewVersion = webViewVersion,
             webViewStale = stale,
             webViewLastUpdate = lastUpdate,
-            multiProfileSupported = multiProfileSupported,
             warmWebViewCount = warmWebViewCount,
             cookieProfileCount = cookieProfileCount,
             lastUpdatedText = formatNow()

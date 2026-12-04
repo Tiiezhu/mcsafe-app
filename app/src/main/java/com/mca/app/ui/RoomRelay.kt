@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,14 +95,8 @@ sealed interface RoomEvent {
     data class StageChanged(val roomId: String, val stage: RoomStage) : RoomEvent
     data class StatusChanged(val roomId: String, val status: RoomStatus) : RoomEvent
     data class NeedsAttention(val roomId: String, val reason: String) : RoomEvent
-    data class Finished(val roomId: String, val summary: RoomSummary) : RoomEvent
+    data class Finished(val roomId: String) : RoomEvent
 }
-
-data class RoomSummary(
-    val totalMessages: Int,
-    val durationMs: Long,
-    val quotaUsedByAccount: Map<String, Int?>
-)
 
 private enum class ReviewVerdict { APPROVED, REVISION, UNCLEAR }
 
@@ -123,6 +118,15 @@ class RoomRelay(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var runJob: Job? = null
     private var approvalGate: CompletableDeferred<Boolean>? = null
+
+    /**
+     * Cancel the relay scope (v1.5.3, S15). Called from
+     * MainActivity.onDestroy — the status ticker and timeout
+     * watchers must not outlive the Activity.
+     */
+    fun cancel() {
+        scope.cancel()
+    }
 
     private val _isRoomActive = MutableStateFlow(false)
     val isRoomActive: StateFlow<Boolean> = _isRoomActive.asStateFlow()
@@ -248,15 +252,15 @@ class RoomRelay(
                 // page load — webView.url is still null/about:blank
                 // on a cold WebView, so the host check below always
                 // failed right after warming. Wait up to 20 s for the
-                // WebView to actually land on muse.ai first; the
-                // check still throws RoomFailure if it never arrives.
-                waitForMuseHost(webView)
+                // WebView to actually land on muse.ai first.
                 // Audit fix (Critical): never run relay JavaScript on a
                 // WebView that left muse.ai. All https stays in-WebView,
                 // so a member's WebView may be on any site the user
                 // opened from a chat link — typing the room prompt into
                 // a foreign page would leak the transcript to it.
-                if (!isOnMuseHost(webView)) {
+                // Audit (v1.5.3, S15): use the wait result instead of
+                // re-checking the host right after waiting.
+                if (!waitForMuseHost(webView)) {
                     throw RoomFailure(
                         "WebView for ${role.name} is not on muse.ai — " +
                             "open the account and return to muse.ai first"
@@ -270,7 +274,7 @@ class RoomRelay(
                         "Quota low for ${role.name} (${used}% used) — stopping the room",
                         RoomLogLevel.WARN, onEvent
                     )
-                    notifyRoom(stringsFor().rooms.roomPaused, stringsFor().rooms.roomNotifQuotaLowBody.replace("{n}", role.name))
+                    notifyRoom(stringsFor().rooms.roomNeedsAttention, stringsFor().rooms.roomNotifQuotaLowBody.replace("{n}", role.name))
                     endStatus = RoomStatus.NEEDS_ATTENTION
                     endReason = "Quota low (${used}% used)"
                     break
@@ -464,27 +468,10 @@ class RoomRelay(
         if (endStatus == RoomStatus.DONE) {
             notifyRoom(stringsFor().rooms.roomNotifFinishedTitle, stringsFor().rooms.roomNotifFinishedBody.replace("{n}", finished.name))
         }
-        finishSummary(roomId, finished, onEvent)
-    }
-
-    private fun finishSummary(
-        roomId: String,
-        room: Room,
-        onEvent: (RoomEvent) -> Unit
-    ) {
-        val duration = if (room.startedAtEpochMs > 0L && room.finishedAtEpochMs > 0L) {
-            room.finishedAtEpochMs - room.startedAtEpochMs
-        } else {
-            0L
-        }
-        val summary = RoomSummary(
-            totalMessages = room.messages.size,
-            durationMs = duration,
-            quotaUsedByAccount = room.members
-                .map { it.accountId }.distinct()
-                .associateWith { quotaUsedPercent(it) }
-        )
-        onEvent(RoomEvent.Finished(roomId, summary))
+        // Audit (v1.5.3, R12): the summary payload was only ever
+        // consumed by MainActivity.onRoomEvent, which ignores its
+        // parameter — the run end is the StatusChanged event.
+        onEvent(RoomEvent.Finished(roomId))
     }
 
     // ---- Helpers ----
@@ -529,7 +516,6 @@ class RoomRelay(
                 "concrete points to fix."
             RoomStage.REVISE -> "Revise the draft using the review feedback below. " +
                 "Output the full revised draft."
-            RoomStage.DONE -> ""
         }
         val transcriptText = transcript.takeLast(6).joinToString("\n\n") { msg ->
             "[${msg.roleName}]: ${msg.text.take(MAX_MESSAGE_CHARS)}"
@@ -552,7 +538,10 @@ class RoomRelay(
         val lower = text.lowercase(Locale.ROOT)
         val revisionWords = listOf(
             "revision needed", "revisi", "perbaiki", "kurang",
-            "tolak", "needs revision", "perlu diperbaiki", "belum disetujui"
+            "tolak", "needs revision", "perlu diperbaiki", "belum disetujui",
+            // Audit (v1.5.3, S8): "tidak setuju" contains "setuju",
+            // so without these the approval check below wins first.
+            "tidak setuju", "tidak disetujui"
         )
         val approvedWords = listOf(
             "approved", "disetujui", "setuju", "good to proceed",

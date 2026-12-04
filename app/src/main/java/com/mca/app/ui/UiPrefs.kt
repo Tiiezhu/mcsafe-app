@@ -15,6 +15,7 @@ object UiPrefs {
     private const val KEY_FORCE_DARK_PAGE = "force_dark_page"
     private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
     private const val KEY_AUTO_QUOTA_SYNC = "auto_quota_sync"
+    private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -53,4 +54,17 @@ object UiPrefs {
     fun setAutoQuotaSync(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_QUOTA_SYNC, enabled).apply()
     }
+
+    // Audit (v1.5.3, S16): last in-app update check, so the
+    // automatic check in onCreate runs at most once per 24 h.
+    fun getLastUpdateCheckMs(context: Context): Long =
+        prefs(context).getLong(KEY_LAST_UPDATE_CHECK, 0L)
+
+    fun setLastUpdateCheckMs(context: Context, ms: Long) {
+        prefs(context).edit().putLong(KEY_LAST_UPDATE_CHECK, ms).apply()
+    }
+
+    fun isUpdateCheckDue(context: Context): Boolean =
+        System.currentTimeMillis() - getLastUpdateCheckMs(context) >=
+            24L * 60L * 60L * 1000L
 }

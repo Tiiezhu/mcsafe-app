@@ -15,6 +15,13 @@ import android.webkit.WebView
 import android.widget.Toast
 import java.security.MessageDigest
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -32,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.mca.app.ui.AboutScreen
 import com.mca.app.ui.AccountFilter
 import com.mca.app.ui.AccountStats
 import com.mca.app.ui.AccountStatus
@@ -40,9 +48,10 @@ import com.mca.app.ui.AddAccountSheet
 import com.mca.app.ui.ActivityScreen
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
+import com.mca.app.ui.CustomizeScreen
 import com.mca.app.ui.DailyActivityPoint
 import com.mca.app.ui.HelpScreen
-import com.mca.app.ui.HomeTab
+import com.mca.app.ui.LanguageScreen
 import com.mca.app.ui.LoadingScreen
 import com.mca.app.ui.HomeTelemetry
 import com.mca.app.ui.LocalAppStrings
@@ -52,16 +61,16 @@ import com.mca.app.ui.MonitorPage
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseSafeTheme
 import com.mca.app.ui.MuseUsageQuota
+import com.mca.app.ui.ProfileScreen
 import com.mca.app.ui.RolePreset
 import com.mca.app.ui.RolesEditorScreen
 import com.mca.app.ui.Room
-import com.mca.app.ui.RoomEvent
 import com.mca.app.ui.RoomModeBanner
 import com.mca.app.ui.RoomRelay
 import com.mca.app.ui.RoomScreen
 import com.mca.app.ui.Screen
 import com.mca.app.ui.SessionsPage
-import com.mca.app.ui.SettingsSection
+import com.mca.app.ui.SettingsScreen
 import com.mca.app.ui.StatsScreen
 import com.mca.app.ui.SubScreenScaffold
 import com.mca.app.ui.ThemeMode
@@ -154,8 +163,10 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // v1.5.3 (brief §5): screen-transition easing (kinetic amOut).
+    private val amOut = CubicBezierEasing(0.42f, 0f, 0f, 1f)
+
     private var accounts by mutableStateOf<List<MuseAccount>>(emptyList())
-    private var selectedHomeTab by mutableStateOf(HomeTab.ACCOUNTS)
     // Ruang (v1.5.0, Agent B): repository + relay + state layar.
     private lateinit var roomRepository: RoomRepository
     private lateinit var roomRelay: RoomRelay
@@ -166,8 +177,6 @@ class MainActivity : FragmentActivity() {
     private var showRolesEditor by mutableStateOf(false)
     // Navigasi layar v1.5.0 (Monitor/Sesi/Aktivitas/Statistik terpisah).
     private var currentScreen by mutableStateOf<Screen>(Screen.Home)
-    // v1.5.2: side menu opens Settings scrolled to a section.
-    private var settingsSection by mutableStateOf<SettingsSection?>(null)
     private var accountStats by mutableStateOf<Map<String, AccountStats>>(emptyMap())
     private var selectedFilter by mutableStateOf(AccountFilter.ALL)
     private var activeAccountId by mutableStateOf<String?>(null)
@@ -260,14 +269,14 @@ class MainActivity : FragmentActivity() {
         )
         rooms = roomRepository.loadRooms()
         roles = roomRepository.loadRoles()
-        // v1.5.0 (Agent C): pintasan akun + sinkronisasi kuota otomatis.
-        ShortcutHelper.publishAccountShortcuts(this, accounts)
-        QuotaSync.maybeAutoSync(this, webViewManager, accounts)
         // v1.5.0: pemeriksaan pembaruan otomatis, sekali per buka.
         // Data saver (#31): jangan cek otomatis saat bukan Wi-Fi.
         // (Tombol manual "Periksa pembaruan" di Pengaturan tidak
         // dibatasi — itu permintaan eksplisit user.)
+        // Audit (v1.5.3, S16): paling cepat 24 jam sekali — cek di
+        // setiap cold start adalah panggilan jaringan yang sia-sia.
         if (UiPrefs.isAutoUpdateCheck(this) &&
+            UiPrefs.isUpdateCheckDue(this) &&
             (!UiPrefs.isDataSaver(this) || QuotaSync.isOnWifi(this))
         ) checkForUpdate()
         appLockEnabled = accountRepository.isAppLockEnabled()
@@ -276,13 +285,6 @@ class MainActivity : FragmentActivity() {
         requestNotificationPermissionIfNeeded()
         handleNotificationIntent(intent)
         handleOpenAccountIntent(intent)
-        if (!webViewManager.isMultiProfileSupported) {
-            Toast.makeText(
-                this,
-                currentStrings().toasts.toastMultiProfileUnsupported,
-                Toast.LENGTH_LONG
-            ).show()
-        }
         setContent {
             CompositionLocalProvider(
                 LocalAppStrings provides appStringsFor(resolveLanguage()),
@@ -296,15 +298,17 @@ class MainActivity : FragmentActivity() {
                     // applies immediately instead of at cold start.
                     fontScale = uiSettings.fontScale
                 ) {
-                // v1.5.2: loading screen on cold start. Minimum
-                // brand moment + hard timeout in one: the accounts
-                // are already loaded synchronously in onCreate, so
-                // nothing is waited on — this delay only keeps the
-                // mascot visible briefly, and it always completes,
-                // so the splash can never trap the user.
+                // v1.5.3: loading screen on cold start. A brief
+                // brand moment only (250 ms) — the accounts are
+                // already loaded synchronously in onCreate, so
+                // nothing is waited on, and it always completes,
+                // so the splash can never trap the user. The old
+                // 900 ms delay was the real reason opening the app
+                // felt slow (diagnosis: the 200-500 ms Monitor
+                // figure is network latency, not app speed).
                 var showLoading by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(900L)
+                    delay(250L)
                     showLoading = false
                 }
                 if (showLoading) {
@@ -316,16 +320,19 @@ class MainActivity : FragmentActivity() {
                     return@MuseSafeTheme
                 }
                 val activeAccount = accounts.firstOrNull { it.id == activeAccountId }
-                LaunchedEffect(activeAccountId, selectedHomeTab, currentScreen) {
+                LaunchedEffect(activeAccountId, currentScreen) {
                     configureSystemBars(isHome = activeAccountId == null)
                     if (activeAccountId == null) {
                         refreshTelemetry(probeNetwork = telemetry.museOnline == null, checkCookies = true)
-                        // Layar selain beranda Akun (Monitor/Sesi/Aktivitas/
-                        // Statistik/Pengaturan) butuh telemetri yang segar.
+                        // Layar selain beranda (Monitor/Sesi/Aktivitas/
+                        // Statistik/Pengaturan/...) butuh telemetri yang
+                        // segar. Audit (v1.5.3, S1): 15 s, bukan 5 s —
+                        // loop ini juga menghitung ukuran direktori di
+                        // setiap putaran.
                         while (activeAccountId == null &&
-                            (currentScreen != Screen.Home || selectedHomeTab != HomeTab.ACCOUNTS)
+                            currentScreen != Screen.Home
                         ) {
-                            delay(5000L)
+                            delay(15000L)
                             refreshTelemetry(probeNetwork = false, checkCookies = false)
                         }
                     }
@@ -386,130 +393,151 @@ class MainActivity : FragmentActivity() {
                                     currentScreen = Screen.Home
                                 }
                             )
-                        } else when (currentScreen) {
-                            Screen.Home, Screen.Settings -> {
-                                AccountSwitcherScreen(
-                                    accounts = accounts,
-                                    selectedHomeTab = if (currentScreen == Screen.Settings) HomeTab.SETTINGS else selectedHomeTab,
-                                    selectedFilter = selectedFilter,
-                                    telemetry = telemetry,
-                                    uiSettings = uiSettings,
-                                    onUiSettingsChange = { applyUiSettings(it) },
-                                    updateState = updateState,
-                                    onCheckUpdate = { checkForUpdate() },
-                                    onOpenUrl = { openUrl(it) },
-                                    onHomeTabSelected = {
-                                        selectedHomeTab = it
-                                        currentScreen = Screen.Home
-                                    },
-                                    onFilterSelected = { selectedFilter = it },
-                                    onOpenAccount = { target -> openAccount(target) },
-                                    onAddAccountClick = {
-                                        // v1.5.1 fix (Bug 1): the hard H1 block made
-                                        // "+" a dead end on devices whose WebView
-                                        // lacks multi-profile support (the seed
-                                        // account "Muse 1" always exists). Downgrade
-                                        // to a warning toast and still open the
-                                        // sheet — the shared-profile fallback in
-                                        // SafeWebViewManager.configureIsolatedProfile
-                                        // keeps it working. Trade-off: account 2+
-                                        // shares cookies with the first account, so
-                                        // sessions can mix; the red warning card in
-                                        // AccountSwitcherScreen stays visible.
-                                        if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                currentStrings().toasts.toastSingleAccountOnly,
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                        } else {
+                            // v1.5.3 (brief §5): screen transitions.
+                            // Enter: fade 280 ms (delayed 180 ms, the
+                            // drawer is ~65% closed by then) + slide
+                            // 8dp up; exit: fade 150 ms. Back to Home
+                            // slides the other way (8dp down).
+                            AnimatedContent(
+                                targetState = currentScreen,
+                                transitionSpec = {
+                                    val back = targetState == Screen.Home
+                                    (fadeIn(
+                                        tween(280, delayMillis = 180, easing = amOut)
+                                    ) + slideInVertically(
+                                        tween(280, delayMillis = 180, easing = amOut)
+                                    ) { if (back) -24 else 24 }) togetherWith
+                                        fadeOut(tween(150))
+                                },
+                                label = "screenTransition"
+                            ) { screen ->
+                                when (screen) {
+                                    Screen.Home -> {
+                                        AccountSwitcherScreen(
+                                            accounts = accounts,
+                                            selectedFilter = selectedFilter,
+                                            mascotAnimation = uiSettings.mascotAnimation,
+                                            onFilterSelected = { selectedFilter = it },
+                                            onOpenAccount = { target -> openAccount(target) },
+                                            onAddAccountClick = { showAddSheet = true },
+                                            onResetSession = { target -> resetAccountSession(target) },
+                                            onDeleteAccount = { target -> deleteAccount(target) },
+                                            onSleepToggle = { target -> setAccountSleeping(target) },
+                                            onRenameAccount = { target, name -> updateAccountLabel(target, name) },
+                                            onNavigateToScreen = { currentScreen = it },
+                                            onOpenRooms = { showRooms = true }
+                                        )
+                                        if (showAddSheet) {
+                                            AddAccountSheet(
+                                                suggestedLabel = accountRepository.nextSuggestedLabel(accounts),
+                                                onDismiss = { showAddSheet = false },
+                                                onCreateAndOpen = { label, accentId ->
+                                                    showAddSheet = false
+                                                    createAndOpenAccount(label, accentId)
+                                                }
+                                            )
                                         }
-                                        showAddSheet = true
-                                    },
-                                    onResetSession = { target -> resetAccountSession(target) },
-                                    onDeleteAccount = { target -> deleteAccount(target) },
-                                    onSleepToggle = { target -> setAccountSleeping(target) },
-                                    onEditNote = { target, note -> updateAccountNote(target, note) },
-                                    // Audit fix: "Accounts" from Settings >
-                                    // Profile must land on the Accounts tab,
-                                    // not stay on Settings (selectedHomeTab
-                                    // would otherwise keep showing it).
-                                    onNavigateToScreen = {
-                                        if (it == Screen.Home) selectedHomeTab = HomeTab.ACCOUNTS
-                                        currentScreen = it
-                                    },
-                                    onOpenRooms = { showRooms = true },
-                                    appLockEnabled = appLockEnabled,
-                                    onAppLockToggle = { enabled -> toggleAppLock(enabled) },
-                                    onExportAccounts = {
-                                        exportAccountsLauncher.launch("mcsafe-akun.json")
-                                    },
-                                    onImportAccounts = {
-                                        importAccountsLauncher.launch(arrayOf("application/json"))
-                                    },
-                                    onWipeAllData = { wipeAllData() },
-                                    onClearCache = { clearAppCache() },
-                                    onMemoryBoost = { memoryBoost() },
-                                    onSleepAll = { sleepAllAccounts() },
-                                    settingsSection = settingsSection,
-                                    onSettingsSectionShown = { settingsSection = null },
-                                    onOpenSettingsSection = {
-                                        settingsSection = it
-                                        selectedHomeTab = HomeTab.SETTINGS
-                                        currentScreen = Screen.Settings
                                     }
-                                )
-                                if (showAddSheet) {
-                                    AddAccountSheet(
-                                        suggestedLabel = accountRepository.nextSuggestedLabel(accounts),
-                                        onDismiss = { showAddSheet = false },
-                                        onCreateAndOpen = { label, accentId ->
-                                            showAddSheet = false
-                                            createAndOpenAccount(label, accentId)
-                                        }
-                                    )
+                                    Screen.Profile -> SubScreenScaffold(
+                                        title = currentStrings().settings.sectionProfile,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        ProfileScreen(
+                                            accountsCount = accounts.size,
+                                            onNavigateToScreen = { currentScreen = it }
+                                        )
+                                    }
+                                    Screen.Customize -> SubScreenScaffold(
+                                        title = currentStrings().settings.sectionCustomize,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        CustomizeScreen(
+                                            uiSettings = uiSettings,
+                                            onUiSettingsChange = { applyUiSettings(it) }
+                                        )
+                                    }
+                                    Screen.Language -> SubScreenScaffold(
+                                        title = currentStrings().settings.sectionLanguage,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        LanguageScreen(
+                                            uiSettings = uiSettings,
+                                            onUiSettingsChange = { applyUiSettings(it) }
+                                        )
+                                    }
+                                    Screen.Settings -> SubScreenScaffold(
+                                        title = currentStrings().nav.tabSettings,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        SettingsScreen(
+                                            appLockEnabled = appLockEnabled,
+                                            onAppLockToggle = { enabled -> toggleAppLock(enabled) },
+                                            onExportAccounts = {
+                                                exportAccountsLauncher.launch("mcsafe-akun.json")
+                                            },
+                                            onImportAccounts = {
+                                                importAccountsLauncher.launch(arrayOf("application/json"))
+                                            },
+                                            onWipeAllData = { wipeAllData() },
+                                            onClearCache = { clearAppCache() },
+                                            onMemoryBoost = { memoryBoost() },
+                                            onSleepAll = { sleepAllAccounts() }
+                                        )
+                                    }
+                                    Screen.About -> SubScreenScaffold(
+                                        title = currentStrings().settings.sectionAbout,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        AboutScreen(
+                                            updateState = updateState,
+                                            onCheckUpdate = { checkForUpdate() },
+                                            onOpenUrl = { openUrl(it) }
+                                        )
+                                    }
+                                    Screen.Monitor -> SubScreenScaffold(
+                                        title = currentStrings().workspace.monitorTitle,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        MonitorPage(
+                                            telemetry = telemetry,
+                                            accounts = accounts,
+                                            onRefreshTelemetry = { refreshTelemetry(probeNetwork = true, checkCookies = true) }
+                                        )
+                                    }
+                                    Screen.Sessions -> SubScreenScaffold(
+                                        title = currentStrings().workspace.sessionsTitle,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        SessionsPage(
+                                            accounts = accounts,
+                                            warmAccountIds = warmAccountIds,
+                                            cookieAccountIds = cookieAccountIds,
+                                            onCloseWarmTab = { target -> closeWarmTab(target) },
+                                            onCloseAllWarmTabs = { closeAllWarmTabs() }
+                                        )
+                                    }
+                                    Screen.Activity -> SubScreenScaffold(
+                                        title = currentStrings().misc.activityScreenTitle,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        ActivityScreen(dailyActivity = dailyActivity)
+                                    }
+                                    Screen.Stats -> SubScreenScaffold(
+                                        title = currentStrings().workspace.statsTitle,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        StatsScreen(accounts = accounts, accountStats = accountStats)
+                                    }
+                                    Screen.Help -> SubScreenScaffold(
+                                        title = currentStrings().misc.helpTitle,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        HelpScreen()
+                                    }
+                                    is Screen.Room -> Unit // handled by the Room branch above
                                 }
                             }
-                            Screen.Monitor -> SubScreenScaffold(
-                                title = currentStrings().workspace.monitorTitle,
-                                onBack = { currentScreen = Screen.Home }
-                            ) {
-                                MonitorPage(
-                                    telemetry = telemetry,
-                                    accounts = accounts,
-                                    onRefreshTelemetry = { refreshTelemetry(probeNetwork = true, checkCookies = true) }
-                                )
-                            }
-                            Screen.Sessions -> SubScreenScaffold(
-                                title = currentStrings().workspace.sessionsTitle,
-                                onBack = { currentScreen = Screen.Home }
-                            ) {
-                                SessionsPage(
-                                    accounts = accounts,
-                                    warmAccountIds = warmAccountIds,
-                                    cookieAccountIds = cookieAccountIds,
-                                    onCloseWarmTab = { target -> closeWarmTab(target) },
-                                    onCloseAllWarmTabs = { closeAllWarmTabs() }
-                                )
-                            }
-                            Screen.Activity -> SubScreenScaffold(
-                                title = currentStrings().misc.activityScreenTitle,
-                                onBack = { currentScreen = Screen.Home }
-                            ) {
-                                ActivityScreen(dailyActivity = dailyActivity)
-                            }
-                            Screen.Stats -> SubScreenScaffold(
-                                title = currentStrings().workspace.statsTitle,
-                                onBack = { currentScreen = Screen.Home }
-                            ) {
-                                StatsScreen(accounts = accounts, accountStats = accountStats)
-                            }
-                            Screen.Help -> SubScreenScaffold(
-                                title = currentStrings().misc.helpTitle,
-                                onBack = { currentScreen = Screen.Home }
-                            ) {
-                                HelpScreen()
-                            }
-                            is Screen.Room -> Unit // handled by the Room branch above
                         }
                     } else {
                         WebViewWorkspaceScreen(
@@ -655,6 +683,9 @@ class MainActivity : FragmentActivity() {
     /** In-app update check: latest GitHub release vs this build. */
     private fun checkForUpdate() {
         if (updateState == UpdateState.Checking) return
+        // Audit (v1.5.3, S16): record the check so the automatic
+        // 24 h gate in onCreate can skip the next cold starts.
+        UiPrefs.setLastUpdateCheckMs(this, System.currentTimeMillis())
         updateState = UpdateState.Checking
         lifecycleScope.launch {
             updateState = withContext(Dispatchers.IO) {
@@ -760,18 +791,6 @@ class MainActivity : FragmentActivity() {
     // supaya tidak bentrok dengan profil WebView yang sudah ada.
     private fun importAccounts(json: String) {
         val parsed = accountRepository.parseImportedAccounts(json)
-        // v1.5.1 fix (Bug 1): same downgrade as onAddAccountClick —
-        // warn instead of refusing the import (shared-profile
-        // fallback; sessions can mix — see the comment there).
-        if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty() &&
-            parsed.isNotEmpty()
-        ) {
-            Toast.makeText(
-                this,
-                currentStrings().toasts.toastImportBlockedSingle,
-                Toast.LENGTH_LONG
-            ).show()
-        }
         val existingLabels = accounts.map { it.label.trim().lowercase() }.toSet()
         val fresh = parsed.filterNot { (label, _) -> label.lowercase() in existingLabels }
         val created = fresh.map { (label, accentId) ->
@@ -825,7 +844,6 @@ class MainActivity : FragmentActivity() {
         warmAccountIds = emptySet()
         appLockEnabled = false
         isUnlocked = true
-        selectedHomeTab = HomeTab.ACCOUNTS
         currentScreen = Screen.Home
         refreshTelemetry(probeNetwork = false, checkCookies = true)
         Toast.makeText(this, currentStrings().toasts.toastAllDataDeleted, Toast.LENGTH_SHORT).show()
@@ -842,7 +860,6 @@ class MainActivity : FragmentActivity() {
             if (checkCookies) dailyActivity = accountRepository.loadRecentDailyActivity()
             val snapshot = withContext(Dispatchers.IO) {
                 telemetryCollector.collectLocalSnapshot(
-                    multiProfileSupported = webViewManager.isMultiProfileSupported,
                     warmWebViewCount = webViewManager.warmCount,
                     cookieProfileCount = detectedCookies.size,
                     previous = telemetry
@@ -880,13 +897,13 @@ class MainActivity : FragmentActivity() {
     private fun configureSystemBars(isHome: Boolean) {
         if (isHome) {
             window.statusBarColor = uiSettings.accent.lightPrimary.toArgb()
-            window.navigationBarColor = 0xFFDBEAFF.toInt()
+            window.navigationBarColor = 0xFFF7F8FA.toInt()
             WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = true
             }
         } else {
-            val navy = 0xFF0A1730.toInt()
+            val navy = 0xFF0A1424.toInt()
             window.statusBarColor = navy
             window.navigationBarColor = navy
             WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -990,8 +1007,18 @@ class MainActivity : FragmentActivity() {
         ).show()
     }
 
-    private fun updateAccountNote(account: MuseAccount, note: String) {
-        updateAccountField(account.id) { it.copy(note = note.take(80)) }
+    // v1.5.3 (diagnosis Bug 2): the account note is gone — the
+    // dialog now renames the account. Empty names are rejected;
+    // a duplicate name falls back to the next suggested label.
+    private fun updateAccountLabel(account: MuseAccount, name: String) {
+        val trimmed = name.trim().take(40)
+        if (trimmed.isEmpty()) return
+        val finalLabel =
+            if (accounts.any { it.id != account.id && it.label.trim().equals(trimmed, ignoreCase = true) }) {
+                accountRepository.nextSuggestedLabel(accounts)
+            } else trimmed
+        updateAccountField(account.id) { it.copy(label = finalLabel) }
+        Toast.makeText(this, currentStrings().toasts.toastRenamed, Toast.LENGTH_SHORT).show()
     }
 
     /** Tidurkan semua akun (Performa > Tidurkan Semua / Memory Boost). */
@@ -1024,10 +1051,11 @@ class MainActivity : FragmentActivity() {
     // ---- Ruang (v1.5.0, Agent B) ----
     /**
      * Setiap RoomEvent: segarkan daftar ruang (+ ruang aktif) dari
-     * repository. Isi event-nya tidak diperiksa — segarkan selalu,
-     * supaya timeline/log/status ruang aktif ikut mutakhir.
+     * repository. Segarkan selalu, supaya timeline/log/status ruang
+     * aktif ikut mutakhir. Audit (v1.5.3, R14): the event payload
+     * was never read — the callback takes no parameter now.
      */
-    private fun onRoomEvent(event: RoomEvent) {
+    private fun onRoomEvent() {
         rooms = roomRepository.loadRooms()
         activeRoom = activeRoom?.let { current ->
             rooms.firstOrNull { it.id == current.id }
@@ -1089,7 +1117,7 @@ class MainActivity : FragmentActivity() {
             webViewManager.getCachedWebView(member.accountId)
                 ?.let { member.accountId to it }
         }.toMap()
-        roomRelay.startRoom(room, roles, webViews, ::onRoomEvent)
+        roomRelay.startRoom(room, roles, webViews) { onRoomEvent() }
     }
 
     private fun resetAccountSession(account: MuseAccount) {
@@ -1273,6 +1301,11 @@ class MainActivity : FragmentActivity() {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         webViewManager.destroyAll()
+        // Audit (v1.5.3, S15): stop the relay scope — its jobs
+        // (status ticker, timeout watchers) would otherwise live
+        // past the Activity. Guarded: onCreate can return early
+        // (signature/debugger check) before roomRelay exists.
+        if (::roomRelay.isInitialized) roomRelay.cancel()
         super.onDestroy()
     }
 }

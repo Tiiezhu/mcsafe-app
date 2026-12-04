@@ -1,0 +1,136 @@
+package com.mca.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.mca.app.BuildConfig
+
+const val MCSAFE_GITHUB_URL = "https://github.com/Tiiezhu/mcsafe-app"
+
+/**
+ * About screen (v1.5.3, brief §5): version, GitHub, update check,
+ * auto-update switch, changelog and privacy policy. Reached from
+ * drawer item 7.
+ */
+@Composable
+fun AboutScreen(
+    updateState: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    val s = LocalAppStrings.current
+    val context = LocalContext.current
+    var autoUpdate by remember { mutableStateOf(UiPrefs.isAutoUpdateCheck(context)) }
+    var showChangelog by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        SettingsCard {
+            InfoRowText(s.settings.aboutVersion, BuildConfig.VERSION_NAME)
+            NavRow(s.settings.aboutGithub) { onOpenUrl(MCSAFE_GITHUB_URL) }
+            NavRow(s.settings.aboutCheckUpdate) { onCheckUpdate() }
+            Column(modifier = Modifier.padding(16.dp)) {
+                when (val state = updateState) {
+                    UpdateState.Checking -> Text(
+                        s.settings.updateChecking,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    UpdateState.Latest -> Text(
+                        s.settings.updateLatest,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    is UpdateState.Available -> {
+                        Text(
+                            "${s.settings.updateAvailable} ${state.tag}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        OutlinedButton(
+                            onClick = { onOpenUrl(state.url) },
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) { Text(s.settings.updateOpenReleases) }
+                    }
+                    UpdateState.Failed -> Text(
+                        s.settings.updateFailed,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    else -> Unit
+                }
+            }
+            SwitchRow(
+                label = s.settings.autoUpdate,
+                hint = s.misc.autoUpdateDesc,
+                checked = autoUpdate,
+                onCheckedChange = {
+                    autoUpdate = it
+                    UiPrefs.setAutoUpdateCheck(context, it)
+                }
+            )
+        }
+        SettingsCard {
+            NavRow(s.settings.aboutChangelog) { showChangelog = true }
+            NavRow(s.settings.aboutPrivacy) { showPrivacy = true }
+        }
+    }
+    if (showChangelog) {
+        AlertDialog(
+            onDismissRequest = { showChangelog = false },
+            title = { Text(s.settings.changelogTitle) },
+            text = {
+                Text(
+                    "1.5.3 (baru): Banner maskot kini beranimasi (bergerak " +
+                        "pelan, partikel, orbit) dan bisa disentuh untuk " +
+                        "berputar. Menu samping kini berisi 7 layar terpisah: " +
+                        "Beranda, Profil, Kostumisasi, Bahasa, Pengaturan, " +
+                        "Bantuan, Tentang. Penambahan akun kedua tidak lagi " +
+                        "diblokir. Nama akun kini bisa diubah (catatan akun " +
+                        "dihapus). Daftar akun kembali 1:1 agar lebih banyak " +
+                        "muat berdampingan. Layar loading tidak lagi menahan " +
+                        "900 ms. Warna aplikasi diganti ke palet Midnight " +
+                        "ledger yang lebih tenang. Fitur yang tidak terpakai " +
+                        "dan kode mati dibersihkan.\n\n" +
+                        "1.5.2 — Glassmorphism home (glass side menu + " +
+                        "floating navigation, aurora buttons, mascot banner, " +
+                        "loading screen), performance tools moved to Home, " +
+                        "4:3 account grid, Help screen.\n\n" +
+                        "1.5.1 — Fix release crash on launch (VerifyError): " +
+                        "strings table split into small per-feature groups; " +
+                        "no text changed.\n\n" +
+                        "1.5.0 — Minimalist 1:1 account grid with Sleep, " +
+                        "separate Monitor / Sessions / Activity / Stats " +
+                        "screens, account shortcuts, auto quota sync, " +
+                        "performance tools (clear cache, memory boost, " +
+                        "sleep all), text size, experimental page darkening, " +
+                        "data saver."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showChangelog = false }) { Text("OK") }
+            }
+        )
+    }
+    if (showPrivacy) {
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text(s.settings.privacyTitle) },
+            text = { Text(s.settings.privacyBody) },
+            confirmButton = {
+                TextButton(onClick = { showPrivacy = false }) { Text("OK") }
+            }
+        )
+    }
+}

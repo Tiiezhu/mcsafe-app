@@ -1,9 +1,8 @@
 package com.mca.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,24 +23,32 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,68 +63,50 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mca.app.BuildConfig
-import com.mca.app.R
 import kotlinx.coroutines.launch
 
 /**
- * Home screen (v1.5.2, glassmorphism).
+ * Home screen (v1.5.3, Midnight ledger).
  *
- * One job: open the right Muse account fast. Accounts are 4:3
- * glass cells in an adaptive grid (2 columns on a phone, more
- * on wide screens), each with a Sleep toggle so idle accounts
- * stop holding a warm WebView (RAM). Navigation is a glass side
- * menu (drawer) + a floating glass pill (Home / Ruang /
- * Pengaturan) instead of the old 2-tab bar; Monitor / Sessions /
- * Activity / Stats are separate screens reached from Settings >
- * Profile, Help is its own screen.
+ * One job: open the right Muse account fast. Accounts are 1:1
+ * cells in an adaptive grid (3 columns on a 360dp phone), each
+ * with a Sleep toggle so idle accounts stop holding a warm
+ * WebView (RAM). Navigation is a solid side menu (drawer) + a
+ * floating pill (Home / Ruang / Pengaturan); Monitor / Sessions /
+ * Activity / Stats are separate screens reached from Profile,
+ * Help is its own screen, and the 7 drawer items each open their
+ * own screen (no merged Settings scroll).
  *
+ * v1.5.3 (diagnosis Bug 1): NO pressScale on the "+" cell or the
+ * account cells — detectTapGestures consumes the tap before the
+ * outer clickable, which is why the "+" cell never opened.
+ * v1.5.3 (diagnosis Bug 2): the account note is gone — rename the
+ * account instead (long-press a card, "Ubah nama akun").
  * No cookie/RAM status text anywhere on this screen: the only
  * count is "N Aktif • M Sleep". Everything shown is real data.
- * Aurora blobs sit behind the content; the lists pad their
- * bottom so nothing hides behind the floating pill.
+ * The lists pad their bottom so nothing hides behind the
+ * floating pill.
  */
 @Composable
 fun AccountSwitcherScreen(
     accounts: List<MuseAccount>,
-    selectedHomeTab: HomeTab,
     selectedFilter: AccountFilter,
-    telemetry: HomeTelemetry,
-    uiSettings: UiSettings,
-    onUiSettingsChange: (UiSettings) -> Unit,
-    updateState: UpdateState,
-    onCheckUpdate: () -> Unit,
-    onOpenUrl: (String) -> Unit,
-    onHomeTabSelected: (HomeTab) -> Unit,
+    mascotAnimation: Boolean,
     onFilterSelected: (AccountFilter) -> Unit,
     onOpenAccount: (MuseAccount) -> Unit,
     onAddAccountClick: () -> Unit,
     onResetSession: (MuseAccount) -> Unit,
     onDeleteAccount: (MuseAccount) -> Unit,
     onSleepToggle: (MuseAccount) -> Unit,
-    onEditNote: (MuseAccount, String) -> Unit,
+    onRenameAccount: (MuseAccount, String) -> Unit,
     onNavigateToScreen: (Screen) -> Unit,
-    onOpenRooms: () -> Unit,
-    appLockEnabled: Boolean,
-    onAppLockToggle: (Boolean) -> Unit,
-    onExportAccounts: () -> Unit,
-    onImportAccounts: () -> Unit,
-    onWipeAllData: () -> Unit,
-    onClearCache: () -> Unit,
-    onMemoryBoost: () -> Unit,
-    onSleepAll: () -> Unit,
-    // v1.5.2: side-menu section jumps — MainActivity sets the
-    // section, SettingsScreen scrolls to it once and reports back.
-    settingsSection: SettingsSection?,
-    onSettingsSectionShown: () -> Unit,
-    onOpenSettingsSection: (SettingsSection) -> Unit
+    onOpenRooms: () -> Unit
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -129,74 +118,46 @@ fun AccountSwitcherScreen(
         scrimColor = Color.Black.copy(alpha = 0.32f),
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = glassContainerColor(),
+                drawerContainerColor = MaterialTheme.colorScheme.surface,
                 drawerContentColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.width(300.dp)
+                modifier = Modifier.width(280.dp)
             ) {
-                GlassDrawerContent(
+                DrawerContent(
                     accountsCount = accounts.size,
-                    selected = when (selectedHomeTab) {
-                        HomeTab.ACCOUNTS -> DrawerItem.HOME
-                        HomeTab.SETTINGS -> DrawerItem.SETTINGS
-                    },
-                    onHome = { closeDrawer(); onHomeTabSelected(HomeTab.ACCOUNTS) },
-                    onProfile = { closeDrawer(); onOpenSettingsSection(SettingsSection.PROFILE) },
-                    onCustomize = { closeDrawer(); onOpenSettingsSection(SettingsSection.CUSTOMIZE) },
-                    onLanguage = { closeDrawer(); onOpenSettingsSection(SettingsSection.LANGUAGE) },
-                    onSettings = { closeDrawer(); onHomeTabSelected(HomeTab.SETTINGS) },
+                    selected = DrawerItem.HOME,
+                    drawerOpen = drawerState.currentValue == DrawerValue.Open,
+                    onHome = { closeDrawer() },
+                    onProfile = { closeDrawer(); onNavigateToScreen(Screen.Profile) },
+                    onCustomize = { closeDrawer(); onNavigateToScreen(Screen.Customize) },
+                    onLanguage = { closeDrawer(); onNavigateToScreen(Screen.Language) },
+                    onSettings = { closeDrawer(); onNavigateToScreen(Screen.Settings) },
                     onHelp = { closeDrawer(); onNavigateToScreen(Screen.Help) },
-                    onAbout = { closeDrawer(); onOpenSettingsSection(SettingsSection.ABOUT) }
+                    onAbout = { closeDrawer(); onNavigateToScreen(Screen.About) }
                 )
             }
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            AuroraBlobs(Modifier.fillMaxSize())
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                when (selectedHomeTab) {
-                    HomeTab.ACCOUNTS -> AccountsGridHome(
-                        accounts = accounts,
-                        selectedFilter = selectedFilter,
-                        telemetry = telemetry,
-                        onFilterSelected = onFilterSelected,
-                        onOpenAccount = onOpenAccount,
-                        onAddAccountClick = onAddAccountClick,
-                        onResetSession = onResetSession,
-                        onDeleteAccount = onDeleteAccount,
-                        onSleepToggle = onSleepToggle,
-                        onEditNote = onEditNote,
-                        onOpenRooms = onOpenRooms,
-                        onClearCache = onClearCache,
-                        onMemoryBoost = onMemoryBoost,
-                        onSleepAll = onSleepAll
-                    )
-                    HomeTab.SETTINGS -> SettingsScreen(
-                        accountsCount = accounts.size,
-                        uiSettings = uiSettings,
-                        onUiSettingsChange = onUiSettingsChange,
-                        onNavigateToScreen = onNavigateToScreen,
-                        updateState = updateState,
-                        onCheckUpdate = onCheckUpdate,
-                        onOpenUrl = onOpenUrl,
-                        appLockEnabled = appLockEnabled,
-                        onAppLockToggle = onAppLockToggle,
-                        onExportAccounts = onExportAccounts,
-                        onImportAccounts = onImportAccounts,
-                        onWipeAllData = onWipeAllData,
-                        onClearCache = onClearCache,
-                        onMemoryBoost = onMemoryBoost,
-                        onSleepAll = onSleepAll,
-                        initialSection = settingsSection,
-                        onInitialSectionShown = onSettingsSectionShown,
-                        modifier = Modifier.padding(bottom = 96.dp)
-                    )
-                }
+                AccountsGridHome(
+                    accounts = accounts,
+                    selectedFilter = selectedFilter,
+                    mascotAnimation = mascotAnimation,
+                    onFilterSelected = onFilterSelected,
+                    onOpenAccount = onOpenAccount,
+                    onAddAccountClick = onAddAccountClick,
+                    onResetSession = onResetSession,
+                    onDeleteAccount = onDeleteAccount,
+                    onSleepToggle = onSleepToggle,
+                    onRenameAccount = onRenameAccount,
+                    onOpenRooms = onOpenRooms
+                )
             }
             FloatingNavPill(
-                selectedTab = selectedHomeTab,
-                onHomeClick = { onHomeTabSelected(HomeTab.ACCOUNTS) },
+                selected = DrawerItem.HOME,
+                onHomeClick = {},
                 onRoomsClick = onOpenRooms,
-                onSettingsClick = { onHomeTabSelected(HomeTab.SETTINGS) },
+                onSettingsClick = { onNavigateToScreen(Screen.Settings) },
                 onMenuClick = { scope.launch { drawerState.open() } },
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
@@ -205,28 +166,26 @@ fun AccountSwitcherScreen(
     }
 }
 
-/** Accounts home (v1.5.2): banner → performance → 4:3 grid → Ruang. */
+/** Accounts home (v1.5.3): animated banner → 1:1 grid → Ruang. */
 @Composable
 private fun AccountsGridHome(
     accounts: List<MuseAccount>,
     selectedFilter: AccountFilter,
-    telemetry: HomeTelemetry,
+    mascotAnimation: Boolean,
     onFilterSelected: (AccountFilter) -> Unit,
     onOpenAccount: (MuseAccount) -> Unit,
     onAddAccountClick: () -> Unit,
     onResetSession: (MuseAccount) -> Unit,
     onDeleteAccount: (MuseAccount) -> Unit,
     onSleepToggle: (MuseAccount) -> Unit,
-    onEditNote: (MuseAccount, String) -> Unit,
-    onOpenRooms: () -> Unit,
-    onClearCache: () -> Unit,
-    onMemoryBoost: () -> Unit,
-    onSleepAll: () -> Unit
+    onRenameAccount: (MuseAccount, String) -> Unit,
+    onOpenRooms: () -> Unit
 ) {
     val s = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
-    var noteTarget by remember { mutableStateOf<MuseAccount?>(null) }
+    var renameTarget by remember { mutableStateOf<MuseAccount?>(null) }
     var manageTarget by remember { mutableStateOf<MuseAccount?>(null) }
+    val gridState = rememberLazyGridState()
 
     val filteredByStatus = when (selectedFilter) {
         AccountFilter.ALL -> accounts
@@ -234,48 +193,25 @@ private fun AccountsGridHome(
         AccountFilter.NEW -> accounts.filter { it.status == AccountStatus.NEW }
     }
     val visible = if (query.isBlank()) filteredByStatus
-    else filteredByStatus.filter {
-        it.label.contains(query, ignoreCase = true) ||
-            it.note.contains(query, ignoreCase = true)
-    }
+    else filteredByStatus.filter { it.label.contains(query, ignoreCase = true) }
     val activeCount = accounts.count { !it.sleeping }
     val sleepCount = accounts.size - activeCount
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        // 2 columns on a 360dp phone, more on wide screens/tablets.
-        val columns = (maxWidth / 170.dp).toInt().coerceAtLeast(2)
+        // 1:1 cells (brief §6): 3 columns on a 360dp phone, a cell
+        // is ~104dp — small enough that more fit side by side.
+        val columns = (maxWidth / 104.dp).toInt().coerceAtLeast(3)
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(columns),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                BannerCard()
-            }
-            if (!telemetry.multiProfileSupported) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text(
-                            s.workspace.singleAccountMode,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                }
-            }
-            // Performance moved here from Settings (v1.5.2 §5):
-            // same callbacks, same logic — only the place changed.
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                PerformanceSection(
-                    onClearCache = onClearCache,
-                    onMemoryBoost = onMemoryBoost,
-                    onSleepAll = onSleepAll
+                AnimatedBanner(
+                    scrollOffsetPx = gridState.firstVisibleItemScrollOffset,
+                    mascotAnimation = mascotAnimation
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -334,47 +270,44 @@ private fun AccountsGridHome(
                     account = account,
                     onOpen = { onOpenAccount(account) },
                     onSleepToggle = { onSleepToggle(account) },
-                    onEditNote = { noteTarget = account },
                     onLongPress = { manageTarget = account }
                 )
             }
             item {
-                // "Tambah Akun" as an aurora 4:3 grid cell (§7).
-                Box(
-                    modifier = Modifier.aspectRatio(4f / 3f)
-                        .shadow(
-                            elevation = 12.dp,
-                            shape = RoundedCornerShape(20.dp),
-                            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                        )
-                        .background(auroraBrush(), RoundedCornerShape(20.dp))
-                        .clickable(onClick = onAddAccountClick)
-                        .pressScale(),
-                    contentAlignment = Alignment.Center
+                // "Tambah Akun" as a 1:1 grid cell (§6): plain
+                // clickable, NO pressScale (diagnosis Bug 1).
+                Surface(
+                    modifier = Modifier.aspectRatio(1f)
+                        .clickable(onClick = onAddAccountClick),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            "+",
-                            style = MaterialTheme.typography.displaySmall,
-                            color = Color.White
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp)
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             s.accounts.addAccount,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
-            // Ruang last (§5): after the account grid.
+            // Ruang last: after the account grid.
             item(span = { GridItemSpan(maxLineSpan) }) {
-                GlassCard(
+                SolidCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     onClick = onOpenRooms
                 ) {
                     Row(
@@ -394,10 +327,10 @@ private fun AccountsGridHome(
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            "›",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            imageVector = Icons.Filled.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -405,57 +338,52 @@ private fun AccountsGridHome(
         }
     }
 
-    noteTarget?.let { target ->
-        var text by remember(target.id) { mutableStateOf(target.note) }
+    renameTarget?.let { target ->
+        var text by remember(target.id) { mutableStateOf(target.label) }
         AlertDialog(
-            onDismissRequest = { noteTarget = null },
-            title = { Text(s.accounts.editNote) },
+            onDismissRequest = { renameTarget = null },
+            title = { Text(s.accounts.renameAccount) },
             text = {
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { text = it.take(80) },
-                    placeholder = { Text(s.accounts.noteHint) },
+                    onValueChange = { text = it.take(40) },
+                    placeholder = { Text(s.accounts.renameHint) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
-                AuroraButton(
+                PrimaryButton(
                     text = s.accounts.save,
-                    onClick = { onEditNote(target, text.trim()); noteTarget = null }
+                    onClick = {
+                        onRenameAccount(target, text.trim())
+                        renameTarget = null
+                    }
                 )
             },
             dismissButton = {
-                TextButton(onClick = { noteTarget = null }) { Text(s.accounts.cancel) }
+                TextButton(onClick = { renameTarget = null }) { Text(s.accounts.cancel) }
             }
         )
     }
-    // Long-press a card: reset the session or delete the account.
     manageTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { manageTarget = null },
-            title = { Text(target.label) },
-            confirmButton = {
-                TextButton(onClick = { onResetSession(target); manageTarget = null }) {
-                    Text(s.accounts.reset)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onDeleteAccount(target); manageTarget = null }) {
-                    Text(s.accounts.delete, color = MaterialTheme.colorScheme.error)
-                }
-            }
+        ManageAccountSheet(
+            account = target,
+            onRename = { renameTarget = target },
+            onSleepToggle = { onSleepToggle(target) },
+            onResetSession = { onResetSession(target) },
+            onDeleteAccount = { onDeleteAccount(target) },
+            onDismiss = { manageTarget = null }
         )
     }
 }
 
 /**
- * 4:3 glass account cell (v1.5.2). Tight by design: on a 360dp
- * phone a cell is ~158dp wide and ~118dp tall, so it holds exactly
- * three rows — avatar + name + edit, status chip + quota bar, and
- * the Open / Sleep buttons. The note and last-opened line moved
- * out (note is still editable via the pencil and searchable; last
- * opened lives on the Stats screen).
+ * 1:1 account cell (v1.5.3, brief §6). On a 360dp phone a cell
+ * is ~104dp square: avatar + name + sleep toggle, status dot +
+ * quota bar, and ONE full "Buka" button. No pencil icon (rename
+ * lives in the long-press sheet), no pressScale on the cell
+ * (diagnosis Bug 1 — combinedClickable alone).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -463,52 +391,52 @@ private fun AccountGridCell(
     account: MuseAccount,
     onOpen: () -> Unit,
     onSleepToggle: () -> Unit,
-    onEditNote: () -> Unit,
     onLongPress: () -> Unit
 ) {
     val s = LocalAppStrings.current
     val used = account.usageQuota?.weeklyUsedPercent
         ?: account.usageQuota?.additionalUsedPercent
-    GlassCard(
-        modifier = Modifier.aspectRatio(4f / 3f)
-            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
-            .pressScale(),
-        shape = RoundedCornerShape(20.dp)
+    SolidCard(
+        modifier = Modifier.aspectRatio(1f)
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress),
+        shape = RoundedCornerShape(16.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    modifier = Modifier.size(28.dp).clip(CircleShape),
+                    modifier = Modifier.size(24.dp).clip(CircleShape),
                     color = account.accentColor
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             account.initials,
                             color = Color.White,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     account.label,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(
-                    onClick = onEditNote,
-                    modifier = Modifier.size(28.dp)
+                    onClick = onSleepToggle,
+                    modifier = Modifier.size(24.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = s.accounts.editNote,
+                        imageVector = if (account.sleeping) Icons.Filled.WbSunny
+                        else Icons.Filled.Bedtime,
+                        contentDescription = if (account.sleeping) s.accounts.wakeAccount
+                        else s.accounts.sleepAccount,
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -518,12 +446,13 @@ private fun AccountGridCell(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                StatusChip(
-                    text = if (account.sleeping) s.accounts.statusSleep else s.accounts.statusActive,
-                    containerColor = if (account.sleeping) MaterialTheme.colorScheme.surfaceVariant
-                    else Color(0xFF2E7D32),
-                    contentColor = if (account.sleeping) MaterialTheme.colorScheme.onSurfaceVariant
-                    else Color.White
+                Box(
+                    modifier = Modifier.size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (account.sleeping) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.tertiary
+                        )
                 )
                 if (used != null) {
                     if (used >= 100) {
@@ -550,51 +479,90 @@ private fun AccountGridCell(
                 }
             }
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(
-                    onClick = onOpen,
-                    modifier = Modifier.weight(1f).height(28.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
-                ) {
-                    Text(s.accounts.open, style = MaterialTheme.typography.labelMedium)
-                }
-                OutlinedButton(
-                    onClick = onSleepToggle,
-                    modifier = Modifier.weight(1f).height(28.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
-                ) {
-                    Text(
-                        if (account.sleeping) s.accounts.wakeAccount else s.accounts.sleepAccount,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1
-                    )
-                }
-            }
+            PrimaryButton(
+                text = s.accounts.open,
+                onClick = onOpen,
+                modifier = Modifier.fillMaxWidth().height(28.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            )
         }
     }
 }
 
-/**
- * Dark banner card (v1.5.2 §3): the user-supplied mascot banner
- * as-is — no re-crop, no background removal. The art already has
- * a black background, so it sits on a black card (ContentScale.Fit
- * shows the whole mascot; the side bars are invisible on black).
- * Same banner doubles as the loading screen mascot.
- */
+/** Long-press a card: rename, sleep/wake, reset session, delete. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BannerCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth()
-            .border(1.dp, glassBorderColor(), RoundedCornerShape(24.dp)),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.Black
+private fun ManageAccountSheet(
+    account: MuseAccount,
+    onRename: () -> Unit,
+    onSleepToggle: () -> Unit,
+    onResetSession: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(
+                account.label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(8.dp)
+            )
+            ManageRow(
+                icon = Icons.Filled.Edit,
+                label = s.accounts.renameAccount,
+                onClick = { onDismiss(); onRename() }
+            )
+            ManageRow(
+                icon = if (account.sleeping) Icons.Filled.WbSunny
+                else Icons.Filled.Bedtime,
+                label = if (account.sleeping) s.accounts.wakeAccount
+                else s.accounts.sleepAccount,
+                onClick = { onDismiss(); onSleepToggle() }
+            )
+            ManageRow(
+                icon = Icons.Filled.Refresh,
+                label = s.accounts.reset,
+                onClick = { onDismiss(); onResetSession() }
+            )
+            ManageRow(
+                icon = Icons.Filled.Delete,
+                label = s.accounts.delete,
+                onClick = { onDismiss(); onDeleteAccount() },
+                tint = MaterialTheme.colorScheme.error
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ManageRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.mcsafe_banner),
-            contentDescription = "Mascot MCSafe App",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxWidth().height(240.dp)
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
         )
+        Spacer(Modifier.width(14.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = tint)
     }
 }
 
@@ -602,6 +570,8 @@ private fun BannerCard() {
  * Monitor as a standalone screen (v1.5.0: no longer a home tab).
  * Shows device/WebView info plus the stale-WebView warning when
  * the system WebView has not been updated for a long time.
+ * The muse.ai latency row is labeled as network latency, not app
+ * speed (diagnosis: 200-500 ms HEAD latency is normal).
  */
 @Composable
 fun MonitorPage(
@@ -662,18 +632,15 @@ fun MonitorPage(
                 InfoRow(s.workspace.rowHeap, "${telemetry.appHeapUsedMb} / ${telemetry.appHeapMaxMb} MB")
                 InfoRow(s.workspace.rowWebViewVersion, telemetry.webViewVersion)
                 InfoRow(
-                    s.workspace.rowMultiProfile,
-                    if (telemetry.multiProfileSupported) s.workspace.multiProfileOn
-                    else "${s.workspace.multiProfileOff} — ${s.workspace.singleAccountMode}"
-                )
-                InfoRow(
                     s.workspace.rowStorageUsed,
                     "${telemetry.profileStorageBytes / (1024 * 1024)} MB"
                 )
                 InfoRow(s.workspace.rowFreeSpace, "${"%.1f".format(telemetry.deviceFreeGb)} GB")
                 InfoRow(
                     s.workspace.rowMuseStatus,
-                    (telemetry.museOnline?.let { if (it) "online" else "offline" } ?: "—") +
+                    (telemetry.museOnline?.let {
+                        if (it) s.nav.statusOnline else s.nav.statusOffline
+                    } ?: "—") +
                         (telemetry.museLatencyMs?.let { " ($it ms)" } ?: "")
                 )
                 InfoRow(s.workspace.rowLastUpdated, telemetry.lastUpdatedText)

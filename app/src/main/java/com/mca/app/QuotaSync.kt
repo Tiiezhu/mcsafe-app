@@ -6,18 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.mca.app.ui.MuseAccount
-import com.mca.app.ui.UiPrefs
 import com.mca.app.widget.McsafeWidget
 
 /**
  * v1.5.0 (#9, #14): automatic quota sync + weekly-reset detection.
  *
- * The actual sync still goes through the existing WebView path:
+ * The actual sync goes through the WebView path:
  * SafeWebViewManager.scanUsageNow() injects the quota JS, the bridge
  * reports back via onUsageParsed, and MainActivity.handleUsageCaptured
- * saves the numbers. This object only decides WHEN to trigger it and
- * watches the results for a weekly reset.
+ * saves the numbers. The automatic trigger lives in
+ * SafeWebViewManager.onPageFinished (first muse.ai load per WebView);
+ * this object only watches the results for a weekly reset.
  *
  * Reset detection must be fed from MainActivity.handleUsageCaptured
  * (the merger adds one line there): QuotaSync.onQuotaCaptured() is
@@ -30,34 +29,6 @@ object QuotaSync {
     private const val RESET_DROP_POINTS = 10
     // Must match AccountRepository.PREFS_NAME / UiPrefs.PREFS_NAME.
     private const val PREFS_NAME = "muse_multi_safe_accounts"
-
-    /**
-     * Trigger a quota sync for accounts that already have a warm
-     * WebView. Runs only when auto-sync is on AND (data saver is off
-     * OR the device is on Wi-Fi). Cold accounts are skipped — waking
-     * them just to sync would cost RAM for nothing.
-     *
-     * The webViewManager/accounts parameters have defaults so the
-     * 1-arg call QuotaSync.maybeAutoSync(context) still compiles;
-     * MainActivity passes its own manager + account list.
-     */
-    fun maybeAutoSync(
-        context: Context,
-        webViewManager: SafeWebViewManager? = null,
-        accounts: List<MuseAccount> = emptyList()
-    ) {
-        if (!UiPrefs.isAutoQuotaSync(context)) return
-        if (UiPrefs.isDataSaver(context) && !isOnWifi(context)) return
-        val manager = webViewManager ?: return
-        var triggered = false
-        accounts.forEach { account ->
-            manager.getCachedWebView(account.id)?.let { webView ->
-                manager.scanUsageNow(webView)
-                triggered = true
-            }
-        }
-        if (triggered) refreshWidget(context)
-    }
 
     /**
      * Called with each fresh weeklyUsedPercent (wired by the merger

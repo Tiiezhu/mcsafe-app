@@ -25,7 +25,6 @@ import java.util.Locale
 object MuseNotificationHelper {
     const val EXTRA_ACCOUNT_ID = "extra_account_id"
     private const val CHANNEL_MESSAGES = "muse_incoming_messages"
-    private const val CHANNEL_APPROVALS = "muse_approvals"
     private const val CHANNEL_QUOTA = "muse_quota_low"
     private const val CHANNEL_SESSION = "muse_session_expired"
 
@@ -40,13 +39,6 @@ object MuseNotificationHelper {
                 s.notifications.channelMessages,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply { description = s.notifications.channelMessagesDesc }
-        )
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_APPROVALS,
-                s.notifications.channelApprovals,
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = s.notifications.channelApprovalsDesc }
         )
         manager.createNotificationChannel(
             NotificationChannel(
@@ -182,27 +174,6 @@ object MuseNotificationHelper {
         runCatching {
             NotificationManagerCompat.from(context)
                 .notify(("msg_$accountId").hashCode(), notification)
-        }
-    }
-
-    fun showApprovalAlert(context: Context, accountId: String, accountLabel: String, count: Int) {
-        if (count <= 0 || !canPostNotifications(context)) return
-        ensureChannels(context)
-        val s = stringsFor(context)
-        val contentText = s.notifications.notifApprovalBody
-            .replace("{n}", count.toString())
-            .replace("{t}", accountLabel)
-        val notification = NotificationCompat.Builder(context, CHANNEL_APPROVALS)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("$accountLabel • ${s.notifications.notifApprovalSuffix}")
-            .setContentText(contentText)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(buildAccountPendingIntent(context, accountId, 200))
-            .build()
-        runCatching {
-            NotificationManagerCompat.from(context)
-                .notify(("appr_$accountId").hashCode(), notification)
         }
     }
 
