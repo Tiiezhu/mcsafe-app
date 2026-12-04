@@ -1,0 +1,806 @@
+package com.mca.app.ui
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.webkit.WebView
+import android.widget.Toast
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.mca.app.AccountRepository
+import com.mca.app.RoomRepository
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.util.Locale
+import java.util.UUID
+import kotlin.coroutines.resume
+
+/**
+ * Room relay engine (v1.5.0).
+ *
+ * The app is the middleman between Muse accounts: it sends the current
+ * transcript to one Muse (via its account WebView), waits for the
+ * reply, saves it, and forwards it to the next member.
+ *
+ * =====================================================================
+ * HONEST WARNINGS — READ BEFORE TOUCHING THIS FILE
+ * =====================================================================
+ * 1. THE muse.ai DOM WAS NEVER VERIFIED. There was no access to the
+ *    live muse.ai page while writing this code. Every selector below
+ *    is a GUESS from common chat-UI patterns (textarea, contenteditable,
+ *    data-testid, aria-label). The relay is therefore defensive: it
+ *    tries several candidate selectors in order, retries the composer
+ *    for up to 20 s, polls for a reply for up to 180 s, and logs a
+ *    loud WARN/ERROR (never silent) whenever a guess fails. If muse.ai
+ *    changes its markup, the room stops with a clear log entry instead
+ *    of pretending to work.
+ * 2. ONE-SHOT evaluateJavascript ONLY. The relay never installs a
+ *    persistent hook: no window.fetch override, no Notification hook,
+ *    no injected script that survives navigation. Each step is a
+ *    single evaluateJavascript call whose result is read once.
+ * 3. ROOM CHATS ONLY. The relay only touches the WebViews of the
+ *    room's members, only while the room is running, and only while
+ *    RoomModeBanner is visible. It never reads chats outside a room
+ *    session and never touches passwords/OTP.
+ * 4. WARM WEBVIEW LIMIT. SafeWebViewManager keeps at most
+ *    MAX_WARM_WEBVIEWS = 3 warm WebViews; opening a 4th destroys the
+ *    oldest. A room with more than 3 members can therefore lose a
+ *    member's WebView mid-run. The relay warms each member's WebView
+ *    right before its turn (via the warmAccount callback) and keeps
+ *    at most 3 warm at any time — the LRU still evicts, but only
+ *    members whose turn is already done.
+ * 5. HOST CHECK. The relay never runs JavaScript on a WebView that
+ *    left muse.ai: every turn and every evaluateJavascript call
+ *    verifies the exact host first. All https stays in-WebView, so
+ *    a member's WebView may be on any site opened from a chat link
+ *    — typing the room prompt into a foreign page would leak the
+ *    transcript to that site.
+ * 6. QUOTA GUARD. Before every send, the relay checks the account's
+ *    last synced weekly quota (via the provider lambda, fed from
+ *    MuseAccount.usageQuota). At >= 90% used the run stops. If no
+ *    snapshot exists, the relay logs that fact once per account and
+ *    continues — a missing snapshot must not silently burn quota.
+ * =====================================================================
+ */
+
+sealed interface RoomEvent {
+    data class Log(val roomId: String, val entry: RoomLogEntry) : RoomEvent
+    data class Message(val roomId: String, val message: RoomMessage) : RoomEvent
+    data class StageChanged(val roomId: String, val stage: RoomStage) : RoomEvent
+    data class StatusChanged(val roomId: String, val status: RoomStatus) : RoomEvent
+    data class NeedsAttention(val roomId: String, val reason: String) : RoomEvent
+    data class Finished(val roomId: String, val summary: RoomSummary) : RoomEvent
+}
+
+data class RoomSummary(
+    val totalMessages: Int,
+    val durationMs: Long,
+    val quotaUsedByAccount: Map<String, Int?>
+)
+
+private enum class ReviewVerdict { APPROVED, REVISION, UNCLEAR }
+
+/** Control-flow exception: one loud failure ends the run (single finish path). */
+private class RoomFailure(val reason: String) : Exception(reason)
+
+class RoomRelay(
+    private val context: Context,
+    private val repository: RoomRepository,
+    /** Last synced weekly used percent per account, or null if unknown. */
+    private val quotaUsedPercent: (String) -> Int? = { null },
+    /**
+     * Warm (or return) the WebView for an account right before its
+     * turn. MainActivity wires this to SafeWebViewManager. A null
+     * result falls back to the pre-warmed map passed to startRoom.
+     */
+    private val warmAccount: (String) -> WebView? = { null }
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var runJob: Job? = null
+    private var approvalGate: CompletableDeferred<Boolean>? = null
+
+    private val _isRoomActive = MutableStateFlow(false)
+    val isRoomActive: StateFlow<Boolean> = _isRoomActive.asStateFlow()
+
+    private val _currentStage = MutableStateFlow(RoomStage.DRAFT)
+    val currentStage: StateFlow<RoomStage> = _currentStage.asStateFlow()
+
+    private val _needsAttention = MutableStateFlow(false)
+    val needsAttention: StateFlow<Boolean> = _needsAttention.asStateFlow()
+
+    // v1.5.0 — pass 2: artifact titles and room notifications from
+    // the same AppStrings table as the UI. Relay LOG entries stay
+    // English on purpose — they are diagnostics, not UI.
+    private fun stringsFor(): AppStrings {
+        val code = runCatching { AccountRepository(context).getLanguageCode() }
+            .getOrDefault(AppLanguage.AUTO.code)
+        val language = AppLanguage.fromCode(code)
+        val resolved = when (language) {
+            AppLanguage.AUTO ->
+                AppLanguage.fromDeviceLocale(Locale.getDefault().toLanguageTag())
+                    ?: AppLanguage.ID
+            else -> language
+        }
+        return appStringsFor(resolved)
+    }
+
+    /** Start (or resume) a room run. Ignored while a run is active. */
+    fun startRoom(
+        room: Room,
+        roles: List<RolePreset>,
+        webViews: Map<String, WebView>,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        if (runJob?.isActive == true) return
+        _isRoomActive.value = true
+        _needsAttention.value = false
+        _currentStage.value = RoomStage.DRAFT
+        runJob = scope.launch {
+            try {
+                runRoom(room, roles, webViews, onEvent)
+            } finally {
+                _isRoomActive.value = false
+                _needsAttention.value = false
+                approvalGate?.complete(false)
+                approvalGate = null
+            }
+        }
+    }
+
+    /** Stop the running room. The run ends as STOPPED with a summary. */
+    fun stop() {
+        runJob?.cancel()
+        runJob = null
+    }
+
+    /** User approved the pending review — the relay continues. */
+    fun approvePendingReview() {
+        approvalGate?.complete(true)
+    }
+
+    /** User asked for another revision round instead of approving. */
+    fun requestRevisionFromReview() {
+        approvalGate?.complete(false)
+    }
+
+    // ---- Pipeline ----
+
+    private suspend fun runRoom(
+        room: Room,
+        roles: List<RolePreset>,
+        webViews: Map<String, WebView>,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val rolesById = roles.associateBy { it.id }
+        val startedAt = System.currentTimeMillis()
+        var current = room.copy(
+            status = RoomStatus.RUNNING,
+            startedAtEpochMs = if (room.startedAtEpochMs == 0L) startedAt else room.startedAtEpochMs
+        )
+        repository.upsertRoom(current)
+        onEvent(RoomEvent.StatusChanged(room.id, RoomStatus.RUNNING))
+        logRoom(room.id, "Room started", RoomLogLevel.INFO, onEvent)
+
+        val queue = room.members.toMutableList()
+        val nextStage = mutableMapOf<String, RoomStage>()
+        var sentCount = current.messages.size
+        var reviseRoundsUsed = 0
+        var reviewFeedback: String? = null
+        val quotaUnknownLogged = mutableSetOf<String>()
+        var endStatus = RoomStatus.DONE
+        var endReason: String? = null
+
+        try {
+            while (queue.isNotEmpty()) {
+                runJob?.ensureActive()
+                if (sentCount >= room.messageCap) {
+                    endReason = "Message limit reached (${room.messageCap})"
+                    break
+                }
+                val member = queue.removeAt(0)
+                val role = rolesById[member.roleId]
+                if (role == null) {
+                    logRoom(
+                        room.id,
+                        "Role ${member.roleId} no longer exists — member skipped",
+                        RoomLogLevel.WARN, onEvent
+                    )
+                    continue
+                }
+                // Per-turn warm-up (v1.5.0 audit fix): warm the member's
+                // WebView right before its turn, so LRU eviction of an
+                // earlier member cannot break a 4-6 member room. The
+                // pre-warmed map is only a fallback.
+                val webView = warmAccount(member.accountId)
+                    ?: webViews[member.accountId]
+                if (webView == null) {
+                    throw RoomFailure(
+                        "No WebView for account ${member.accountId} — " +
+                            "open the account once before starting the room"
+                    )
+                }
+                // Audit fix (Critical): never run relay JavaScript on a
+                // WebView that left muse.ai. All https stays in-WebView,
+                // so a member's WebView may be on any site the user
+                // opened from a chat link — typing the room prompt into
+                // a foreign page would leak the transcript to it.
+                if (!isOnMuseHost(webView)) {
+                    throw RoomFailure(
+                        "WebView for ${role.name} is not on muse.ai — " +
+                            "open the account and return to muse.ai first"
+                    )
+                }
+                // Quota guard (see header warning 6).
+                val used = quotaUsedPercent(member.accountId)
+                if (used != null && used >= QUOTA_STOP_PERCENT) {
+                    logRoom(
+                        room.id,
+                        "Quota low for ${role.name} (${used}% used) — stopping the room",
+                        RoomLogLevel.WARN, onEvent
+                    )
+                    notifyRoom(stringsFor().roomPaused, stringsFor().roomNotifQuotaLowBody.replace("{n}", role.name))
+                    endStatus = RoomStatus.NEEDS_ATTENTION
+                    endReason = "Quota low (${used}% used)"
+                    break
+                }
+                if (used == null && quotaUnknownLogged.add(member.accountId)) {
+                    logRoom(
+                        room.id,
+                        "No quota snapshot for ${role.name} — continuing without a quota check",
+                        RoomLogLevel.WARN, onEvent
+                    )
+                }
+                val stage = nextStage.remove(member.accountId)
+                    ?: stageForRole(role)
+                _currentStage.value = stage
+                onEvent(RoomEvent.StageChanged(room.id, stage))
+                logRoom(room.id, "${role.name}: ${stage.name} started", RoomLogLevel.INFO, onEvent)
+
+                // Open a fresh chat for this room turn when possible.
+                val openedNew = tryOpenNewChat(webView)
+                if (openedNew) {
+                    delay(1500L)
+                } else {
+                    logRoom(
+                        room.id,
+                        "New-chat button not found — using the active chat. " +
+                            "Replies may mix with other conversations.",
+                        RoomLogLevel.WARN, onEvent
+                    )
+                }
+                if (!waitForComposer(webView)) {
+                    throw RoomFailure(
+                        "Composer not found for ${role.name} — the muse.ai page " +
+                            "may have changed or the session expired"
+                    )
+                }
+                val baseline = readLastAssistantText(webView)
+                val prompt = buildPrompt(
+                    role = role,
+                    topic = room.topic,
+                    stage = stage,
+                    transcript = current.messages,
+                    reviewFeedback = reviewFeedback
+                )
+                val sent = sendViaComposer(webView, prompt)
+                if (!sent) {
+                    throw RoomFailure(
+                        "Could not send the message for ${role.name} — " +
+                            "no working composer or send button was found"
+                    )
+                }
+                logRoom(room.id, "Message sent to ${role.name} — waiting for a reply", RoomLogLevel.INFO, onEvent)
+                val reply = waitForReply(webView, baseline)
+                if (reply.isNullOrBlank()) {
+                    throw RoomFailure(
+                        "No reply from ${role.name} within ${REPLY_TIMEOUT_MS / 1000}s — " +
+                            "the model may still be thinking or the page changed"
+                    )
+                }
+                val message = RoomMessage(
+                    id = "msg_" + UUID.randomUUID().toString().replace("-", "").take(12),
+                    roomId = room.id,
+                    accountId = member.accountId,
+                    roleName = role.name,
+                    stage = stage,
+                    text = reply,
+                    timestampEpochMs = System.currentTimeMillis()
+                )
+                repository.appendMessage(room.id, message)
+                current = current.copy(messages = current.messages + message)
+                sentCount++
+                onEvent(RoomEvent.Message(room.id, message))
+                maybeSaveArtifact(room.id, role, reply)
+                logRoom(room.id, "${role.name} replied (${reply.length} chars)", RoomLogLevel.INFO, onEvent)
+
+                // Review loop: a REVIEW reply decides what happens next.
+                if (role.id == DefaultRoleIds.REVIEWER && stage == RoomStage.REVIEW) {
+                    when (reviewVerdict(reply)) {
+                        ReviewVerdict.APPROVED -> {
+                            logRoom(room.id, "Review approved — continuing", RoomLogLevel.INFO, onEvent)
+                            reviewFeedback = null
+                        }
+                        ReviewVerdict.REVISION -> {
+                            if (reviseRoundsUsed < room.revisionRounds) {
+                                reviseRoundsUsed++
+                                reviewFeedback = reply
+                                val scripter = room.members.firstOrNull {
+                                    it.roleId == DefaultRoleIds.SCRIPTER
+                                }
+                                if (scripter != null) {
+                                    nextStage[scripter.accountId] = RoomStage.REVISE
+                                    queue.add(0, member) // reviewer again, after the revise
+                                    queue.add(0, scripter)
+                                    logRoom(
+                                        room.id,
+                                        "Revision requested (round $reviseRoundsUsed/${room.revisionRounds})",
+                                        RoomLogLevel.INFO, onEvent
+                                    )
+                                } else {
+                                    logRoom(
+                                        room.id,
+                                        "Revision requested but the room has no Scripter member — continuing",
+                                        RoomLogLevel.WARN, onEvent
+                                    )
+                                }
+                            } else {
+                                reviewFeedback = reply
+                                if (!pauseForApproval(room.id, "Revision rounds used up — your decision is needed", onEvent)) {
+                                    logRoom(room.id, "No revision rounds left — continuing anyway", RoomLogLevel.WARN, onEvent)
+                                }
+                            }
+                        }
+                        ReviewVerdict.UNCLEAR -> {
+                            reviewFeedback = reply
+                            pauseForApproval(room.id, "The review was unclear — approve or ask for a revision", onEvent)
+                        }
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            endStatus = RoomStatus.STOPPED
+            endReason = "Stopped by the user"
+            logRoom(room.id, "Room stopped by the user", RoomLogLevel.INFO, onEvent)
+        } catch (e: RoomFailure) {
+            // Single loud failure path: log + toast + notify, then the
+            // finally block finishes the run exactly once.
+            endStatus = RoomStatus.NEEDS_ATTENTION
+            endReason = e.reason
+            logRoom(room.id, e.reason, RoomLogLevel.ERROR, onEvent)
+            Toast.makeText(context, e.reason, Toast.LENGTH_LONG).show()
+            notifyRoom(stringsFor().roomStopped, e.reason)
+        } finally {
+            finishRun(room.id, current, endStatus, endReason, onEvent)
+        }
+    }
+
+    private suspend fun pauseForApproval(
+        roomId: String,
+        reason: String,
+        onEvent: (RoomEvent) -> Unit
+    ): Boolean {
+        _needsAttention.value = true
+        repository.upsertRoom(
+            repository.loadRooms().firstOrNull { it.id == roomId }
+                // Audit fix: a missing room must NOT silently approve.
+                // Returning false records "revision requested" instead
+                // of approving a review nobody saw.
+                ?.copy(status = RoomStatus.NEEDS_ATTENTION) ?: return false
+        )
+        onEvent(RoomEvent.StatusChanged(roomId, RoomStatus.NEEDS_ATTENTION))
+        onEvent(RoomEvent.NeedsAttention(roomId, reason))
+        logRoom(roomId, "Waiting for your decision: $reason", RoomLogLevel.WARN, onEvent)
+        notifyRoom(stringsFor().roomNeedsAttention, reason)
+        val gate = CompletableDeferred<Boolean>()
+        approvalGate = gate
+        val approved = try {
+            gate.await()
+        } catch (e: CancellationException) {
+            false
+        } finally {
+            approvalGate = null
+            _needsAttention.value = false
+        }
+        repository.loadRooms().firstOrNull { it.id == roomId }?.let { stored ->
+            repository.upsertRoom(stored.copy(status = RoomStatus.RUNNING))
+        }
+        onEvent(RoomEvent.StatusChanged(roomId, RoomStatus.RUNNING))
+        logRoom(
+            roomId,
+            if (approved) "Approved by you — continuing" else "Revision requested by you",
+            RoomLogLevel.INFO, onEvent
+        )
+        return approved
+    }
+
+    private fun finishRun(
+        roomId: String,
+        current: Room,
+        endStatus: RoomStatus,
+        endReason: String?,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val stored = repository.loadRooms().firstOrNull { it.id == roomId } ?: current
+        val finished = stored.copy(
+            status = endStatus,
+            finishedAtEpochMs = System.currentTimeMillis()
+        )
+        repository.upsertRoom(finished)
+        onEvent(RoomEvent.StatusChanged(roomId, endStatus))
+        endReason?.let { logRoom(roomId, it, RoomLogLevel.INFO, onEvent) }
+        logRoom(roomId, "Room finished (${endStatus.name})", RoomLogLevel.INFO, onEvent)
+        if (endStatus == RoomStatus.DONE) {
+            notifyRoom(stringsFor().roomNotifFinishedTitle, stringsFor().roomNotifFinishedBody.replace("{n}", finished.name))
+        }
+        finishSummary(roomId, finished, onEvent)
+    }
+
+    private fun finishSummary(
+        roomId: String,
+        room: Room,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val duration = if (room.startedAtEpochMs > 0L && room.finishedAtEpochMs > 0L) {
+            room.finishedAtEpochMs - room.startedAtEpochMs
+        } else {
+            0L
+        }
+        val summary = RoomSummary(
+            totalMessages = room.messages.size,
+            durationMs = duration,
+            quotaUsedByAccount = room.members
+                .map { it.accountId }.distinct()
+                .associateWith { quotaUsedPercent(it) }
+        )
+        onEvent(RoomEvent.Finished(roomId, summary))
+    }
+
+    // ---- Helpers ----
+
+    private fun logRoom(
+        roomId: String,
+        text: String,
+        level: RoomLogLevel,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val entry = RoomLogEntry(System.currentTimeMillis(), text, level)
+        repository.appendLog(roomId, entry)
+        onEvent(RoomEvent.Log(roomId, entry))
+    }
+
+    private fun stageForRole(role: RolePreset): RoomStage =
+        if (role.id == DefaultRoleIds.REVIEWER) RoomStage.REVIEW else RoomStage.DRAFT
+
+    private fun maybeSaveArtifact(roomId: String, role: RolePreset, text: String) {
+        // Matched by role ID, not by name — names are user-editable.
+        val s = stringsFor()
+        val (kind, title) = when (role.id) {
+            DefaultRoleIds.SCRIPTER -> RoomArtifactKind.SCRIPT to s.roomArtifactScript
+            DefaultRoleIds.EDITOR -> RoomArtifactKind.EDIT_PLAN to s.roomArtifactEditPlan
+            DefaultRoleIds.ADMIN -> RoomArtifactKind.CAPTION to s.roomArtifactCaption
+            else -> return
+        }
+        repository.upsertArtifact(roomId, RoomArtifact(kind, title, text))
+    }
+
+    private fun buildPrompt(
+        role: RolePreset,
+        topic: String,
+        stage: RoomStage,
+        transcript: List<RoomMessage>,
+        reviewFeedback: String?
+    ): String {
+        val stageInstruction = when (stage) {
+            RoomStage.DRAFT -> "Write the first draft for the topic above."
+            RoomStage.REVIEW -> "Review the latest draft above. Reply with APPROVED " +
+                "if it is good to proceed, or REVISION NEEDED followed by " +
+                "concrete points to fix."
+            RoomStage.REVISE -> "Revise the draft using the review feedback below. " +
+                "Output the full revised draft."
+            RoomStage.DONE -> ""
+        }
+        val transcriptText = transcript.takeLast(6).joinToString("\n\n") { msg ->
+            "[${msg.roleName}]: ${msg.text.take(MAX_MESSAGE_CHARS)}"
+        }.take(MAX_TRANSCRIPT_CHARS)
+        return buildString {
+            append("[Role: ${role.name}]\n")
+            append(role.instruction)
+            append("\n\nTopic: $topic\n")
+            if (transcriptText.isNotBlank()) {
+                append("\nConversation so far:\n$transcriptText\n")
+            }
+            if (stage == RoomStage.REVISE && !reviewFeedback.isNullOrBlank()) {
+                append("\nReview feedback:\n${reviewFeedback.take(MAX_MESSAGE_CHARS)}\n")
+            }
+            if (stageInstruction.isNotBlank()) append("\n$stageInstruction")
+        }
+    }
+
+    private fun reviewVerdict(text: String): ReviewVerdict {
+        val lower = text.lowercase(Locale.ROOT)
+        val revisionWords = listOf(
+            "revision needed", "revisi", "perbaiki", "kurang",
+            "tolak", "needs revision", "perlu diperbaiki", "belum disetujui"
+        )
+        val approvedWords = listOf(
+            "approved", "disetujui", "setuju", "good to proceed",
+            "no revision", "lolos"
+        )
+        // Revision signals win: a review can say "good, but fix X".
+        if (revisionWords.any { lower.contains(it) }) return ReviewVerdict.REVISION
+        if (approvedWords.any { lower.contains(it) }) return ReviewVerdict.APPROVED
+        return ReviewVerdict.UNCLEAR
+    }
+
+    // ---- WebView / DOM interaction (all selectors UNVERIFIED) ----
+
+    // Audit fix (v1.5.0): evaluateJavascript has no timeout by
+    // itself — if the WebView is destroyed while a call is pending,
+    // the callback may never fire and the run would hang forever.
+    // A hung call now returns null after EVAL_TIMEOUT_MS, and the
+    // caller treats it as a loud step failure. The host gate is
+    // defense in depth for a page that navigates away mid-turn.
+    private suspend fun evalJs(webView: WebView, script: String): String? =
+        withTimeoutOrNull(EVAL_TIMEOUT_MS) {
+            if (!isOnMuseHost(webView)) return@withTimeoutOrNull null
+            suspendCancellableCoroutine { cont ->
+                runCatching {
+                    webView.evaluateJavascript(script) { result ->
+                        if (cont.isActive) cont.resume(result)
+                    }
+                }.onFailure {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        }
+
+    /** Exact host only — the same rule as the JS bridge (H3). */
+    private fun isOnMuseHost(webView: WebView): Boolean =
+        runCatching {
+            Uri.parse(webView.url).host?.lowercase() == "muse.ai"
+        }.getOrDefault(false)
+
+    /** evaluateJavascript returns a JSON-encoded string; decode it. */
+    private fun decodeJsString(raw: String?): String? {
+        if (raw == null || raw == "null") return null
+        return runCatching {
+            org.json.JSONArray("[$raw]").optString(0)
+        }.getOrNull()
+    }
+
+    private fun selectorsJs(selectors: List<String>): String =
+        selectors.joinToString(",") { JSONObject.quote(it) }
+
+    private suspend fun findComposerIndex(webView: WebView): Int {
+        val script = "(function(){var s=[${selectorsJs(COMPOSER_SELECTORS)}];" +
+            "for(var i=0;i<s.length;i++){var el=document.querySelector(s[i]);" +
+            "if(el&&el.offsetParent!==null)return i;}return -1;})()"
+        return evalJs(webView, script)?.trim()?.toIntOrNull() ?: -1
+    }
+
+    private suspend fun waitForComposer(webView: WebView): Boolean {
+        val deadline = System.currentTimeMillis() + COMPOSER_WAIT_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (findComposerIndex(webView) >= 0) return true
+            delay(1000L)
+        }
+        return false
+    }
+
+    private suspend fun tryOpenNewChat(webView: WebView): Boolean {
+        val script = "(function(){" +
+            "var needles=['new chat','chat baru'];" +
+            "var els=document.querySelectorAll('button, a, [role=\"button\"]');" +
+            "for(var i=0;i<els.length;i++){" +
+            "var t=(els[i].textContent||'').trim().toLowerCase();" +
+            "for(var j=0;j<needles.length;j++){" +
+            "if(t===needles[j]||t.indexOf(needles[j])===0){els[i].click();return 1;}}}" +
+            "var nc=document.querySelector('[data-testid*=\"new-chat\" i]');" +
+            "if(nc){nc.click();return 1;}return 0;})()"
+        return evalJs(webView, script)?.trim() == "1"
+    }
+
+    private suspend fun sendViaComposer(webView: WebView, text: String): Boolean {
+        val index = findComposerIndex(webView)
+        if (index < 0) return false
+        val sel = JSONObject.quote(COMPOSER_SELECTORS[index])
+        val safeText = JSONObject.quote(text)
+        val sendSels = selectorsJs(SEND_BUTTON_SELECTORS)
+        val script = "(function(){" +
+            "var el=document.querySelector($sel);if(!el)return 'no-composer';" +
+            "try{" +
+            "if(el.tagName==='TEXTAREA'){" +
+            "var setter=Object.getOwnPropertyDescriptor(" +
+            "window.HTMLTextAreaElement.prototype,'value').set;" +
+            "setter.call(el,$safeText);" +
+            "}else{el.focus();document.execCommand('insertText',false,$safeText);}" +
+            "el.dispatchEvent(new Event('input',{bubbles:true}));" +
+            "el.dispatchEvent(new Event('change',{bubbles:true}));" +
+            "}catch(e){return 'set-failed:'+e;}" +
+            "var s=[$sendSels];" +
+            "for(var i=0;i<s.length;i++){" +
+            "var b=document.querySelector(s[i]);" +
+            "if(b&&!b.disabled&&b.offsetParent!==null){b.click();return 'sent';}}" +
+            "el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));" +
+            "return 'sent-enter';})()"
+        val raw = decodeJsString(evalJs(webView, script)) ?: return false
+        return raw == "sent" || raw == "sent-enter"
+    }
+
+    private suspend fun readLastAssistantText(webView: WebView): String {
+        val script = "(function(){" +
+            "var s=[${selectorsJs(ASSISTANT_MESSAGE_SELECTORS)}];" +
+            "for(var i=0;i<s.length;i++){" +
+            "var els=document.querySelectorAll(s[i]);" +
+            "if(els.length===0)continue;" +
+            "var last=els[els.length-1];" +
+            "var t=(last.innerText||'').trim();" +
+            "if(t)return t;}" +
+            "return '';})()"
+        return decodeJsString(evalJs(webView, script)) ?: ""
+    }
+
+    private suspend fun isGenerating(webView: WebView): Boolean {
+        val script = "(function(){" +
+            "var s=[${selectorsJs(GENERATING_SELECTORS)}];" +
+            "for(var i=0;i<s.length;i++){" +
+            "var b=document.querySelector(s[i]);" +
+            "if(b&&b.offsetParent!==null)return 1;}" +
+            "var btns=document.querySelectorAll('button');" +
+            "for(var i=0;i<btns.length;i++){" +
+            "var t=(btns[i].textContent||'').toLowerCase();" +
+            "if(t.indexOf('stop generating')>=0||t.indexOf('berhenti')>=0)return 1;}" +
+            "return 0;})()"
+        return evalJs(webView, script)?.trim() == "1"
+    }
+
+    /**
+     * Poll for a new assistant reply. The reply counts as finished
+     * when its text is non-empty, differs from the baseline, stays
+     * identical across two polls, and no generating indicator is
+     * visible. Returns null on timeout (loud failure, never silent).
+     */
+    private suspend fun waitForReply(webView: WebView, baseline: String): String? {
+        val deadline = System.currentTimeMillis() + REPLY_TIMEOUT_MS
+        var last = ""
+        var stablePolls = 0
+        while (System.currentTimeMillis() < deadline) {
+            delay(POLL_INTERVAL_MS)
+            val current = readLastAssistantText(webView)
+            if (current.isBlank() || current == baseline) {
+                last = ""
+                stablePolls = 0
+                continue
+            }
+            if (current == last && !isGenerating(webView)) {
+                stablePolls++
+                if (stablePolls >= 2) return current
+            } else {
+                last = current
+                stablePolls = 0
+            }
+        }
+        return null
+    }
+
+    // ---- Room notifications (own channel; MuseNotificationHelper untouched) ----
+
+    private fun notifyRoom(title: String, body: String) {
+        runCatching {
+            val manager = NotificationManagerCompat.from(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ROOM,
+                    "MCSafe Room",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+                manager.createNotificationChannel(channel)
+            }
+            val intent = context.packageManager
+                .getLaunchIntentForPackage(context.packageName)
+            val pending = intent?.let {
+                PendingIntent.getActivity(
+                    context, 0, it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            val notification = NotificationCompat.Builder(context, CHANNEL_ROOM)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setContentIntent(pending)
+                .setAutoCancel(true)
+                .build()
+            manager.notify(NOTIFICATION_ID_ROOM, notification)
+        }
+    }
+
+    companion object {
+        private const val CHANNEL_ROOM = "mcsafe_room"
+        private const val NOTIFICATION_ID_ROOM = 9001
+        private const val REPLY_TIMEOUT_MS = 180_000L
+        private const val POLL_INTERVAL_MS = 2_000L
+        private const val COMPOSER_WAIT_MS = 20_000L
+        private const val EVAL_TIMEOUT_MS = 15_000L
+        private const val QUOTA_STOP_PERCENT = 90
+        private const val MAX_TRANSCRIPT_CHARS = 6000
+        private const val MAX_MESSAGE_CHARS = 1500
+
+        // DOM selectors — ALL UNVERIFIED (see file header). Tried in
+        // order; the first visible match wins.
+        private val COMPOSER_SELECTORS = listOf(
+            "textarea",
+            "[contenteditable=\"true\"]",
+            "textarea[placeholder]",
+            "[data-testid*=\"composer\" i]",
+            "div[contenteditable=\"true\"]",
+            "[role=\"textbox\"]"
+        )
+        private val SEND_BUTTON_SELECTORS = listOf(
+            "button[aria-label*=\"Send\" i]",
+            "button[data-testid*=\"send\" i]",
+            "form button[type=\"submit\"]",
+            "button[aria-label*=\"Kirim\" i]"
+        )
+        private val ASSISTANT_MESSAGE_SELECTORS = listOf(
+            "[data-message-author-role=\"assistant\"]",
+            "[data-testid*=\"conversation-turn\"] [data-message-author-role=\"assistant\"]",
+            "article [data-message-author-role=\"assistant\"]",
+            "[class*=\"assistant\"]"
+        )
+        private val GENERATING_SELECTORS = listOf(
+            "button[aria-label*=\"Stop\" i]",
+            "[data-testid*=\"stop\" i]"
+        )
+    }
+}
+
+/**
+ * Small banner shown while a room is running, so the user always
+ * knows the app is relaying messages between accounts. MainActivity
+ * places this above the current screen; the wiring agent only needs
+ * to call RoomModeBanner(roomRelay) once, at the top of setContent.
+ */
+@Composable
+fun RoomModeBanner(relay: RoomRelay, modifier: Modifier = Modifier) {
+    val active by relay.isRoomActive.collectAsState()
+    if (!active) return
+    val s = LocalAppStrings.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    ) {
+        Text(
+            text = s.roomRunning,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+    }
+}

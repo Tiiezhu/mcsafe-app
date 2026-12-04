@@ -23,6 +23,15 @@ import java.util.Locale
  */
 class TelemetryCollector(private val context: Context) {
 
+    // v1.5.0 (#26): WebView package age, refreshed on every snapshot.
+    // Stale when the package was last updated more than 180 days ago.
+    // Mapped into HomeTelemetry.webViewStale/webViewLastUpdate in
+    // collectLocalSnapshot below (Monitor shows the warning).
+    var webViewStale: Boolean = false
+        private set
+    var webViewLastUpdate: String = "-"
+        private set
+
     fun collectLocalSnapshot(
         multiProfileSupported: Boolean,
         warmWebViewCount: Int,
@@ -44,6 +53,9 @@ class TelemetryCollector(private val context: Context) {
         val webViewVersion = runCatching {
             WebViewCompat.getCurrentWebViewPackage(context)?.versionName ?: "System WebView"
         }.getOrDefault("System WebView")
+        val (stale, lastUpdate) = webViewFreshness()
+        webViewStale = stale
+        webViewLastUpdate = lastUpdate
         return previous.copy(
             appHeapUsedMb = heapUsedMb,
             appHeapMaxMb = heapMaxMb,
@@ -53,6 +65,8 @@ class TelemetryCollector(private val context: Context) {
             profileStorageBytes = calculateAppWebDataSize(),
             deviceFreeGb = freeGb,
             webViewVersion = webViewVersion,
+            webViewStale = stale,
+            webViewLastUpdate = lastUpdate,
             multiProfileSupported = multiProfileSupported,
             warmWebViewCount = warmWebViewCount,
             cookieProfileCount = cookieProfileCount,
@@ -73,7 +87,7 @@ class TelemetryCollector(private val context: Context) {
                     connectTimeout = 4500
                     readTimeout = 4500
                     instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "MCSafe/1.4")
+                    setRequestProperty("User-Agent", "MCSafe/1.5")
                 }
                 try {
                     val code = conn.responseCode
@@ -107,6 +121,29 @@ class TelemetryCollector(private val context: Context) {
         return (file.listFiles() ?: return 0L).sumOf { dirSize(it) }
     }
 
+    /**
+     * v1.5.0 (#26): WebView package age. Stale when the package was
+     * last updated more than 180 days ago — an outdated WebView is a
+     * security risk, since it renders every page including logins.
+     * Returns (isStale, last-update date or "-").
+     */
+    private fun webViewFreshness(): Pair<Boolean, String> {
+        val pkg = runCatching {
+            WebViewCompat.getCurrentWebViewPackage(context)
+        }.getOrNull() ?: return false to "-"
+        val lastUpdateMs = pkg.lastUpdateTime
+        if (lastUpdateMs <= 0L) return false to "-"
+        val stale = System.currentTimeMillis() - lastUpdateMs > STALE_AFTER_MS
+        // v1.5.0 — pass 2: month name follows the device locale,
+        // not hardcoded Indonesian.
+        val text = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(lastUpdateMs))
+        return stale to text
+    }
+
     private fun formatNow(): String =
         SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+
+    companion object {
+        private const val STALE_AFTER_MS = 180L * 24L * 60L * 60L * 1000L
+    }
 }

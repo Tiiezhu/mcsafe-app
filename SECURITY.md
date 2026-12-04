@@ -36,7 +36,10 @@ consider:
 
 ## What the app does NOT do
 
-- Read, store, or show chat / assistant message content.
+- Read, store, or show chat / assistant message content —
+  **except the Room relay** (see below): only inside a room
+  session, only the room members' own chats, only while the room
+  is running and the "room running" banner is visible.
 - Override `window.fetch` or hook the web `Notification`.
 - Send data to any third-party server.
 - Store tokens, cookies, or chat content in SharedPreferences —
@@ -46,6 +49,62 @@ consider:
   fails visibly (`onSyncFailed`).
 - Hardcode secrets, API keys, URLs, or IPs.
 - Use certificate pinning (see below).
+
+## Room relay (v1.5.0) — a deliberate, controlled exception
+
+Rooms let several Muse accounts work as a team. Muse has no
+Muse-to-Muse channel, so the app relays the transcript: it types
+a prompt into one member's WebView, reads the assistant reply,
+and forwards it to the next member. This is the one place where
+the app reads reply text, and it is deliberately narrow:
+
+- **Opt-in and visible.** A room only runs when the user starts
+  it, and a "room running" banner sits above every screen while
+  it runs. The relay never touches chats outside a room session
+  and never touches passwords or OTP.
+- **Room chats only.** The relay only ever uses the WebViews of
+  the room's members, only while the room is running.
+- **Host-checked.** Before every turn and before every
+  `evaluateJavascript` call, the relay verifies the WebView is
+  on the exact host `muse.ai`. This matters because all https
+  stays in-WebView: a member's WebView may be on any site the
+  user opened from a chat link, and typing the room prompt into
+  a foreign page would leak the transcript to that site. A
+  WebView off `muse.ai` stops the run with a clear error.
+- **No persistent hook.** Each step is a one-shot
+  `evaluateJavascript` call: no `window.fetch` override, no
+  Notification hook, no injected script that survives
+  navigation. Every `evaluateJavascript` call has a 15 s
+  timeout, so a destroyed WebView cannot hang a run forever.
+- **Best-effort DOM, loud failure.** The muse.ai DOM was never
+  verified against the live page; every composer/send-button/
+  message selector is a guess from common chat-UI patterns. The
+  relay tries several candidates, retries the composer for up
+  to 20 s, polls for a reply for up to 180 s, and stops with a
+  log entry + toast + notification whenever a guess fails —
+  never silently.
+- **Bounded.** At most 6 members per room, a per-run message
+  cap (default 30, max 200), at most 2 revision rounds by
+  default (max 5), and a quota guard that stops the run at
+  90% weekly usage. Per-turn warm-up keeps at most 3 WebViews
+  warm (the LRU limit) by re-warming each member right before
+  its turn.
+- **Stored room data stays on device.** Room names, topics,
+  member account ids, messages, logs, and artifacts live in a
+  separate prefs file (`mcsafe_rooms`), never in the accounts
+  file. "Erase all data" clears rooms and roles too.
+
+## Sleep and cache (v1.5.0)
+
+- **Sleep** destroys one account's WebView to free RAM. The
+  WebView profile (cookies/session) is untouched, so the login
+  survives and the account wakes by rebuilding its WebView on
+  next open. A sleeping account shows "Sleep" instead of a
+  cookie/RAM status line.
+- **Clear cache** clears the warm WebViews' cache plus the app's
+  `cacheDir`. Cookies, WebStorage, and login sessions are NOT
+  touched — it is not a logout. **Memory boost** clears the
+  cache and sleeps all accounts.
 
 ## Hardening
 
@@ -68,6 +127,24 @@ consider:
 - Logout waits for cookies to be cleared before reloading;
   downloads and file chooser only on `muse.ai`; Safe Browsing on;
   red address-bar warning off `muse.ai`.
+
+**v1.5.0 — audit fixes**
+
+- Relay host check (see above) + 15 s `evaluateJavascript`
+  timeout + per-turn WebView warm-up for 4-6 member rooms.
+- Automatic quota sync actually fires (once per WebView, on its
+  first `muse.ai` page load, silent on failure) — it previously
+  only ran at cold start, when no WebView was warm yet.
+- Account import reads with a 1 MB cap instead of loading the
+  whole file first; roles gain a last-good backup like accounts
+  and rooms; "Erase all data" clears rooms and roles; deleting
+  an account removes it from its rooms.
+- Widget refresh uses an explicit broadcast (the implicit one
+  never reached the non-exported receiver); shortcut intents no
+  longer open an account twice.
+- Room warm-up passes the real file-chooser launcher (the old
+  `{ _, _ -> false }` placeholder permanently disabled the file
+  chooser of any account warmed for a room).
 
 **v1.4.0 — anti-reversing (deterrents, not guarantees)**
 
@@ -104,4 +181,4 @@ is lost, future releases cannot be signed with the same signature.
 
 Do not open a public issue with exploit details. Report privately
 to the repo owner with reproduction steps and the affected
-version (`1.4.0-safe`).
+version (`1.5.0-safe`).

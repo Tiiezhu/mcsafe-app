@@ -5,8 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 // Brand palette follows the mascot: blue logo on a pale blue field.
 // Light: background #DBEAFF. Dark: deep navy #0A1730. The accent is
@@ -75,5 +79,17 @@ fun MuseSafeTheme(
             surfaceVariant = Color(0xFFC9DCFB)
         )
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    // v1.5.0 (#22): user font size. Read fresh on every composition
+    // (no remember) so a change in Settings applies on the next
+    // recomposition. Only the font scale is multiplied — dp layout
+    // sizes are untouched, since Density.fontScale affects sp only.
+    val context = LocalContext.current
+    val baseDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = baseDensity.density,
+        fontScale = baseDensity.fontScale * UiPrefs.getFontScale(context)
+    )
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialTheme(colorScheme = colors, content = content)
+    }
 }

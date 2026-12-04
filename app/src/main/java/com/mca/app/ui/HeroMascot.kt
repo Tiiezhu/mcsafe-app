@@ -1,5 +1,7 @@
 package com.mca.app.ui
 
+import android.content.Context
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -71,7 +73,15 @@ fun MascotStage(
             )
         }.getOrDefault(1f) != 0f
     }
-    val motionOn = enabled && systemMotionOn
+    // v1.5.0 (#38): battery saver on -> static pose, like the
+    // animator-scale-0 case. The mascot is decoration; it must not
+    // spend battery the user asked the system to save. Read once per
+    // composition, same as systemMotionOn above.
+    val powerSaverOn = runCatching {
+        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
+            ?.isPowerSaverMode == true
+    }.getOrDefault(false)
+    val motionOn = enabled && systemMotionOn && !powerSaverOn
     val density = LocalDensity.current.density
     val scope = rememberCoroutineScope()
 

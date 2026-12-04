@@ -29,6 +29,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- v1.5.0 (#19): home-screen widget. exported=false: the
+             APPWIDGET_UPDATE broadcast is sent explicitly to this
+             component by the app-widget framework. -->
+        <receiver
+            android:name=".widget.McsafeWidget"
+            android:exported="false"
+            android:label="MCSafe Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mcsafe_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

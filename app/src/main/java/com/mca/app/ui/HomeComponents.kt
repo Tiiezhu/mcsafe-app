@@ -76,6 +76,7 @@ fun StatusChip(text: String, containerColor: Color, contentColor: Color) {
 @Composable
 fun QuotaBar(label: String, usedPercent: Int?, modifier: Modifier = Modifier) {
     if (usedPercent == null) return
+    val s = LocalAppStrings.current
     val low = usedPercent >= 80
     Column(modifier = modifier) {
         Row(
@@ -84,7 +85,7 @@ fun QuotaBar(label: String, usedPercent: Int?, modifier: Modifier = Modifier) {
         ) {
             Text(label, style = MaterialTheme.typography.bodySmall)
             Text(
-                "$usedPercent% terpakai",
+                s.quotaUsedPercent.replace("{n}", usedPercent.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (low) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant
@@ -164,12 +165,13 @@ fun InfoRow(label: String, value: String) {
  */
 @Composable
 fun ActivityChart(points: List<DailyActivityPoint>, modifier: Modifier = Modifier) {
+    val s = LocalAppStrings.current
     val max = (points.maxOfOrNull { it.count } ?: 0).coerceAtLeast(1)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Aktivitas 7 hari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(s.activityTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (points.all { it.count == 0 }) {
             Text(
-                "Belum ada pembukaan akun minggu ini.",
+                s.activityEmpty,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

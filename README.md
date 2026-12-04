@@ -3,7 +3,7 @@
 MCSafe App (`com.mca.app`) is a multi-account WebView container for
 [muse.ai](https://muse.ai), written in Kotlin + Jetpack Compose.
 
-> **Version:** `1.4.0-safe` (`versionCode 7`)
+> **Version:** `1.5.0-safe` (`versionCode 8`)
 >
 > **No 100% safety guarantee.** What this repo guarantees is
 > **transparency**: the full source is auditable, builds are
@@ -18,8 +18,14 @@ MCSafe App (`com.mca.app`) is a multi-account WebView container for
   localStorage, and WebView storage. Add, rename, reset, or
   delete accounts.
 - **Quota sync (opt-in)** — Weekly + Additional Tokens usage syncs
-  only when you tap "Sync Quota". The injected script runs only
+  when you tap "Sync Quota", or automatically on page load when
+  enabled in Settings > Data. The injected script runs only
   on the exact host `muse.ai` and reads subscription data only.
+- **Rooms** — up to 6 accounts work as a team (roles: Ide/Riset,
+  Scripter, Reviewer, Editor, Admin Posting), relaying the
+  transcript between them with a live timeline, log, results,
+  and summary. Room chats only, with a visible "room running"
+  banner; see [SECURITY.md](SECURITY.md).
 - **Generic notifications only** — "New message in \<label\>".
   Chat content is never read, stored, or shown.
 - **Address bar + Logout** — the current host is always visible;
@@ -37,8 +43,10 @@ MCSafe App (`com.mca.app`) is a multi-account WebView container for
 - **Settings** — theme (Dark / Light / Device), 8 languages
   (ID, EN, JP, TH, FIL, ZH, KO, ES), accent color + density,
   mascot animation, micro-interactions, update check, changelog.
-- **Minimalist home** — accounts in a compact list, so many
-  accounts stay visible at a glance.
+- **Minimalist home** — accounts in a 1:1 grid (2 columns on a
+  phone, more on wide screens), so many accounts stay visible at
+  a glance. Each cell has a Sleep toggle that frees RAM without
+  logging the account out.
 
 ## Build
 

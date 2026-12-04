@@ -3,11 +3,11 @@ package com.mca.app.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
@@ -22,15 +22,31 @@ import androidx.compose.ui.input.pointer.pointerInput
  * Deliberately NOT used everywhere: the one place a press feedback
  * belongs is on the thing being pressed. A page where every card
  * scales on hover is the AI-slop tell this file exists to avoid.
+ *
+ * Audit fix (v1.5.0): the first version created a
+ * MutableInteractionSource that nothing ever wrote to — the
+ * press state could never become true, so the scale never moved.
+ * It now observes the press directly with detectTapGestures.
  */
 fun Modifier.pressScale(scale: Float = 0.97f): Modifier = composed {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
+    var pressed by remember { mutableStateOf(false) }
     val current by animateFloatAsState(
         targetValue = if (pressed) scale else 1f,
         label = "pressScale"
     )
     this
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    pressed = true
+                    try {
+                        tryAwaitRelease()
+                    } finally {
+                        pressed = false
+                    }
+                }
+            )
+        }
         .graphicsLayer {
             scaleX = current
             scaleY = current

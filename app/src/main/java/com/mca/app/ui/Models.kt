@@ -16,9 +16,24 @@ enum class AccountFilter(val label: String) {
 
 enum class HomeTab(val label: String) {
     ACCOUNTS("Akun"),
-    MONITOR("Monitor"),
-    SESSIONS("Sesi"),
     SETTINGS("Pengaturan")
+}
+
+/**
+ * Navigasi tingkat atas (v1.5.0). Monitor / Sesi / Aktivitas /
+ * Statistik adalah layar terpisah yang dibuka dari Pengaturan >
+ * Profil, bukan tab beranda. Room menampilkan RoomScreen
+ * (MainActivity, state showRooms) dan editor peran
+ * (RolesEditorScreen, state showRolesEditor).
+ */
+sealed interface Screen {
+    data object Home : Screen
+    data object Monitor : Screen
+    data object Sessions : Screen
+    data object Activity : Screen
+    data object Stats : Screen
+    data object Settings : Screen
+    data class Room(val roomId: String?) : Screen
 }
 
 /**
@@ -85,6 +100,10 @@ data class MuseAccount(
     val status: AccountStatus = AccountStatus.NEW,
     val accentId: String = AccentPreset.TEAL.id,
     val lastOpenedText: String = "Belum dibuka",
+    // Catatan bebas per akun (v1.5.0) + status Sleep (v1.5.0):
+    // akun Sleep tidak memegang WebView hangat (hemat RAM).
+    val note: String = "",
+    val sleeping: Boolean = false,
     val targetUrl: String = MUSE_BASE_URL,
     val openCount: Int = 0,
     val totalSessionSeconds: Long = 0L,
@@ -126,6 +145,13 @@ data class DailyActivityPoint(
     val count: Int
 )
 
+/** Statistik pemakaian per akun (v1.5.0): berapa kali dibuka + kapan terakhir. */
+@Immutable
+data class AccountStats(
+    val opens: Int,
+    val lastOpenedAt: Long
+)
+
 @Immutable
 data class HomeTelemetry(
     val appHeapUsedMb: Int = 0,
@@ -136,6 +162,9 @@ data class HomeTelemetry(
     val profileStorageBytes: Long = 0L,
     val deviceFreeGb: Float = 0f,
     val webViewVersion: String = "-",
+    // v1.5.0: peringatan WebView usang (nilai dipetakan agen penggabung).
+    val webViewStale: Boolean = false,
+    val webViewLastUpdate: String = "-",
     val multiProfileSupported: Boolean = false,
     val warmWebViewCount: Int = 0,
     val cookieProfileCount: Int = 0,

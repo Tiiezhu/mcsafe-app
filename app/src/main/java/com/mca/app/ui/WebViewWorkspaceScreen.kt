@@ -76,8 +76,8 @@ fun WebViewWorkspaceScreen(
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium
                     )
-                    TextButton(onClick = { showSwitcher = !showSwitcher }) { Text("Ganti Akun") }
-                    TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text("Sync Kuota") }
+                    TextButton(onClick = { showSwitcher = !showSwitcher }) { Text(s.switchAccount) }
+                    TextButton(onClick = { webViewRef?.let(onSyncUsage) }) { Text(s.syncQuota) }
                 }
                 // Bilah alamat (v1.3.0): satu pil membulat — host di
                 // kiri, tombol di kanan. Bila host bukan muse.ai,
@@ -100,7 +100,7 @@ fun WebViewWorkspaceScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    host ?: pageUrl.ifBlank { "memuat…" },
+                                    host ?: pageUrl.ifBlank { s.loading },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isMuse) MaterialTheme.colorScheme.onSurfaceVariant
                                     else MaterialTheme.colorScheme.onErrorContainer
@@ -157,15 +157,15 @@ fun WebViewWorkspaceScreen(
                     OutlinedButton(
                         onClick = { onWebAction("hatch-chat-switcher-trigger") },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Chats") }
+                    ) { Text(s.quickChats) }
                     OutlinedButton(
                         onClick = { onWebAction("hatch-nav-search") },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Search") }
+                    ) { Text(s.quickSearch) }
                     OutlinedButton(
                         onClick = { onWebAction("hatch-dock-more") },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Settings") }
+                    ) { Text(s.tabSettings) }
                 }
             }
         }

@@ -11,6 +11,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.mca.app.ui.AppLanguage
+import com.mca.app.ui.AppStrings
+import com.mca.app.ui.appStringsFor
+import java.util.Locale
 
 /**
  * Generic notifications only. The app never reads, stores or displays
@@ -23,32 +27,111 @@ object MuseNotificationHelper {
     private const val CHANNEL_MESSAGES = "muse_incoming_messages"
     private const val CHANNEL_APPROVALS = "muse_approvals"
     private const val CHANNEL_QUOTA = "muse_quota_low"
+    private const val CHANNEL_SESSION = "muse_session_expired"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
             as? NotificationManager ?: return
+        val s = stringsFor(context)
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_MESSAGES,
-                "Pesan Masuk Muse",
+                s.channelMessages,
                 NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "Notifikasi generik: ada pesan baru di akun Muse" }
+            ).apply { description = s.channelMessagesDesc }
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_APPROVALS,
-                "Persetujuan Muse",
+                s.channelApprovals,
                 NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "Notifikasi generik: ada persetujuan menunggu" }
+            ).apply { description = s.channelApprovalsDesc }
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_QUOTA,
-                "Kuota Menipis",
+                s.channelQuota,
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Peringatan saat kuota Muse tersisa di bawah 20%" }
+            ).apply { description = s.channelQuotaDesc }
         )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_SESSION,
+                s.channelSession,
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = s.channelSessionDesc }
+        )
+    }
+
+    // v1.5.0: strings for notifications come from the same AppStrings
+    // table as the UI (language pref, AUTO = device locale, fallback
+    // Indonesian) — never hardcoded here.
+    private fun stringsFor(context: Context): AppStrings {
+        val code = runCatching { AccountRepository(context).getLanguageCode() }
+            .getOrDefault(AppLanguage.AUTO.code)
+        val language = AppLanguage.fromCode(code)
+        val resolved = when (language) {
+            AppLanguage.AUTO ->
+                AppLanguage.fromDeviceLocale(Locale.getDefault().toLanguageTag())
+                    ?: AppLanguage.ID
+            else -> language
+        }
+        return appStringsFor(resolved)
+    }
+
+    /**
+     * v1.5.0 (#8): an account's session expired — it needs to sign in
+     * again. Only the account label is shown; no session data, token,
+     * or chat content is ever in a notification.
+     */
+    fun showSessionExpired(context: Context, accountId: String, accountName: String) {
+        if (!canPostNotifications(context)) return
+        ensureChannels(context)
+        val s = stringsFor(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_SESSION)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(s.sessionExpiredTitle)
+            .setContentText(s.sessionExpiredBody.replace("{n}", accountName))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(buildAccountPendingIntent(context, accountId, 400))
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context)
+                .notify(("session_$accountId").hashCode(), notification)
+        }
+    }
+
+    /**
+     * v1.5.0 (#14): the weekly quota was restored (detected by
+     * QuotaSync when used% drops sharply). Tapping opens the app.
+     */
+    fun showQuotaReset(context: Context) {
+        if (!canPostNotifications(context)) return
+        ensureChannels(context)
+        val s = stringsFor(context)
+        val openApp = PendingIntent.getActivity(
+            context,
+            401,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_QUOTA)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(s.quotaResetTitle)
+            .setContentText(s.quotaResetBody)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context)
+                .notify("quota_reset".hashCode(), notification)
+        }
     }
 
     /**
@@ -64,10 +147,14 @@ object MuseNotificationHelper {
     ) {
         if (!canPostNotifications(context)) return
         ensureChannels(context)
-        val contentText = "Kuota $quotaKind akun $accountLabel tersisa $remainingPercent%"
+        val s = stringsFor(context)
+        val contentText = s.notifQuotaLowBody
+            .replace("{n}", quotaKind)
+            .replace("{t}", accountLabel)
+            .replace("{m}", remainingPercent.toString())
         val notification = NotificationCompat.Builder(context, CHANNEL_QUOTA)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("$accountLabel • Kuota Menipis")
+            .setContentTitle("$accountLabel • ${s.channelQuota}")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
@@ -82,10 +169,11 @@ object MuseNotificationHelper {
     fun showIncomingMessage(context: Context, accountId: String, accountLabel: String) {
         if (!canPostNotifications(context)) return
         ensureChannels(context)
-        val contentText = "Ada pesan baru di akun $accountLabel"
+        val s = stringsFor(context)
+        val contentText = s.notifNewMessageBody.replace("{n}", accountLabel)
         val notification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("$accountLabel • Pesan Baru")
+            .setContentTitle("$accountLabel • ${s.notifNewMessageSuffix}")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -100,10 +188,13 @@ object MuseNotificationHelper {
     fun showApprovalAlert(context: Context, accountId: String, accountLabel: String, count: Int) {
         if (count <= 0 || !canPostNotifications(context)) return
         ensureChannels(context)
-        val contentText = "$count permintaan persetujuan menunggu di $accountLabel"
+        val s = stringsFor(context)
+        val contentText = s.notifApprovalBody
+            .replace("{n}", count.toString())
+            .replace("{t}", accountLabel)
         val notification = NotificationCompat.Builder(context, CHANNEL_APPROVALS)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("$accountLabel • Approval Dibutuhkan")
+            .setContentTitle("$accountLabel • ${s.notifApprovalSuffix}")
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

@@ -1,30 +1,44 @@
 package com.mca.app.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -32,65 +46,64 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mca.app.BuildConfig
-import com.mca.app.SecurityStatus
 
 /**
- * Home screen (v1.4.0, minimalist).
+ * Home screen (v1.5.0, minimalist grid).
  *
- * One job: open the right Muse account fast. The layout is a flat
- * list, not a dashboard template — no stat cards with invented
- * numbers, no bento, no glow. The only decoration is the mascot
- * itself (flat navy stage, thin orbit ring), and the only accent
- * is the primary button. Everything on screen is real data.
+ * One job: open the right Muse account fast. Accounts are 1:1
+ * square cells in an adaptive grid (2 columns on a phone, more
+ * on wide screens), each with a Sleep toggle so idle accounts
+ * stop holding a warm WebView (RAM). Only two tabs remain —
+ * Accounts and Settings; Monitor / Sessions / Activity / Stats
+ * are separate screens reached from Settings > Profile.
  *
- * Four tabs: Accounts / Monitor / Sessions / Settings. The account
- * list is compact by default (Settings > density), so many accounts
- * fit on one screen.
+ * No cookie/RAM status text anywhere on this screen: the only
+ * count is "N Aktif • M Sleep". Everything shown is real data.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountSwitcherScreen(
     accounts: List<MuseAccount>,
     selectedHomeTab: HomeTab,
     selectedFilter: AccountFilter,
     telemetry: HomeTelemetry,
-    dailyActivity: List<DailyActivityPoint>,
-    warmAccountIds: Set<String>,
-    cookieAccountIds: Set<String>,
+    accountStats: Map<String, AccountStats>,
     uiSettings: UiSettings,
     onUiSettingsChange: (UiSettings) -> Unit,
-    securityStatus: SecurityStatus,
     updateState: UpdateState,
     onCheckUpdate: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onHomeTabSelected: (HomeTab) -> Unit,
     onFilterSelected: (AccountFilter) -> Unit,
-    onRefreshTelemetry: () -> Unit,
     onOpenAccount: (MuseAccount) -> Unit,
     onAddAccountClick: () -> Unit,
-    onRenameAccount: (MuseAccount, String) -> Unit,
     onResetSession: (MuseAccount) -> Unit,
     onDeleteAccount: (MuseAccount) -> Unit,
-    onCloseWarmTab: (MuseAccount) -> Unit,
-    onCloseAllWarmTabs: () -> Unit,
+    onSleepToggle: (MuseAccount) -> Unit,
+    onEditNote: (MuseAccount, String) -> Unit,
+    onNavigateToScreen: (Screen) -> Unit,
+    onOpenRooms: () -> Unit,
     appLockEnabled: Boolean,
     onAppLockToggle: (Boolean) -> Unit,
     onExportAccounts: () -> Unit,
     onImportAccounts: () -> Unit,
-    onWipeAllData: () -> Unit
+    onWipeAllData: () -> Unit,
+    onClearCache: () -> Unit,
+    onMemoryBoost: () -> Unit,
+    onSleepAll: () -> Unit
 ) {
-    val s = LocalAppStrings.current
-    val compact = LocalCompact.current
-    val verticalGap = if (compact) 12.dp else 16.dp
-
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             HomeTab.entries.forEachIndexed { index, tab ->
                 SegmentedButton(
@@ -103,10 +116,8 @@ fun AccountSwitcherScreen(
                     label = {
                         Text(
                             when (tab) {
-                                HomeTab.ACCOUNTS -> s.tabAccounts
-                                HomeTab.MONITOR -> s.tabMonitor
-                                HomeTab.SESSIONS -> s.tabSessions
-                                HomeTab.SETTINGS -> s.tabSettings
+                                HomeTab.ACCOUNTS -> LocalAppStrings.current.tabAccounts
+                                HomeTab.SETTINGS -> LocalAppStrings.current.tabSettings
                             }
                         )
                     }
@@ -115,173 +126,419 @@ fun AccountSwitcherScreen(
         }
         Spacer(Modifier.height(12.dp))
         when (selectedHomeTab) {
-            HomeTab.ACCOUNTS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(verticalGap)) {
-                item { CompactHero(telemetry = telemetry, mascotAnimation = uiSettings.mascotAnimation) }
-                if (!telemetry.multiProfileSupported) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text(
-                                s.singleAccountMode,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(14.dp)
-                            )
-                        }
-                    }
-                }
-                item {
-                    Text(
-                        "${accounts.size} ${s.statAccounts} • " +
-                            "${telemetry.warmWebViewCount} ${s.statWarm} • " +
-                            "${telemetry.cookieProfileCount} ${s.statCookies}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                item {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            SectionHeader(title = s.activityTitle)
-                            if (dailyActivity.all { it.count == 0 }) {
-                                Text(
-                                    s.activityEmpty,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                ActivityChart(points = dailyActivity)
-                            }
-                        }
-                    }
-                }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SectionHeader(title = s.accountsTitle)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AccountFilter.entries.forEach { filter ->
-                                FilterChip(
-                                    selected = selectedFilter == filter,
-                                    onClick = { onFilterSelected(filter) },
-                                    label = {
-                                        Text(
-                                            when (filter) {
-                                                AccountFilter.ALL -> s.filterAll
-                                                AccountFilter.ACTIVE -> s.filterActive
-                                                AccountFilter.NEW -> s.filterNew
-                                            }
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-                val visible = when (selectedFilter) {
-                    AccountFilter.ALL -> accounts
-                    AccountFilter.ACTIVE -> accounts.filter { it.status == AccountStatus.ACTIVE }
-                    AccountFilter.NEW -> accounts.filter { it.status == AccountStatus.NEW }
-                }
-                if (visible.isEmpty()) {
-                    item {
-                        Text(
-                            s.noAccounts,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                itemsIndexed(visible, key = { _, a -> a.id }) { index, account ->
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(animationSpec = tween(delayMillis = index * 60)) +
-                            slideInVertically(
-                                animationSpec = tween(delayMillis = index * 60),
-                                initialOffsetY = { 16 }
-                            )
-                    ) {
-                        CompactAccountCard(
-                            account = account,
-                            warm = account.id in warmAccountIds,
-                            hasCookie = account.id in cookieAccountIds,
-                            compact = compact,
-                            onOpen = { onOpenAccount(account) },
-                            onReset = { onResetSession(account) },
-                            onDelete = { onDeleteAccount(account) }
-                        )
-                    }
-                }
-                item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth()
-                            .height(56.dp)
-                            .dashedBorder(color = MaterialTheme.colorScheme.primary, cornerRadius = 16.dp)
-                            .clickable(onClick = onAddAccountClick)
-                            .pressScale(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.Transparent
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                "+ ${s.addAccount}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-                item { Spacer(Modifier.height(8.dp)) }
-            }
-            HomeTab.MONITOR -> LazyColumn(verticalArrangement = Arrangement.spacedBy(verticalGap)) {
-                item {
-                    MonitorPage(
-                        telemetry = telemetry,
-                        accounts = accounts,
-                        onRefreshTelemetry = onRefreshTelemetry
-                    )
-                }
-            }
-            HomeTab.SESSIONS -> LazyColumn(verticalArrangement = Arrangement.spacedBy(verticalGap)) {
-                item {
-                    SessionsPage(
-                        accounts = accounts,
-                        warmAccountIds = warmAccountIds,
-                        cookieAccountIds = cookieAccountIds,
-                        onCloseWarmTab = onCloseWarmTab,
-                        onCloseAllWarmTabs = onCloseAllWarmTabs
-                    )
-                }
-            }
+            HomeTab.ACCOUNTS -> AccountsGridHome(
+                accounts = accounts,
+                selectedFilter = selectedFilter,
+                telemetry = telemetry,
+                accountStats = accountStats,
+                mascotAnimation = uiSettings.mascotAnimation,
+                compact = LocalCompact.current,
+                onFilterSelected = onFilterSelected,
+                onOpenAccount = onOpenAccount,
+                onAddAccountClick = onAddAccountClick,
+                onResetSession = onResetSession,
+                onDeleteAccount = onDeleteAccount,
+                onSleepToggle = onSleepToggle,
+                onEditNote = onEditNote,
+                onOpenRooms = onOpenRooms
+            )
             HomeTab.SETTINGS -> SettingsScreen(
                 accountsCount = accounts.size,
                 uiSettings = uiSettings,
                 onUiSettingsChange = onUiSettingsChange,
-                onNavigateToTab = onHomeTabSelected,
+                onNavigateToScreen = onNavigateToScreen,
                 updateState = updateState,
                 onCheckUpdate = onCheckUpdate,
                 onOpenUrl = onOpenUrl,
-                securityStatus = securityStatus,
                 appLockEnabled = appLockEnabled,
                 onAppLockToggle = onAppLockToggle,
                 onExportAccounts = onExportAccounts,
                 onImportAccounts = onImportAccounts,
-                onWipeAllData = onWipeAllData
+                onWipeAllData = onWipeAllData,
+                onClearCache = onClearCache,
+                onMemoryBoost = onMemoryBoost,
+                onSleepAll = onSleepAll
             )
+        }
+    }
+}
+
+/** Accounts home: hero, "N Aktif • M Sleep", search, adaptive 1:1 grid. */
+@Composable
+private fun AccountsGridHome(
+    accounts: List<MuseAccount>,
+    selectedFilter: AccountFilter,
+    telemetry: HomeTelemetry,
+    accountStats: Map<String, AccountStats>,
+    mascotAnimation: Boolean,
+    compact: Boolean,
+    onFilterSelected: (AccountFilter) -> Unit,
+    onOpenAccount: (MuseAccount) -> Unit,
+    onAddAccountClick: () -> Unit,
+    onResetSession: (MuseAccount) -> Unit,
+    onDeleteAccount: (MuseAccount) -> Unit,
+    onSleepToggle: (MuseAccount) -> Unit,
+    onEditNote: (MuseAccount, String) -> Unit,
+    onOpenRooms: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    var query by remember { mutableStateOf("") }
+    var noteTarget by remember { mutableStateOf<MuseAccount?>(null) }
+    var manageTarget by remember { mutableStateOf<MuseAccount?>(null) }
+
+    val filteredByStatus = when (selectedFilter) {
+        AccountFilter.ALL -> accounts
+        AccountFilter.ACTIVE -> accounts.filter { it.status == AccountStatus.ACTIVE }
+        AccountFilter.NEW -> accounts.filter { it.status == AccountStatus.NEW }
+    }
+    val visible = if (query.isBlank()) filteredByStatus
+    else filteredByStatus.filter {
+        it.label.contains(query, ignoreCase = true) ||
+            it.note.contains(query, ignoreCase = true)
+    }
+    val activeCount = accounts.count { !it.sleeping }
+    val sleepCount = accounts.size - activeCount
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // 2 columns on a 360dp phone, more on wide screens/tablets.
+        val columns = (maxWidth / 170.dp).toInt().coerceAtLeast(2)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 8.dp)
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CompactHero(telemetry = telemetry, mascotAnimation = mascotAnimation)
+            }
+            // Ruang (v1.5.0, Agent B): satu baris kartu di bawah hero.
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(onClick = onOpenRooms)
+                        .pressScale(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Group,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            s.roomsTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "›",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+            if (!telemetry.multiProfileSupported) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(
+                            s.singleAccountMode,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "$activeCount ${s.statusActive} • $sleepCount ${s.statusSleep}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionHeader(title = s.accountsTitle)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AccountFilter.entries.forEach { filter ->
+                            FilterChip(
+                                selected = selectedFilter == filter,
+                                onClick = { onFilterSelected(filter) },
+                                label = {
+                                    Text(
+                                        when (filter) {
+                                            AccountFilter.ALL -> s.filterAll
+                                            AccountFilter.ACTIVE -> s.filterActive
+                                            AccountFilter.NEW -> s.filterNew
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(s.searchAccounts) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (visible.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        s.noAccounts,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            items(visible, key = { it.id }) { account ->
+                AccountGridCell(
+                    account = account,
+                    stats = accountStats[account.id],
+                    onOpen = { onOpenAccount(account) },
+                    onSleepToggle = { onSleepToggle(account) },
+                    onEditNote = { noteTarget = account },
+                    onLongPress = { manageTarget = account }
+                )
+            }
+            item {
+                // "Tambah Akun" as a dashed 1:1 grid cell.
+                Surface(
+                    modifier = Modifier.aspectRatio(1f)
+                        .dashedBorder(color = MaterialTheme.colorScheme.primary, cornerRadius = 16.dp)
+                        .clickable(onClick = onAddAccountClick)
+                        .pressScale(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Transparent
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "+",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            s.addAccount,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    noteTarget?.let { target ->
+        var text by remember(target.id) { mutableStateOf(target.note) }
+        AlertDialog(
+            onDismissRequest = { noteTarget = null },
+            title = { Text(s.editNote) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(80) },
+                    placeholder = { Text(s.noteHint) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { onEditNote(target, text.trim()); noteTarget = null }) {
+                    Text(s.save)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { noteTarget = null }) { Text(s.cancel) }
+            }
+        )
+    }
+    // Long-press a card: reset the session or delete the account.
+    manageTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { manageTarget = null },
+            title = { Text(target.label) },
+            confirmButton = {
+                TextButton(onClick = { onResetSession(target); manageTarget = null }) {
+                    Text(s.reset)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onDeleteAccount(target); manageTarget = null }) {
+                    Text(s.delete, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        )
+    }
+}
+
+/**
+ * 1:1 account cell. Tight by design: on a 360dp phone a cell is
+ * ~158dp, so the name + note share the header row with the avatar
+ * and every row is single-line. Content is ordered so the two
+ * buttons always fit.
+ */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun AccountGridCell(
+    account: MuseAccount,
+    stats: AccountStats?,
+    onOpen: () -> Unit,
+    onSleepToggle: () -> Unit,
+    onEditNote: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    val used = account.usageQuota?.weeklyUsedPercent
+        ?: account.usageQuota?.additionalUsedPercent
+    Card(
+        modifier = Modifier.aspectRatio(1f)
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
+            .pressScale(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    modifier = Modifier.size(32.dp).clip(CircleShape),
+                    color = account.accentColor
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            account.initials,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        account.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (account.note.isNotBlank()) {
+                        Text(
+                            account.note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onEditNote,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = s.editNote,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StatusChip(
+                    text = if (account.sleeping) s.statusSleep else s.statusActive,
+                    containerColor = if (account.sleeping) MaterialTheme.colorScheme.surfaceVariant
+                    else Color(0xFF2E7D32),
+                    contentColor = if (account.sleeping) MaterialTheme.colorScheme.onSurfaceVariant
+                    else Color.White
+                )
+                if ((used ?: 0) >= 100) {
+                    StatusChip(
+                        text = s.quotaExhausted,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+            if (used != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LinearProgressIndicator(
+                        progress = { used / 100f },
+                        modifier = Modifier.weight(1f).height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = if (used >= 80) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "$used%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                text = stats?.takeIf { it.lastOpenedAt > 0L }?.let {
+                    s.lastOpened.replace("{t}", formatLastOpened(it.lastOpenedAt))
+                } ?: "-",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(
+                    onClick = onOpen,
+                    modifier = Modifier.weight(1f).height(30.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp)
+                ) {
+                    Text(s.open, style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = onSleepToggle,
+                    modifier = Modifier.weight(1f).height(30.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp)
+                ) {
+                    Text(
+                        if (account.sleeping) s.wakeAccount else s.sleepAccount,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
@@ -335,113 +592,11 @@ private fun CompactHero(telemetry: HomeTelemetry, mascotAnimation: Boolean) {
     }
 }
 
-/** Compact account row: avatar, label, status, quota, one primary action. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CompactAccountCard(
-    account: MuseAccount,
-    warm: Boolean,
-    hasCookie: Boolean,
-    compact: Boolean,
-    onOpen: () -> Unit,
-    onReset: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val s = LocalAppStrings.current
-    val pad = if (compact) 12.dp else 16.dp
-    Card(
-        modifier = Modifier.fillMaxWidth()
-            .clickable(onClick = onOpen)
-            .pressScale(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(modifier = Modifier.padding(pad)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(40.dp).clip(CircleShape),
-                    color = account.accentColor
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            account.initials,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        account.label,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        account.lastOpenedText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Button(onClick = onOpen) { Text(s.open) }
-            }
-            val chips = buildList {
-                if (warm) add(s.statusWarm to false)
-                if (hasCookie) add(s.statusCookie to false)
-                if (account.sessionExpired) add(s.statusExpired to true)
-                if (account.unreadCount > 0) add("${s.statusUnread} (${account.unreadCount})" to false)
-                if (account.pendingApprovalsCount > 0) add("${s.statusApprovals} (${account.pendingApprovalsCount})" to false)
-                val lowQuota = listOfNotNull(
-                    account.usageQuota?.weeklyUsedPercent,
-                    account.usageQuota?.additionalUsedPercent
-                ).any { it >= 80 }
-                if (lowQuota) add(s.statusLowQuota to true)
-            }
-            if (chips.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    chips.forEach { (text, isError) ->
-                        StatusChip(
-                            text = text,
-                            containerColor = if (isError) MaterialTheme.colorScheme.errorContainer
-                            else MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer
-                            else MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
-            }
-            account.usageQuota?.let { quota ->
-                Spacer(Modifier.height(10.dp))
-                QuotaBar(label = s.quotaWeekly, usedPercent = quota.weeklyUsedPercent)
-                QuotaBar(label = s.quotaAdditional, usedPercent = quota.additionalUsedPercent)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = account.vmState?.let { "${s.vmLine}: $it" } ?: "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row {
-                    TextButton(onClick = onReset) { Text(s.reset) }
-                    TextButton(onClick = onDelete) {
-                        Text(s.delete, color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-        }
-    }
-}
-
+/**
+ * Monitor as a standalone screen (v1.5.0: no longer a home tab).
+ * Shows device/WebView info plus the stale-WebView warning when
+ * the system WebView has not been updated for a long time.
+ */
 @Composable
 fun MonitorPage(
     telemetry: HomeTelemetry,
@@ -450,7 +605,39 @@ fun MonitorPage(
 ) {
     val s = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(s.tabMonitor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (telemetry.webViewStale) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        s.webViewOutdated,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        s.webViewOutdatedDesc,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    if (telemetry.webViewLastUpdate.isNotBlank()) {
+                        Text(
+                            telemetry.webViewLastUpdate,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+        }
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -512,6 +699,7 @@ fun MonitorPage(
     }
 }
 
+/** Sessions as a standalone screen (v1.5.0: no longer a home tab). */
 @Composable
 fun SessionsPage(
     accounts: List<MuseAccount>,
@@ -522,7 +710,6 @@ fun SessionsPage(
 ) {
     val s = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(s.tabSessions, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

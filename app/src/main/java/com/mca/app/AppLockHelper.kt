@@ -5,6 +5,10 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.mca.app.ui.AppLanguage
+import com.mca.app.ui.AppStrings
+import com.mca.app.ui.appStringsFor
+import java.util.Locale
 
 /**
  * Kunci aplikasi (v1.0.8). Verifikasi dilakukan sepenuhnya oleh
@@ -23,6 +27,22 @@ object AppLockHelper {
         return BiometricManager.from(context)
             .canAuthenticate(ALLOWED_AUTHENTICATORS) ==
             BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    // v1.5.0 — pass 2: prompt strings from the same AppStrings
+    // table as the UI (language pref, AUTO = device locale, fallback
+    // Indonesian) — never hardcoded here.
+    private fun stringsFor(context: Context): AppStrings {
+        val code = runCatching { AccountRepository(context).getLanguageCode() }
+            .getOrDefault(AppLanguage.AUTO.code)
+        val language = AppLanguage.fromCode(code)
+        val resolved = when (language) {
+            AppLanguage.AUTO ->
+                AppLanguage.fromDeviceLocale(Locale.getDefault().toLanguageTag())
+                    ?: AppLanguage.ID
+            else -> language
+        }
+        return appStringsFor(resolved)
     }
 
     /**
@@ -55,9 +75,10 @@ object AppLockHelper {
                 }
             }
         )
+        val s = stringsFor(activity)
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Buka MCSafe App")
-            .setSubtitle("Verifikasi sidik jari atau PIN perangkat")
+            .setTitle(s.lockPromptTitle)
+            .setSubtitle(s.lockPromptSubtitle)
             .setAllowedAuthenticators(ALLOWED_AUTHENTICATORS)
             .build()
         prompt.authenticate(promptInfo)

@@ -21,19 +21,20 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun LockScreen(onUnlockRequest: () -> Unit) {
+    val s = LocalAppStrings.current
     LaunchedEffect(Unit) { onUnlockRequest() }
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("MCSafe App terkunci", style = MaterialTheme.typography.headlineMedium)
+        Text(s.lockTitle, style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Verifikasi sidik jari atau PIN perangkat untuk membuka akun-akunmu.",
+            s.lockHint,
             style = MaterialTheme.typography.bodyMedium
         )
         Button(onClick = onUnlockRequest, modifier = Modifier.padding(top = 16.dp)) {
-            Text("Buka dengan sidik jari / PIN")
+            Text(s.lockButton)
         }
     }
 }

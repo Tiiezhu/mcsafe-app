@@ -33,43 +33,58 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mca.app.BuildConfig
-import com.mca.app.SecurityStatus
 
 const val MCSAFE_GITHUB_URL = "https://github.com/Tiiezhu/mcsafe-app"
 
 /**
- * Settings (v1.4.0). One screen, six sections, each earning its place:
- * Profile (account summary + jumps to Monitor/Sessions/Accounts),
- * Appearance (theme), Language (auto + 8), Customization (accent,
- * density, mascot animation), About (version, GitHub, update check,
- * changelog, privacy), Security (anti-reversing status).
+ * Settings (v1.5.0). Sections: Profile (account summary + jumps to
+ * the standalone Monitor / Sessions / Activity / Stats screens),
+ * Appearance (theme, text size, experimental page darkening),
+ * Language (auto + 8), Customization (accent, density, mascot
+ * animation), Data (app lock, data saver, performance tools,
+ * export/import, erase all), About (version, GitHub, update check,
+ * auto update check, changelog, privacy).
  *
  * Flat tonal cards, one accent, no decoration that marks no state.
+ * UiPrefs-backed rows (text size, data saver, page darkening, auto
+ * update check) read/write UiPrefs directly — they are NOT part of
+ * UiSettings (Agent C owns that object).
  */
 @Composable
 fun SettingsScreen(
     accountsCount: Int,
     uiSettings: UiSettings,
     onUiSettingsChange: (UiSettings) -> Unit,
-    onNavigateToTab: (HomeTab) -> Unit,
+    onNavigateToScreen: (Screen) -> Unit,
     updateState: UpdateState,
     onCheckUpdate: () -> Unit,
     onOpenUrl: (String) -> Unit,
-    securityStatus: SecurityStatus,
     appLockEnabled: Boolean,
     onAppLockToggle: (Boolean) -> Unit,
     onExportAccounts: () -> Unit,
     onImportAccounts: () -> Unit,
     onWipeAllData: () -> Unit,
+    onClearCache: () -> Unit,
+    onMemoryBoost: () -> Unit,
+    onSleepAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
     var showChangelog by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var showWipe by remember { mutableStateOf(false) }
+    // UiPrefs-backed rows (Agent C): local state mirrors the prefs
+    // value so the control reflects the tap immediately.
+    val context = LocalContext.current
+    var fontScale by remember { mutableStateOf(UiPrefs.getFontScale(context)) }
+    var forceDarkPage by remember { mutableStateOf(UiPrefs.isForceDarkPage(context)) }
+    var dataSaver by remember { mutableStateOf(UiPrefs.isDataSaver(context)) }
+    var autoUpdate by remember { mutableStateOf(UiPrefs.isAutoUpdateCheck(context)) }
+    var autoQuotaSync by remember { mutableStateOf(UiPrefs.isAutoQuotaSync(context)) }
 
     LazyColumn(
         modifier = modifier.padding(horizontal = 16.dp),
@@ -109,9 +124,11 @@ fun SettingsScreen(
                         )
                     }
                 }
-                NavRow(s.profileOpenMonitor) { onNavigateToTab(HomeTab.MONITOR) }
-                NavRow(s.profileOpenSessions) { onNavigateToTab(HomeTab.SESSIONS) }
-                NavRow(s.profileOpenAccounts) { onNavigateToTab(HomeTab.ACCOUNTS) }
+                NavRow(s.profileOpenMonitor) { onNavigateToScreen(Screen.Monitor) }
+                NavRow(s.profileOpenSessions) { onNavigateToScreen(Screen.Sessions) }
+                NavRow(s.activityScreenTitle) { onNavigateToScreen(Screen.Activity) }
+                NavRow(s.statsTitle) { onNavigateToScreen(Screen.Stats) }
+                NavRow(s.profileOpenAccounts) { onNavigateToScreen(Screen.Home) }
             }
         }
         item {
@@ -134,6 +151,34 @@ fun SettingsScreen(
                         onClick = { onUiSettingsChange(uiSettings.copy(themeMode = mode)) }
                     )
                 }
+                Text(
+                    s.fontSize,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                )
+                listOf(
+                    0.85f to s.fontSmall,
+                    1f to s.fontNormal,
+                    1.15f to s.fontLarge
+                ).forEach { (scale, label) ->
+                    RadioRow(
+                        label = label,
+                        selected = fontScale == scale,
+                        onClick = {
+                            UiPrefs.setFontScale(context, scale)
+                            fontScale = scale
+                        }
+                    )
+                }
+                SwitchRow(
+                    label = s.forceDarkPage,
+                    hint = s.forceDarkPageDesc,
+                    checked = forceDarkPage,
+                    onCheckedChange = {
+                        UiPrefs.setForceDarkPage(context, it)
+                        forceDarkPage = it
+                    }
+                )
             }
         }
         item {
@@ -227,10 +272,34 @@ fun SettingsScreen(
                     checked = appLockEnabled,
                     onCheckedChange = onAppLockToggle
                 )
+                SwitchRow(
+                    label = s.dataSaver,
+                    hint = s.dataSaverDesc,
+                    checked = dataSaver,
+                    onCheckedChange = {
+                        UiPrefs.setDataSaver(context, it)
+                        dataSaver = it
+                    }
+                )
+                SwitchRow(
+                    label = s.autoQuotaSync,
+                    hint = s.autoQuotaSyncDesc,
+                    checked = autoQuotaSync,
+                    onCheckedChange = {
+                        UiPrefs.setAutoQuotaSync(context, it)
+                        autoQuotaSync = it
+                    }
+                )
                 NavRow(s.exportAccounts, onClick = onExportAccounts)
                 NavRow(s.importAccounts, onClick = onImportAccounts)
                 NavRow(s.wipeAllData, onClick = { showWipe = true })
             }
+            Spacer(Modifier.height(12.dp))
+            PerformanceSection(
+                onClearCache = onClearCache,
+                onMemoryBoost = onMemoryBoost,
+                onSleepAll = onSleepAll
+            )
         }
         item {
             // ---- Tentang ----
@@ -277,27 +346,18 @@ fun SettingsScreen(
                         else -> Unit
                     }
                 }
+                SwitchRow(
+                    label = s.autoUpdate,
+                    hint = s.autoUpdateDesc,
+                    checked = autoUpdate,
+                    onCheckedChange = {
+                        UiPrefs.setAutoUpdateCheck(context, it)
+                        autoUpdate = it
+                    }
+                )
                 NavRow(s.aboutChangelog) { showChangelog = true }
                 NavRow(s.aboutPrivacy) { showPrivacy = true }
             }
-        }
-        item {
-            // ---- Keamanan ----
-            SectionTitle(s.sectionSecurity)
-            SettingsCard {
-                SecurityRow(s.securitySignature, ok = true)
-                SecurityRow(s.securityAntiDebug, ok = true)
-                SecurityRow(s.securityObfuscation, ok = true)
-                SecurityRow(s.securityRoot, ok = !securityStatus.rooted)
-                SecurityRow(s.securityEmulator, ok = !securityStatus.emulator)
-                Text(
-                    s.securityNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -307,7 +367,12 @@ fun SettingsScreen(
             title = { Text(s.changelogTitle) },
             text = {
                 Text(
-                    "1.4.0 — MCSafe App rebrand, minimalist home, Settings " +
+                    "1.5.0 — Minimalist 1:1 account grid with Sleep, separate " +
+                        "Monitor / Sessions / Activity / Stats screens, " +
+                        "account shortcuts, auto quota sync, performance " +
+                        "tools (clear cache, memory boost, sleep all), text " +
+                        "size, experimental page darkening, data saver.\n\n" +
+                        "1.4.0 — MCSafe App rebrand, minimalist home, Settings " +
                         "(theme, 8 languages, accent & density, mascot animation), " +
                         "anti-reversing, GitHub Release publishing.\n\n" +
                         "1.3.0 — Home redesign, 3D mascot hero, activity chart.\n\n" +
@@ -428,23 +493,5 @@ private fun InfoRowText(label: String, value: String) {
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
         Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun SecurityRow(label: String, ok: Boolean) {
-    val s = LocalAppStrings.current
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(
-            text = if (ok) s.securityOk else s.securityWarning,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-        )
     }
 }

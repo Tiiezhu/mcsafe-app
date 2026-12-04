@@ -11,25 +11,29 @@ import android.os.SystemClock
 import android.view.Display
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebView
 import android.widget.Toast
 import java.security.MessageDigest
 import androidx.activity.compose.setContent
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.mca.app.ui.AccountFilter
+import com.mca.app.ui.AccountStats
 import com.mca.app.ui.AccountStatus
-import com.mca.app.ui.AccountSwitcherScreen
-import com.mca.app.ui.AddAccountSheet
+import com.mca.app.ui.ActivityScreen
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.DailyActivityPoint
@@ -38,10 +42,23 @@ import com.mca.app.ui.HomeTelemetry
 import com.mca.app.ui.LocalAppStrings
 import com.mca.app.ui.LocalCompact
 import com.mca.app.ui.LockScreen
+import com.mca.app.ui.MonitorPage
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseSafeTheme
 import com.mca.app.ui.MuseUsageQuota
+import com.mca.app.ui.RolePreset
+import com.mca.app.ui.RolesEditorScreen
+import com.mca.app.ui.Room
+import com.mca.app.ui.RoomEvent
+import com.mca.app.ui.RoomModeBanner
+import com.mca.app.ui.RoomRelay
+import com.mca.app.ui.RoomScreen
+import com.mca.app.ui.Screen
+import com.mca.app.ui.SessionsPage
+import com.mca.app.ui.StatsScreen
+import com.mca.app.ui.SubScreenScaffold
 import com.mca.app.ui.ThemeMode
+import com.mca.app.ui.UiPrefs
 import com.mca.app.ui.UiSettings
 import com.mca.app.ui.UpdateState
 import com.mca.app.ui.WebViewWorkspaceScreen
@@ -101,9 +118,24 @@ class MainActivity : FragmentActivity() {
         runCatching {
             // S3: batasi ukuran file impor (maks 1 MB) supaya file
             // raksasa tidak membuat aplikasi macet/kehabisan memori.
-            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return@registerForActivityResult
-            if (bytes.size > MAX_IMPORT_BYTES) {
+            // Audit fix: readBytes() memenuhi memori DULU baru ukuran
+            // diperiksa — file raksasa sudah OOM sebelum penolakan.
+            // Baca dengan batas: berhenti begitu melewati 1 MB.
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                var overflow = false
+                while (!overflow) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_IMPORT_BYTES) overflow = true
+                    else out.write(buffer, 0, n)
+                }
+                if (overflow) null else out.toByteArray()
+            } ?: return@registerForActivityResult
+            if (bytes == null) {
                 Toast.makeText(
                     this, currentStrings().toastImportTooBig, Toast.LENGTH_SHORT
                 ).show()
@@ -117,6 +149,17 @@ class MainActivity : FragmentActivity() {
 
     private var accounts by mutableStateOf<List<MuseAccount>>(emptyList())
     private var selectedHomeTab by mutableStateOf(HomeTab.ACCOUNTS)
+    // Ruang (v1.5.0, Agent B): repository + relay + state layar.
+    private lateinit var roomRepository: RoomRepository
+    private lateinit var roomRelay: RoomRelay
+    private var rooms by mutableStateOf<List<Room>>(emptyList())
+    private var roles by mutableStateOf<List<RolePreset>>(emptyList())
+    private var activeRoom by mutableStateOf<Room?>(null)
+    private var showRooms by mutableStateOf(false)
+    private var showRolesEditor by mutableStateOf(false)
+    // Navigasi layar v1.5.0 (Monitor/Sesi/Aktivitas/Statistik terpisah).
+    private var currentScreen by mutableStateOf<Screen>(Screen.Home)
+    private var accountStats by mutableStateOf<Map<String, AccountStats>>(emptyMap())
     private var selectedFilter by mutableStateOf(AccountFilter.ALL)
     private var activeAccountId by mutableStateOf<String?>(null)
     private var showAddSheet by mutableStateOf(false)
@@ -130,7 +173,6 @@ class MainActivity : FragmentActivity() {
 
     // Pengaturan (v1.4.0): tema, bahasa, aksen, kepadatan, animasi maskot.
     private var uiSettings by mutableStateOf(UiSettings())
-    private var securityStatus by mutableStateOf(SecurityStatus())
     private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
 
     // Kunci aplikasi (v1.0.8). isUnlocked=false saat cold start bila
@@ -160,7 +202,7 @@ class MainActivity : FragmentActivity() {
         if (!verifyReleaseSignature()) {
             Toast.makeText(
                 this,
-                "App signature mismatch — this is not the official MCSafe App.",
+                currentStrings().toastSignatureMismatch,
                 Toast.LENGTH_LONG
             ).show()
             finish()
@@ -171,7 +213,7 @@ class MainActivity : FragmentActivity() {
         if (!BuildConfig.DEBUG && SecurityChecks.isDebuggerAttached()) {
             Toast.makeText(
                 this,
-                "Debugger detected — the app cannot run while being debugged.",
+                currentStrings().toastDebuggerDetected,
                 Toast.LENGTH_LONG
             ).show()
             finish()
@@ -185,17 +227,43 @@ class MainActivity : FragmentActivity() {
             compact = accountRepository.isCompactDensity(),
             mascotAnimation = accountRepository.isMascotAnimationEnabled()
         )
-        securityStatus = SecurityChecks.collect()
         enableHighRefreshRate()
         configureSystemBars(isHome = true)
         telemetryCollector = TelemetryCollector(this)
         accounts = accountRepository.loadAccounts()
+        accountStats = buildAccountStats()
         dailyActivity = accountRepository.loadRecentDailyActivity()
+        // Ruang (v1.5.0, Agent B): repository + relay. Lambda kuota
+        // dibaca saat relay membutuhkannya (state accounts terbaru).
+        roomRepository = RoomRepository(this)
+        roomRelay = RoomRelay(
+            context = this,
+            repository = roomRepository,
+            quotaUsedPercent = { id ->
+                accounts.firstOrNull { it.id == id }?.usageQuota?.weeklyUsedPercent
+            },
+            // Per-turn warm-up (v1.5.0 audit fix): the relay warms
+            // each member's WebView right before its turn.
+            warmAccount = ::warmAccountWebView
+        )
+        rooms = roomRepository.loadRooms()
+        roles = roomRepository.loadRoles()
+        // v1.5.0 (Agent C): pintasan akun + sinkronisasi kuota otomatis.
+        ShortcutHelper.publishAccountShortcuts(this, accounts)
+        QuotaSync.maybeAutoSync(this, webViewManager, accounts)
+        // v1.5.0: pemeriksaan pembaruan otomatis, sekali per buka.
+        // Data saver (#31): jangan cek otomatis saat bukan Wi-Fi.
+        // (Tombol manual "Periksa pembaruan" di Pengaturan tidak
+        // dibatasi — itu permintaan eksplisit user.)
+        if (UiPrefs.isAutoUpdateCheck(this) &&
+            (!UiPrefs.isDataSaver(this) || QuotaSync.isOnWifi(this))
+        ) checkForUpdate()
         appLockEnabled = accountRepository.isAppLockEnabled()
         isUnlocked = !appLockEnabled
         MuseNotificationHelper.ensureChannels(this)
         requestNotificationPermissionIfNeeded()
         handleNotificationIntent(intent)
+        handleOpenAccountIntent(intent)
         if (!webViewManager.isMultiProfileSupported) {
             Toast.makeText(
                 this,
@@ -214,159 +282,266 @@ class MainActivity : FragmentActivity() {
                     return@MuseSafeTheme
                 }
                 val activeAccount = accounts.firstOrNull { it.id == activeAccountId }
-                LaunchedEffect(activeAccountId, selectedHomeTab) {
+                LaunchedEffect(activeAccountId, selectedHomeTab, currentScreen) {
                     configureSystemBars(isHome = activeAccountId == null)
                     if (activeAccountId == null) {
                         refreshTelemetry(probeNetwork = telemetry.museOnline == null, checkCookies = true)
-                        if (selectedHomeTab != HomeTab.ACCOUNTS) {
-                            while (activeAccountId == null && selectedHomeTab != HomeTab.ACCOUNTS) {
-                                delay(5000L)
-                                refreshTelemetry(probeNetwork = false, checkCookies = false)
-                            }
+                        // Layar selain beranda Akun (Monitor/Sesi/Aktivitas/
+                        // Statistik/Pengaturan) butuh telemetri yang segar.
+                        while (activeAccountId == null &&
+                            (currentScreen != Screen.Home || selectedHomeTab != HomeTab.ACCOUNTS)
+                        ) {
+                            delay(5000L)
+                            refreshTelemetry(probeNetwork = false, checkCookies = false)
                         }
                     }
                 }
-                if (activeAccount == null) {
-                    AccountSwitcherScreen(
-                        accounts = accounts,
-                        selectedHomeTab = selectedHomeTab,
-                        selectedFilter = selectedFilter,
-                        telemetry = telemetry,
-                        dailyActivity = dailyActivity,
-                        warmAccountIds = warmAccountIds,
-                        cookieAccountIds = cookieAccountIds,
-                        uiSettings = uiSettings,
-                        onUiSettingsChange = { applyUiSettings(it) },
-                        securityStatus = securityStatus,
-                        updateState = updateState,
-                        onCheckUpdate = { checkForUpdate() },
-                        onOpenUrl = { openUrl(it) },
-                        onHomeTabSelected = { selectedHomeTab = it },
-                        onFilterSelected = { selectedFilter = it },
-                        onRefreshTelemetry = { refreshTelemetry(probeNetwork = true, checkCookies = true) },
-                        onOpenAccount = { target -> openAccount(target) },
-                        onAddAccountClick = {
-                            // H1: mode satu akun bila WebView tidak mendukung
-                            // multi-profile — akun ke-2 akan berbagi cookie
-                            // dengan akun pertama (sesi ketukar).
-                            if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
+                // Pintasan layar utama mengikuti daftar akun (Agent C).
+                LaunchedEffect(accounts) {
+                    ShortcutHelper.publishAccountShortcuts(this@MainActivity, accounts)
+                }
+                // Banner mode Ruang (v1.5.0, Agent B): terlihat hanya
+                // saat sebuah ruang sedang berjalan. Column membungkus
+                // semua layar supaya banner tidak menumpuk konten.
+                Column(modifier = Modifier.fillMaxSize()) {
+                    RoomModeBanner(relay = roomRelay)
+                    if (activeAccount == null) {
+                        // Ruang (v1.5.0, Agent B): editor peran didahulukan
+                        // (dibuka dari layar Ruang), lalu layar Ruang;
+                        // Screen.Room juga menampilkan RoomScreen.
+                        if (showRolesEditor) {
+                            RolesEditorScreen(
+                                roles = roles,
+                                onAddRole = { role -> roles = roomRepository.addRole(role) },
+                                onUpdateRole = { role -> roles = roomRepository.updateRole(role) },
+                                onDeleteRole = { role -> roles = roomRepository.deleteRole(role.id) },
+                                onMoveRole = { from, to -> roles = roomRepository.moveRole(from, to) },
+                                onBack = { showRolesEditor = false }
+                            )
+                        } else if (showRooms || currentScreen is Screen.Room) {
+                            val roomId = (currentScreen as? Screen.Room)?.roomId
+                            val selectedRoom = activeRoom
+                                ?: roomId?.let { id -> rooms.firstOrNull { it.id == id } }
+                            RoomScreen(
+                                rooms = rooms,
+                                roles = roles,
+                                accounts = accounts,
+                                activeRoom = selectedRoom,
+                                isRoomActive = roomRelay.isRoomActive.collectAsState().value,
+                                needsAttention = roomRelay.needsAttention.collectAsState().value,
+                                currentStage = roomRelay.currentStage.collectAsState().value,
+                                quotaUsedByAccount = accounts.associate {
+                                    it.id to it.usageQuota?.weeklyUsedPercent
+                                },
+                                onSelectRoom = { activeRoom = it },
+                                onSaveRoom = { room -> rooms = roomRepository.upsertRoom(room) },
+                                onDeleteRoom = { room ->
+                                    rooms = roomRepository.deleteRoom(room.id)
+                                    if (activeRoom?.id == room.id) activeRoom = null
+                                },
+                                onStartRoom = { room -> startRoom(room) },
+                                onStopRoom = { roomRelay.stop() },
+                                onApproveReview = { approved ->
+                                    if (approved) roomRelay.approvePendingReview()
+                                    else roomRelay.requestRevisionFromReview()
+                                },
+                                onOpenRolesEditor = { showRolesEditor = true },
+                                onBack = {
+                                    showRooms = false
+                                    activeRoom = null
+                                    currentScreen = Screen.Home
+                                }
+                            )
+                        } else when (currentScreen) {
+                            Screen.Home, Screen.Settings -> {
+                                AccountSwitcherScreen(
+                                    accounts = accounts,
+                                    selectedHomeTab = if (currentScreen == Screen.Settings) HomeTab.SETTINGS else selectedHomeTab,
+                                    selectedFilter = selectedFilter,
+                                    telemetry = telemetry,
+                                    accountStats = accountStats,
+                                    uiSettings = uiSettings,
+                                    onUiSettingsChange = { applyUiSettings(it) },
+                                    updateState = updateState,
+                                    onCheckUpdate = { checkForUpdate() },
+                                    onOpenUrl = { openUrl(it) },
+                                    onHomeTabSelected = {
+                                        selectedHomeTab = it
+                                        currentScreen = Screen.Home
+                                    },
+                                    onFilterSelected = { selectedFilter = it },
+                                    onOpenAccount = { target -> openAccount(target) },
+                                    onAddAccountClick = {
+                                        // H1: mode satu akun bila WebView tidak mendukung
+                                        // multi-profile — akun ke-2 akan berbagi cookie
+                                        // dengan akun pertama (sesi ketukar).
+                                        if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
+                                            Toast.makeText(
+                                                this,
+                                                currentStrings().toastSingleAccountOnly,
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            showAddSheet = true
+                                        }
+                                    },
+                                    onResetSession = { target -> resetAccountSession(target) },
+                                    onDeleteAccount = { target -> deleteAccount(target) },
+                                    onSleepToggle = { target -> setAccountSleeping(target) },
+                                    onEditNote = { target, note -> updateAccountNote(target, note) },
+                                    // Audit fix: "Accounts" from Settings >
+                                    // Profile must land on the Accounts tab,
+                                    // not stay on Settings (selectedHomeTab
+                                    // would otherwise keep showing it).
+                                    onNavigateToScreen = {
+                                        if (it == Screen.Home) selectedHomeTab = HomeTab.ACCOUNTS
+                                        currentScreen = it
+                                    },
+                                    onOpenRooms = { showRooms = true },
+                                    appLockEnabled = appLockEnabled,
+                                    onAppLockToggle = { enabled -> toggleAppLock(enabled) },
+                                    onExportAccounts = {
+                                        exportAccountsLauncher.launch("mcsafe-akun.json")
+                                    },
+                                    onImportAccounts = {
+                                        importAccountsLauncher.launch(arrayOf("application/json"))
+                                    },
+                                    onWipeAllData = { wipeAllData() },
+                                    onClearCache = { clearAppCache() },
+                                    onMemoryBoost = { memoryBoost() },
+                                    onSleepAll = { sleepAllAccounts() }
+                                )
+                                if (showAddSheet) {
+                                    AddAccountSheet(
+                                        suggestedLabel = accountRepository.nextSuggestedLabel(accounts),
+                                        onDismiss = { showAddSheet = false },
+                                        onCreateAndOpen = { label, accentId ->
+                                            showAddSheet = false
+                                            createAndOpenAccount(label, accentId)
+                                        }
+                                    )
+                                }
+                            }
+                            Screen.Monitor -> SubScreenScaffold(
+                                title = currentStrings().monitorTitle,
+                                onBack = { currentScreen = Screen.Home }
+                            ) {
+                                MonitorPage(
+                                    telemetry = telemetry,
+                                    accounts = accounts,
+                                    onRefreshTelemetry = { refreshTelemetry(probeNetwork = true, checkCookies = true) }
+                                )
+                            }
+                            Screen.Sessions -> SubScreenScaffold(
+                                title = currentStrings().sessionsTitle,
+                                onBack = { currentScreen = Screen.Home }
+                            ) {
+                                SessionsPage(
+                                    accounts = accounts,
+                                    warmAccountIds = warmAccountIds,
+                                    cookieAccountIds = cookieAccountIds,
+                                    onCloseWarmTab = { target -> closeWarmTab(target) },
+                                    onCloseAllWarmTabs = { closeAllWarmTabs() }
+                                )
+                            }
+                            Screen.Activity -> SubScreenScaffold(
+                                title = currentStrings().activityScreenTitle,
+                                onBack = { currentScreen = Screen.Home }
+                            ) {
+                                ActivityScreen(dailyActivity = dailyActivity)
+                            }
+                            Screen.Stats -> SubScreenScaffold(
+                                title = currentStrings().statsTitle,
+                                onBack = { currentScreen = Screen.Home }
+                            ) {
+                                StatsScreen(accounts = accounts, accountStats = accountStats)
+                            }
+                            is Screen.Room -> Unit // handled by the Room branch above
+                        }
+                    } else {
+                        WebViewWorkspaceScreen(
+                            activeAccount = activeAccount,
+                            allAccounts = accounts,
+                            pageUrl = currentPageUrl,
+                            renderEpoch = webViewRenderEpoch,
+                            webViewFactory = { context, account, onProgressChanged ->
+                                webViewManager.setAccountEventCallbacks(
+                                    accountId = account.id,
+                                    onSessionStatus = { vmState, vmName, expired ->
+                                        updateAccountField(account.id) {
+                                            it.copy(
+                                                vmState = vmState ?: it.vmState,
+                                                vmName = vmName ?: it.vmName,
+                                                sessionExpired = expired
+                                            )
+                                        }
+                                    },
+                                    onIncomingMessage = {
+                                        // Generic signal only — no content.
+                                        if (activeAccountId != account.id) {
+                                            updateAccountField(account.id) {
+                                                it.copy(unreadCount = it.unreadCount + 1)
+                                            }
+                                            val label = accounts.firstOrNull { it.id == account.id }?.label
+                                                ?: account.label
+                                            MuseNotificationHelper.showIncomingMessage(
+                                                this@MainActivity, account.id, label
+                                            )
+                                        }
+                                    },
+                                    onApprovalsUpdated = { count ->
+                                        updateAccountField(account.id) { it.copy(pendingApprovalsCount = count) }
+                                    },
+                                    onScheduledTasksUpdated = { tasks ->
+                                        updateAccountField(account.id) { it.copy(scheduledTasks = tasks) }
+                                    },
+                                    onPageUrl = { url -> currentPageUrl = url }
+                                )
+                                webViewManager.getOrCreateWebView(
+                                    context = context,
+                                    account = account,
+                                    onProgressChanged = onProgressChanged,
+                                    onUsageCaptured = { captured, isManual ->
+                                        handleUsageCaptured(account.id, captured, showToast = isManual)
+                                    },
+                                    onUsageSyncFailed = {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            currentStrings().toastLoginFirst,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    onRendererGone = {
+                                        warmAccountIds = webViewManager.warmAccountIds
+                                        if (activeAccountId == account.id) webViewRenderEpoch++
+                                    },
+                                    onShowFileChooser = ::launchFileChooser
+                                ).also {
+                                    warmAccountIds = webViewManager.warmAccountIds
+                                    currentPageUrl = it.url ?: ""
+                                }
+                            },
+                            onBackToAccounts = { returnToHome() },
+                            onSwitchAccount = { nextAccount -> openAccount(nextAccount) },
+                            onSyncUsage = { webView -> webViewManager.scanUsageNow(webView) },
+                            onBackToMuse = { webView ->
+                                webView.loadUrl(MuseAccount.MUSE_BASE_URL)
+                            },
+                            onLogout = {
+                                webViewManager.logoutAccount(activeAccount.id)
+                                updateAccountField(activeAccount.id) {
+                                    it.copy(usageQuota = null, sessionExpired = false)
+                                }
                                 Toast.makeText(
-                                    this,
-                                    currentStrings().toastSingleAccountOnly,
-                                    Toast.LENGTH_LONG
+                                    this@MainActivity,
+                                    currentStrings().toastLoggedOut,
+                                    Toast.LENGTH_SHORT
                                 ).show()
-                            } else {
-                                showAddSheet = true
-                            }
-                        },
-                        onRenameAccount = { target, newLabel -> renameAccount(target, newLabel) },
-                        onResetSession = { target -> resetAccountSession(target) },
-                        onDeleteAccount = { target -> deleteAccount(target) },
-                        onCloseWarmTab = { target -> closeWarmTab(target) },
-                        onCloseAllWarmTabs = { closeAllWarmTabs() },
-                        appLockEnabled = appLockEnabled,
-                        onAppLockToggle = { enabled -> toggleAppLock(enabled) },
-                        onExportAccounts = {
-                            exportAccountsLauncher.launch("mcsafe-akun.json")
-                        },
-                        onImportAccounts = {
-                            importAccountsLauncher.launch(arrayOf("application/json"))
-                        },
-                        onWipeAllData = { wipeAllData() }
-                    )
-                    if (showAddSheet) {
-                        AddAccountSheet(
-                            suggestedLabel = accountRepository.nextSuggestedLabel(accounts),
-                            onDismiss = { showAddSheet = false },
-                            onCreateAndOpen = { label, accentId ->
-                                showAddSheet = false
-                                createAndOpenAccount(label, accentId)
-                            }
+                            },
+                            onWebAction = { testId -> webViewManager.triggerWebAction(activeAccount.id, testId) }
                         )
                     }
-                } else {
-                    WebViewWorkspaceScreen(
-                        activeAccount = activeAccount,
-                        allAccounts = accounts,
-                        pageUrl = currentPageUrl,
-                        renderEpoch = webViewRenderEpoch,
-                        webViewFactory = { context, account, onProgressChanged ->
-                            webViewManager.setAccountEventCallbacks(
-                                accountId = account.id,
-                                onSessionStatus = { vmState, vmName, expired ->
-                                    updateAccountField(account.id) {
-                                        it.copy(
-                                            vmState = vmState ?: it.vmState,
-                                            vmName = vmName ?: it.vmName,
-                                            sessionExpired = expired
-                                        )
-                                    }
-                                },
-                                onIncomingMessage = {
-                                    // Generic signal only — no content.
-                                    if (activeAccountId != account.id) {
-                                        updateAccountField(account.id) {
-                                            it.copy(unreadCount = it.unreadCount + 1)
-                                        }
-                                        val label = accounts.firstOrNull { it.id == account.id }?.label
-                                            ?: account.label
-                                        MuseNotificationHelper.showIncomingMessage(
-                                            this@MainActivity, account.id, label
-                                        )
-                                    }
-                                },
-                                onApprovalsUpdated = { count ->
-                                    updateAccountField(account.id) { it.copy(pendingApprovalsCount = count) }
-                                },
-                                onScheduledTasksUpdated = { tasks ->
-                                    updateAccountField(account.id) { it.copy(scheduledTasks = tasks) }
-                                },
-                                onPageUrl = { url -> currentPageUrl = url }
-                            )
-                            webViewManager.getOrCreateWebView(
-                                context = context,
-                                account = account,
-                                onProgressChanged = onProgressChanged,
-                                onUsageCaptured = { captured, isManual ->
-                                    handleUsageCaptured(account.id, captured, showToast = isManual)
-                                },
-                                onUsageSyncFailed = {
-                                    Toast.makeText(
-                                        this@MainActivity,
-                                        "Pastikan akun sudah login di muse.ai untuk sync kuota.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                onRendererGone = {
-                                    warmAccountIds = webViewManager.warmAccountIds
-                                    if (activeAccountId == account.id) webViewRenderEpoch++
-                                },
-                                onShowFileChooser = ::launchFileChooser
-                            ).also {
-                                warmAccountIds = webViewManager.warmAccountIds
-                                currentPageUrl = it.url ?: ""
-                            }
-                        },
-                        onBackToAccounts = { returnToHome() },
-                        onSwitchAccount = { nextAccount -> openAccount(nextAccount) },
-                        onSyncUsage = { webView -> webViewManager.scanUsageNow(webView) },
-                        onBackToMuse = { webView ->
-                            webView.loadUrl(MuseAccount.MUSE_BASE_URL)
-                        },
-                        onLogout = {
-                            webViewManager.logoutAccount(activeAccount.id)
-                            updateAccountField(activeAccount.id) {
-                                it.copy(usageQuota = null, sessionExpired = false)
-                            }
-                            Toast.makeText(
-                                this@MainActivity,
-                                currentStrings().toastLoggedOut,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        onWebAction = { testId -> webViewManager.triggerWebAction(activeAccount.id, testId) }
-                    )
-                }
+                } // Column (RoomModeBanner + layar)
             }
             }
         }
@@ -374,6 +549,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // v1.5.0 (#23): terapkan pengaturan "Gelapkan halaman" ke
+        // WebView yang sudah hangat — toggle di Pengaturan hanya
+        // menulis UiPrefs, WebView lama tidak membacanya ulang.
+        webViewManager.applyForceDarkToAll(UiPrefs.isForceDarkPage(this))
         // Kunci lagi bila dijeda lebih lama dari masa tenggang.
         if (appLockEnabled && pausedAtMs > 0L &&
             SystemClock.elapsedRealtime() - pausedAtMs > LOCK_GRACE_MS
@@ -496,20 +675,20 @@ class MainActivity : FragmentActivity() {
             // mematikannya dari tab Monitor.
             AppLockHelper.prompt(this) { success ->
                 if (!success) {
-                    Toast.makeText(this, "Kunci tetap aktif.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, currentStrings().toastLockStillOn, Toast.LENGTH_SHORT).show()
                     return@prompt
                 }
                 appLockEnabled = false
                 isUnlocked = true
                 accountRepository.setAppLockEnabled(false)
-                Toast.makeText(this, "Kunci aplikasi nonaktif.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, currentStrings().toastLockOff, Toast.LENGTH_SHORT).show()
             }
             return
         }
         if (!AppLockHelper.canAuthenticate(this)) {
             Toast.makeText(
                 this,
-                "Perangkat ini belum punya sidik jari atau PIN — aktifkan dulu di Pengaturan HP.",
+                currentStrings().toastNoBiometric,
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -517,7 +696,7 @@ class MainActivity : FragmentActivity() {
         appLockEnabled = true
         isUnlocked = true
         accountRepository.setAppLockEnabled(true)
-        Toast.makeText(this, "Kunci aplikasi aktif.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, currentStrings().toastLockOn, Toast.LENGTH_SHORT).show()
     }
 
     // ---- Impor akun (v1.0.8) ----
@@ -531,7 +710,7 @@ class MainActivity : FragmentActivity() {
         ) {
             Toast.makeText(
                 this,
-                "WebView perangkat ini tidak mendukung multi-profil — impor dibatalkan, hanya 1 akun yang bisa dipakai di sini.",
+                currentStrings().toastImportBlockedSingle,
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -544,7 +723,7 @@ class MainActivity : FragmentActivity() {
                 label = label,
                 status = AccountStatus.NEW,
                 accentId = accentId,
-                lastOpenedText = "Belum dibuka"
+                lastOpenedText = currentStrings().neverOpened
             )
         }
         if (created.isNotEmpty()) {
@@ -555,10 +734,13 @@ class MainActivity : FragmentActivity() {
         Toast.makeText(
             this,
             when {
-                parsed.isEmpty() -> "File impor tidak berisi akun yang valid."
-                created.isEmpty() -> "Semua akun di file sudah ada."
-                skipped > 0 -> "${created.size} akun diimpor, $skipped dilewati (sudah ada). Login ulang tiap akun impor."
-                else -> "${created.size} akun diimpor. Login ulang tiap akun impor."
+                parsed.isEmpty() -> currentStrings().importEmpty
+                created.isEmpty() -> currentStrings().importAllExist
+                skipped > 0 -> currentStrings().importPartial
+                    .replace("{n}", created.size.toString())
+                    .replace("{m}", skipped.toString())
+                else -> currentStrings().importDone
+                    .replace("{n}", created.size.toString())
             },
             Toast.LENGTH_LONG
         ).show()
@@ -572,6 +754,14 @@ class MainActivity : FragmentActivity() {
         webViewManager.destroyAll()
         accounts.forEach { webViewManager.resetOrDeleteProfile(it.id) }
         accountRepository.clearAll()
+        // Audit fix: rooms + roles live in a separate prefs file and
+        // survived "Erase all data". A wipe must wipe everything.
+        roomRepository.clearAll()
+        rooms = emptyList()
+        roles = roomRepository.loadRoles()
+        activeRoom = null
+        showRooms = false
+        showRolesEditor = false
         accounts = accountRepository.loadAccounts()
         dailyActivity = accountRepository.loadRecentDailyActivity()
         cookieAccountIds = emptySet()
@@ -579,8 +769,9 @@ class MainActivity : FragmentActivity() {
         appLockEnabled = false
         isUnlocked = true
         selectedHomeTab = HomeTab.ACCOUNTS
+        currentScreen = Screen.Home
         refreshTelemetry(probeNetwork = false, checkCookies = true)
-        Toast.makeText(this, "Semua data dihapus.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, currentStrings().toastAllDataDeleted, Toast.LENGTH_SHORT).show()
     }
 
     private fun refreshTelemetry(probeNetwork: Boolean, checkCookies: Boolean = true) {
@@ -653,6 +844,7 @@ class MainActivity : FragmentActivity() {
         webViewManager.flushAllCookies()
         webViewManager.pauseAllWebViews()
         activeAccountId = null
+        currentScreen = Screen.Home
         refreshTelemetry(probeNetwork = true, checkCookies = true)
     }
 
@@ -673,11 +865,15 @@ class MainActivity : FragmentActivity() {
 
     private fun openAccount(account: MuseAccount) {
         if (activeAccountId != null && activeAccountId != account.id) flushActiveSessionDuration()
+        // v1.5.0: akun yang sedang Sleep dibangunkan dulu — WebView-nya
+        // dibuat ulang saat dibuka (kontrak Agent C: wakeAccount).
+        if (account.sleeping) webViewManager.wakeAccount(account.id)
         val nowMs = System.currentTimeMillis()
         val updated = accounts.map { item ->
             if (item.id == account.id) {
                 item.copy(
                     status = AccountStatus.ACTIVE,
+                    sleeping = false,
                     lastOpenedText = accountRepository.formatOpenedTimestamp(),
                     openCount = item.openCount + 1,
                     lastOpenedEpochMs = nowMs,
@@ -688,6 +884,8 @@ class MainActivity : FragmentActivity() {
         accounts = updated
         accountRepository.saveAccounts(updated)
         accountRepository.recordDailyOpen()
+        accountRepository.recordAccountOpen(account.id)
+        accountStats = buildAccountStats()
         dailyActivity = accountRepository.loadRecentDailyActivity()
         sessionStartElapsedMs = SystemClock.elapsedRealtime()
         activeAccountId = account.id
@@ -707,17 +905,134 @@ class MainActivity : FragmentActivity() {
         accounts = accounts + newAccount
         accountRepository.saveAccounts(accounts)
         accountRepository.recordDailyOpen()
+        accountRepository.recordAccountOpen(newAccount.id)
+        accountStats = buildAccountStats()
         dailyActivity = accountRepository.loadRecentDailyActivity()
         sessionStartElapsedMs = SystemClock.elapsedRealtime()
         activeAccountId = newAccount.id
     }
 
-    private fun renameAccount(account: MuseAccount, newLabel: String) {
-        val updated = accounts.map { item ->
-            if (item.id == account.id) item.copy(label = newLabel) else item
-        }
+    // ---- Statistik & Sleep (v1.5.0) ----
+    private fun buildAccountStats(): Map<String, AccountStats> =
+        accounts.mapNotNull { account ->
+            accountRepository.getAccountStats(account.id)?.let { account.id to it }
+        }.toMap()
+
+    /** Tidurkan / bangunkan akun dari grid beranda. */
+    private fun setAccountSleeping(account: MuseAccount) {
+        val sleeping = !account.sleeping
+        if (sleeping) webViewManager.sleepAccount(account.id)
+        else webViewManager.wakeAccount(account.id)
+        accountRepository.setAccountSleeping(account.id, sleeping)
+        accounts = accountRepository.loadAccounts()
+        warmAccountIds = webViewManager.warmAccountIds
+        Toast.makeText(
+            this,
+            if (sleeping) currentStrings().toastSlept else currentStrings().toastWoken,
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun updateAccountNote(account: MuseAccount, note: String) {
+        updateAccountField(account.id) { it.copy(note = note.take(80)) }
+    }
+
+    /** Tidurkan semua akun (Performa > Tidurkan Semua / Memory Boost). */
+    private fun sleepAllAccounts() {
+        webViewManager.sleepAllAccounts()
+        val updated = accounts.map { it.copy(sleeping = true) }
         accounts = updated
         accountRepository.saveAccounts(updated)
+        warmAccountIds = webViewManager.warmAccountIds
+        Toast.makeText(this, currentStrings().toastSlept, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Bersihkan cache (Performa > Bersihkan Cache). */
+    private fun clearAppCache() {
+        webViewManager.clearCache()
+        Toast.makeText(this, currentStrings().toastCacheCleared, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Memory Boost: bersihkan cache + tidurkan semua akun. */
+    private fun memoryBoost() {
+        webViewManager.clearCache()
+        webViewManager.sleepAllAccounts()
+        val updated = accounts.map { it.copy(sleeping = true) }
+        accounts = updated
+        accountRepository.saveAccounts(updated)
+        warmAccountIds = webViewManager.warmAccountIds
+        Toast.makeText(this, currentStrings().toastMemoryBoosted, Toast.LENGTH_SHORT).show()
+    }
+
+    // ---- Ruang (v1.5.0, Agent B) ----
+    /**
+     * Setiap RoomEvent: segarkan daftar ruang (+ ruang aktif) dari
+     * repository. Isi event-nya tidak diperiksa — segarkan selalu,
+     * supaya timeline/log/status ruang aktif ikut mutakhir.
+     */
+    private fun onRoomEvent(event: RoomEvent) {
+        rooms = roomRepository.loadRooms()
+        activeRoom = activeRoom?.let { current ->
+            rooms.firstOrNull { it.id == current.id }
+        }
+    }
+
+    /**
+     * Warm (or return) one account's WebView. Used by the relay
+     * right before each member's turn (per-turn warm-up, v1.5.0
+     * audit fix) and by startRoom for the initial pre-warm.
+     *
+     * Audit fix: the warm-up used to pass onShowFileChooser =
+     * { _, _ -> false }, and WebChromeClient is created ONCE per
+     * WebView — so warming a cold account permanently disabled its
+     * file chooser until the WebView was destroyed. The real file
+     * chooser launcher is passed now.
+     */
+    private fun warmAccountWebView(accountId: String): WebView? {
+        val account = accounts.firstOrNull { it.id == accountId } ?: return null
+        return runCatching {
+            webViewManager.getOrCreateWebView(
+                context = this,
+                account = account,
+                onProgressChanged = {},
+                onUsageCaptured = { captured, isManual ->
+                    handleUsageCaptured(account.id, captured, showToast = isManual)
+                },
+                onUsageSyncFailed = {},
+                onRendererGone = {},
+                onShowFileChooser = ::launchFileChooser
+            ).also { webViewManager.resumeActiveWebView(accountId) }
+        }.getOrNull()
+    }
+
+    /**
+     * Mulai sebuah ruang: hangatkan dulu WebView tiap anggota, lalu
+     * jalankan relay.
+     *
+     * SafeWebViewManager hanya menahan MAX_WARM_WEBVIEWS = 3
+     * WebView hangat — ruang dengan anggota lebih dari 3 kehilangan
+     * WebView anggota yang dihangatkan duluan (LRU evict). Karena
+     * itu relay menghangatkan ulang tiap anggota TEPAT SEBELUM
+     * gilirannya (warmAccount di atas); peta yang dibangun di sini
+     * hanya berisi yang masih hangat dan dipakai sebagai fallback.
+     * Relay menghentikan run dengan pesan yang jelas bila WebView
+     * anggota tidak ada (bukan diam-diam).
+     */
+    private fun startRoom(room: Room) {
+        room.members.forEach { member ->
+            val account = accounts.firstOrNull { it.id == member.accountId } ?: return@forEach
+            // A sleeping member wakes for the room — clear the flag so
+            // the home grid stops showing it as asleep while warm.
+            if (account.sleeping) {
+                updateAccountField(account.id) { it.copy(sleeping = false) }
+            }
+            warmAccountWebView(member.accountId)
+        }
+        val webViews = room.members.mapNotNull { member ->
+            webViewManager.getCachedWebView(member.accountId)
+                ?.let { member.accountId to it }
+        }.toMap()
+        roomRelay.startRoom(room, roles, webViews, ::onRoomEvent)
     }
 
     private fun resetAccountSession(account: MuseAccount) {
@@ -729,7 +1044,7 @@ class MainActivity : FragmentActivity() {
         warmAccountIds = webViewManager.warmAccountIds
         val updated = accounts.map { item ->
             if (item.id == account.id) {
-                item.copy(status = AccountStatus.NEW, lastOpenedText = "Sesi direset", usageQuota = null)
+                item.copy(status = AccountStatus.NEW, lastOpenedText = currentStrings().sessionResetLabel, usageQuota = null)
             } else item
         }
         accounts = updated
@@ -748,17 +1063,20 @@ class MainActivity : FragmentActivity() {
             if (item.id == accountId) item.copy(usageQuota = normalized) else item
         }
         accountRepository.saveAccounts(accounts)
+        // v1.5.0 (Agent C): catat kuota untuk pengingat reset mingguan.
+        QuotaSync.onQuotaCaptured(this, accountId, normalized.weeklyUsedPercent)
         // Peringatan kuota menipis (v1.0.8): bila terpakai >= 80%.
         checkLowQuota(accountId, target.label, normalized.weeklyUsedPercent, "weekly", "Weekly")
         checkLowQuota(accountId, target.label, normalized.additionalUsedPercent, "additional", "Additional")
         if (showToast) {
             val parts = buildList {
-                normalized.weeklyUsedPercent?.let { add("Weekly $it%") }
-                normalized.additionalUsedPercent?.let { add("Extra $it%") }
+                normalized.weeklyUsedPercent?.let { add("${currentStrings().quotaWeekly} $it%") }
+                normalized.additionalUsedPercent?.let { add("${currentStrings().quotaAdditional} $it%") }
             }.joinToString(" • ")
             Toast.makeText(
                 this,
-                "Kuota ${target.label} tersimpan${if (parts.isNotEmpty()) ": $parts" else ""}",
+                currentStrings().toastQuotaSaved.replace("{n}", target.label) +
+                    (if (parts.isNotEmpty()) ": $parts" else ""),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -796,6 +1114,12 @@ class MainActivity : FragmentActivity() {
         warmAccountIds = webViewManager.warmAccountIds
         accounts = accounts.filterNot { it.id == account.id }
         accountRepository.saveAccounts(accounts)
+        // Audit fix: drop the deleted account from every room, so the
+        // relay does not fail loudly on a member that no longer exists.
+        rooms = roomRepository.removeAccountFromRooms(account.id)
+        activeRoom = activeRoom?.let { current ->
+            rooms.firstOrNull { it.id == current.id }
+        }
         refreshTelemetry(probeNetwork = false, checkCookies = true)
     }
 
@@ -851,10 +1175,24 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleNotificationIntent(intent)
+        handleOpenAccountIntent(intent)
     }
 
     private fun handleNotificationIntent(intent: Intent?) {
+        // Audit fix: shortcut intents carry BOTH extras (see
+        // ShortcutHelper). Without this guard the account would be
+        // opened twice — openCount, daily opens and session time all
+        // counted double. The shortcut handler below owns those.
+        if (intent?.hasExtra(ShortcutHelper.EXTRA_OPEN_ACCOUNT_ID) == true) return
         val targetAccountId = intent?.getStringExtra(MuseNotificationHelper.EXTRA_ACCOUNT_ID) ?: return
+        val target = accounts.firstOrNull { it.id == targetAccountId } ?: return
+        openAccount(target)
+    }
+
+    // v1.5.0 (Agent C): pintasan akun mengirim intent dengan extra
+    // "open_account_id" — buka akun itu langsung.
+    private fun handleOpenAccountIntent(intent: Intent?) {
+        val targetAccountId = intent?.getStringExtra("open_account_id") ?: return
         val target = accounts.firstOrNull { it.id == targetAccountId } ?: return
         openAccount(target)
     }

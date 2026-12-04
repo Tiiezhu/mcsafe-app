@@ -1,7 +1,12 @@
 package com.mca.app
 
 import android.content.Context
+import com.mca.app.ui.AppLanguage
+import com.mca.app.ui.AppStrings
+import com.mca.app.ui.appStringsFor
+import java.util.Locale
 import com.mca.app.ui.AccentPreset
+import com.mca.app.ui.AccountStats
 import com.mca.app.ui.AccountStatus
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
@@ -23,8 +28,23 @@ import java.util.UUID
  * tokens and cookies are never written here.
  */
 class AccountRepository(context: Context) {
-    private val prefs = context.applicationContext
+    private val appContext = context.applicationContext
+    private val prefs = appContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    // v1.5.0 — pass 2: stored "Belum dibuka" default follows the app
+    // language. (The field itself is legacy: nothing renders it — the
+    // UI shows lastOpenedAt via s.lastOpened instead.)
+    private fun stringsFor(): AppStrings {
+        val language = AppLanguage.fromCode(getLanguageCode())
+        val resolved = when (language) {
+            AppLanguage.AUTO ->
+                AppLanguage.fromDeviceLocale(Locale.getDefault().toLanguageTag())
+                    ?: AppLanguage.ID
+            else -> language
+        }
+        return appStringsFor(resolved)
+    }
 
     fun loadAccounts(): List<MuseAccount> {
         if (!prefs.contains(KEY_ACCOUNTS)) {
@@ -34,7 +54,7 @@ class AccountRepository(context: Context) {
                     label = "Muse 1",
                     status = AccountStatus.NEW,
                     accentId = AccentPreset.TEAL.id,
-                    lastOpenedText = "Belum dibuka"
+                    lastOpenedText = stringsFor().neverOpened
                 )
             )
             saveAccounts(initial)
@@ -68,7 +88,10 @@ class AccountRepository(context: Context) {
                             label = obj.getString("label"),
                             status = status,
                             accentId = obj.optString("accentId", AccentPreset.TEAL.id),
-                            lastOpenedText = obj.optString("lastOpenedText", "Belum dibuka"),
+                            lastOpenedText = obj.optString("lastOpenedText", stringsFor().neverOpened),
+                            // v1.5.0: field baru — akun lama tanpanya memakai default.
+                            note = obj.optString("note", "").take(80),
+                            sleeping = obj.optBoolean("sleeping", false),
                             // R2: targetUrl selalu muse.ai — nilai tersimpan
                             // diabaikan supaya prefs yang dirusak tidak bisa
                             // mengarahkan WebView sesi ke host phishing.
@@ -128,6 +151,8 @@ class AccountRepository(context: Context) {
                     put("status", account.status.name)
                     put("accentId", account.accentId)
                     put("lastOpenedText", account.lastOpenedText)
+                    if (account.note.isNotBlank()) put("note", account.note.take(80))
+                    if (account.sleeping) put("sleeping", true)
                     put("targetUrl", account.targetUrl)
                     put("openCount", account.openCount)
                     put("totalSessionSeconds", account.totalSessionSeconds)
@@ -303,6 +328,32 @@ class AccountRepository(context: Context) {
     // Profil WebView (cookie/storage) dihapus terpisah oleh pemanggil.
     fun clearAll() {
         prefs.edit().clear().apply()
+    }
+
+    // ---- Statistik per akun & Sleep (v1.5.0) ----
+    // Kunci stats_<id>_opens / stats_<id>_last terpisah dari JSON akun,
+    // supaya daftar akun lama (tanpa statistik) tetap terbaca.
+    fun recordAccountOpen(id: String) {
+        val opensKey = "stats_${id}_opens"
+        val lastKey = "stats_${id}_last"
+        prefs.edit()
+            .putInt(opensKey, prefs.getInt(opensKey, 0) + 1)
+            .putLong(lastKey, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun getAccountStats(id: String): AccountStats? {
+        val opens = prefs.getInt("stats_${id}_opens", 0)
+        val lastOpenedAt = prefs.getLong("stats_${id}_last", 0L)
+        return if (opens == 0 && lastOpenedAt == 0L) null
+        else AccountStats(opens = opens, lastOpenedAt = lastOpenedAt)
+    }
+
+    fun setAccountSleeping(id: String, sleeping: Boolean) {
+        val updated = loadAccounts().map { account ->
+            if (account.id == id) account.copy(sleeping = sleeping) else account
+        }
+        saveAccounts(updated)
     }
 
     // ---- Pengaturan (v1.4.0) ----

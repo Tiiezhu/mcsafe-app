@@ -21,10 +21,16 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.webkit.ProfileStore
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.mca.app.ui.AppLanguage
+import com.mca.app.ui.AppStrings
 import com.mca.app.ui.MuseAccount
+import com.mca.app.ui.UiPrefs
 import com.mca.app.ui.MuseUsageQuota
+import com.mca.app.ui.appStringsFor
+import java.util.Locale
 import org.json.JSONObject
 
 /**
@@ -46,6 +52,21 @@ import org.json.JSONObject
  *   stayed empty. Quota JS is still injected only on muse.ai.
  */
 class SafeWebViewManager {
+
+    // v1.5.0 — pass 2: toasts from the same AppStrings table as the
+    // UI (language pref, AUTO = device locale, fallback Indonesian).
+    private fun stringsFor(context: Context): AppStrings {
+        val code = runCatching { AccountRepository(context).getLanguageCode() }
+            .getOrDefault(AppLanguage.AUTO.code)
+        val language = AppLanguage.fromCode(code)
+        val resolved = when (language) {
+            AppLanguage.AUTO ->
+                AppLanguage.fromDeviceLocale(Locale.getDefault().toLanguageTag())
+                    ?: AppLanguage.ID
+            else -> language
+        }
+        return appStringsFor(resolved)
+    }
     private val cachedWebViews = LinkedHashMap<String, WebView>(4, 0.75f, true)
     private val progressCallbacks = mutableMapOf<String, (Int) -> Unit>()
     private val usageCallbacks = mutableMapOf<String, (MuseUsageQuota, Boolean) -> Unit>()
@@ -56,6 +77,18 @@ class SafeWebViewManager {
     private val approvalsCallbacks = mutableMapOf<String, (Int) -> Unit>()
     private val scheduledTasksCallbacks = mutableMapOf<String, (List<String>) -> Unit>()
     private val pageUrlCallbacks = mutableMapOf<String, (String) -> Unit>()
+    // v1.5.0 Sleep: ids whose WebView was destroyed to free RAM.
+    // The profile (cookies/session) is NOT touched — waking only
+    // rebuilds the WebView on next open.
+    private val sleepingAccountIds = mutableSetOf<String>()
+    // v1.5.0 audit fix (#9): accounts whose first muse.ai page load
+    // already triggered an automatic quota sync. Cleared when the
+    // WebView is destroyed, so a rebuilt WebView syncs again.
+    private val autoSyncedAccountIds = mutableSetOf<String>()
+    // Labels + app context for the session-expired notification.
+    private val accountLabels = mutableMapOf<String, String>()
+    private val sessionExpiredNotified = mutableSetOf<String>()
+    private var appContext: Context? = null
 
     fun setAccountEventCallbacks(
         accountId: String,
@@ -119,6 +152,10 @@ class SafeWebViewManager {
             fileChooserParams: WebChromeClient.FileChooserParams
         ) -> Boolean
     ): WebView {
+        appContext = context.applicationContext
+        accountLabels[account.id] = account.label
+        // Opening an account wakes it by definition.
+        sleepingAccountIds.remove(account.id)
         progressCallbacks[account.id] = onProgressChanged
         usageCallbacks[account.id] = onUsageCaptured
         syncFailedCallbacks[account.id] = onUsageSyncFailed
@@ -176,6 +213,15 @@ class SafeWebViewManager {
                 // tapi dengan semua https di WebView ini adalah satu-satunya
                 // pelindung phishing/malware untuk tautan arbitrer).
                 safeBrowsingEnabled = true
+                // v1.5.0 (#23): darken the page when the user enabled
+                // "Darken page (experimental)" in Settings. Only when
+                // the WebView supports algorithmic darkening; when it
+                // does not, stay silent (no fallback).
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                    WebSettingsCompat.setAlgorithmicDarkeningAllowed(
+                        this, UiPrefs.isForceDarkPage(context)
+                    )
+                }
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 setSupportZoom(true)
@@ -224,6 +270,21 @@ class SafeWebViewManager {
                     pageUrlCallbacks[account.id]?.invoke(url ?: "")
                     if (view != null && isMuseHost(Uri.parse(url ?: "").host)) {
                         view.evaluateJavascript(QUOTA_OBSERVER_JS, null)
+                        // v1.5.0 audit fix (#9): automatic quota sync must
+                        // actually fire. It was only called from
+                        // Activity.onCreate, when no WebView is warm yet,
+                        // so the toggle never did anything. Sync once per
+                        // WebView, on its first muse.ai page load, with
+                        // isManual=false so a logged-out account fails
+                        // silently instead of toasting on every load.
+                        if (autoSyncedAccountIds.add(account.id)) {
+                            val ctx = appContext
+                            if (ctx != null && UiPrefs.isAutoQuotaSync(ctx) &&
+                                (!UiPrefs.isDataSaver(ctx) || QuotaSync.isOnWifi(ctx))
+                            ) {
+                                scanUsageNowAuto(view)
+                            }
+                        }
                     }
                 }
 
@@ -238,7 +299,9 @@ class SafeWebViewManager {
                     val msg = error?.description?.toString().orEmpty()
                     Toast.makeText(
                         context,
-                        "Gagal memuat ${request.url.host}: $msg",
+                        stringsFor(context).toastLoadFailed
+                            .replace("{n}", "${request.url.host}")
+                            .replace("{t}", msg),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -253,7 +316,7 @@ class SafeWebViewManager {
                 ) {
                     Toast.makeText(
                         context,
-                        "Situs ini diblokir Safe Browsing (berbahaya).",
+                        stringsFor(context).toastSafeBrowsingBlocked,
                         Toast.LENGTH_LONG
                     ).show()
                     callback?.backToSafety(false)
@@ -288,7 +351,7 @@ class SafeWebViewManager {
                     if (host != MuseAccount.MUSE_HOST) {
                         Toast.makeText(
                             context,
-                            "Pilih file hanya tersedia di muse.ai.",
+                            stringsFor(context).toastFileChooserMuseOnly,
                             Toast.LENGTH_SHORT
                         ).show()
                         return false
@@ -356,12 +419,12 @@ class SafeWebViewManager {
         // HTTPS only, dan HANYA dari muse.ai (R3): halaman lain di
         // WebView ini tidak boleh memicu unduhan file arbitrer.
         if (uri.scheme?.lowercase() != "https") {
-            Toast.makeText(context, "Unduhan hanya mendukung HTTPS.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toastDownloadHttpsOnly, Toast.LENGTH_SHORT).show()
             return
         }
         val toMuse = isMuseHost(uri.host)
         if (!toMuse) {
-            Toast.makeText(context, "Unduhan hanya dari muse.ai.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toastDownloadMuseOnly, Toast.LENGTH_SHORT).show()
             return
         }
         runCatching {
@@ -379,7 +442,7 @@ class SafeWebViewManager {
                 if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
                 if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
                 setTitle(fileName)
-                setDescription("Mengunduh dari MCSafe App")
+                setDescription(stringsFor(context).downloadDescription)
                 setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
@@ -387,9 +450,9 @@ class SafeWebViewManager {
             }
             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
-            Toast.makeText(context, "Mengunduh $fileName", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toastDownloading.replace("{n}", fileName), Toast.LENGTH_SHORT).show()
         }.onFailure {
-            Toast.makeText(context, "Gagal memulai unduhan", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringsFor(context).toastDownloadFailed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -403,6 +466,65 @@ class SafeWebViewManager {
 
     fun resumeActiveWebView(accountId: String) {
         cachedWebViews[accountId]?.let { runCatching { it.onResume() } }
+    }
+
+    // ---- Sleep / memori (v1.5.0) ----
+    // Tidur = hancurkan WebView-nya saja (RAM bebas). Profil WebView
+    // (cookie/sesi) TIDAK disentuh, jadi login tetap hidup dan akun
+    // bangun dengan membuat WebView baru saat dibuka lagi.
+
+    fun isSleeping(accountId: String): Boolean = accountId in sleepingAccountIds
+
+    fun sleepAccount(accountId: String) {
+        sleepingAccountIds.add(accountId)
+        destroyWebView(accountId, clearCache = false)
+    }
+
+    fun wakeAccount(accountId: String) {
+        // The marker is the only state: the WebView itself is rebuilt
+        // lazily by getOrCreateWebView the next time the account opens.
+        sleepingAccountIds.remove(accountId)
+    }
+
+    fun sleepAllAccounts() {
+        cachedWebViews.keys.toList().forEach { sleepAccount(it) }
+    }
+
+    /** Warm WebView for QuotaSync; null when the account is cold/asleep. */
+    fun getCachedWebView(accountId: String): WebView? = cachedWebViews[accountId]
+
+    /** Apply the force-dark setting to every warm WebView right now. */
+    fun applyForceDarkToAll(enabled: Boolean) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) return
+        cachedWebViews.values.forEach { webView ->
+            runCatching {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, enabled)
+            }
+        }
+    }
+
+    /**
+     * Bersihkan Cache (v1.5.0): cache WebView semua akun hangat +
+     * isi cacheDir aplikasi. Cookie, WebStorage, dan sesi login TIDAK
+     * disentuh — ini bukan logout. Berjalan aman bila belum ada
+     * WebView (appContext null): bagian cacheDir dilewati saja.
+     */
+    fun clearCache() {
+        cachedWebViews.values.forEach { webView ->
+            runCatching { webView.clearCache(true) }
+        }
+        appContext?.cacheDir?.let { dir ->
+            runCatching { deleteCacheContents(dir) }
+        }
+    }
+
+    // Deletes files under [dir] (and empties subdirs); the dir itself
+    // and everything outside it is untouched.
+    private fun deleteCacheContents(dir: java.io.File) {
+        dir.listFiles()?.forEach { child ->
+            if (child.isDirectory) deleteCacheContents(child)
+            else runCatching { child.delete() }
+        }
     }
 
     private fun evictOldestWarmIfNeeded(exceptId: String) {
@@ -424,6 +546,7 @@ class SafeWebViewManager {
     }
 
     fun destroyWebView(profileId: String, clearCache: Boolean = true) {
+        autoSyncedAccountIds.remove(profileId)
         progressCallbacks.remove(profileId)
         usageCallbacks.remove(profileId)
         syncFailedCallbacks.remove(profileId)
@@ -451,6 +574,8 @@ class SafeWebViewManager {
      * cookie lama.
      */
     fun logoutAccount(accountId: String) {
+        // After logout + re-login the next page load may auto-sync again.
+        autoSyncedAccountIds.remove(accountId)
         val webView = cachedWebViews[accountId] ?: return
         val reload = { webView.loadUrl(MuseAccount.MUSE_BASE_URL) }
         if (isMultiProfileSupported) {
@@ -472,6 +597,10 @@ class SafeWebViewManager {
     }
 
     fun resetOrDeleteProfile(profileId: String) {
+        // Audit fix: a reset account must be able to notify about a
+        // later expiry again, and must not stay marked sleeping.
+        sessionExpiredNotified.remove(profileId)
+        sleepingAccountIds.remove(profileId)
         destroyWebView(profileId, clearCache = true)
         if (isMultiProfileSupported) {
             val profileStore = ProfileStore.getInstance()
@@ -498,6 +627,19 @@ class SafeWebViewManager {
         webView.evaluateJavascript(QUOTA_OBSERVER_JS) {
             webView.evaluateJavascript(
                 "window.__safeSyncUsageNow && window.__safeSyncUsageNow(true)", null
+            )
+        }
+    }
+
+    /**
+     * Automatic quota sync (v1.5.0 #9): same as scanUsageNow, but a
+     * failed sync stays silent — an auto-sync must never toast
+     * "login first" on a logged-out account's every page load.
+     */
+    fun scanUsageNowAuto(webView: WebView) {
+        webView.evaluateJavascript(QUOTA_OBSERVER_JS) {
+            webView.evaluateJavascript(
+                "window.__safeSyncUsageNow && window.__safeSyncUsageNow(false)", null
             )
         }
     }
@@ -555,6 +697,20 @@ class SafeWebViewManager {
             if (!isOnMuseHost()) return
             val cleanState = vmState?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
             val cleanName = vmName?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
+            // v1.5.0 (#8): notify once per expiry — only on the
+            // false -> true transition, so a still-expired session
+            // does not spam a notification on every page load.
+            if (expired) {
+                if (sessionExpiredNotified.add(accountId)) {
+                    val ctx = appContext
+                    val label = accountLabels[accountId]
+                    if (ctx != null && label != null) {
+                        MuseNotificationHelper.showSessionExpired(ctx, accountId, label)
+                    }
+                }
+            } else {
+                sessionExpiredNotified.remove(accountId)
+            }
             val webView = cachedWebViews[accountId]
             val block: () -> Unit = { sessionStatusCallbacks[accountId]?.invoke(cleanState, cleanName, expired); Unit }
             if (webView != null) webView.post(block) else block()
