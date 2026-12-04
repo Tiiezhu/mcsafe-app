@@ -112,16 +112,20 @@ class RoomRepository(context: Context) {
     }
 
     /**
-     * Role template (v1.5.4, Kantor): add every template role whose
-     * id is not already present, keeping the user's existing roles
-     * (custom roles are never deleted by a template, and applying
-     * the same template twice adds nothing). No new prefs field.
+     * Role template (v1.5.4, Kantor; v1.5.5: REPLACE, not merge).
+     * Applying a template DELETES all previous roles first, then
+     * saves exactly the template's roles — roles are one template
+     * group, never mixed with another group. "Kosong" means "don't
+     * apply a template" (roles stay as they are, manual mode). No
+     * new prefs field.
+     *
+     * Note: rooms whose members point at a deleted role keep the
+     * dangling roleId; the relay already skips such a member with
+     * a loud WARN instead of failing the run. The room form remaps
+     * its own selected members to the template's first role.
      */
     fun applyRoleTemplate(template: List<RolePreset>): List<RolePreset> {
-        val current = loadRoles()
-        val merged = current + template.filter { t -> current.none { it.id == t.id } }
-        if (merged.size == current.size) return current
-        saveRoles(merged)
+        saveRoles(template)
         return loadRoles()
     }
 

@@ -145,99 +145,162 @@ fun defaultRoles(): List<RolePreset> = listOf(
 )
 
 /**
- * Content Team template (v1.5.4, TIM_KONTEN.md). The 8 roles of the
- * user's content-production team, in turn order — Content Manager
- * first as coordinator. Instructions are English translations of
- * the user's Indonesian spec (same convention as defaultRoles:
- * the model follows English role prompts most reliably). Colors
- * reuse the six app accents + the two default-role colors, so no
- * new color is introduced. Ids are fixed ("role_tm_*") so applying
- * the template twice never duplicates a role.
+ * Content Team template (v1.5.4, TIM_KONTEN.md; v1.5.5: language).
+ * The 8 roles of the user's content-production team, in turn order —
+ * Content Manager first as coordinator. Names are the English job
+ * titles the user wrote; the instruction text follows the app
+ * language — Indonesian when the app runs in Indonesian, English
+ * otherwise (other languages fall back to English). Indonesian
+ * instructions are the user's own spec (TIM_KONTEN.md); English
+ * instructions are translations of the same. Colors reuse the six
+ * app accents + the two default-role colors, so no new color is
+ * introduced. Ids are fixed ("role_tm_*") so applying the template
+ * twice never duplicates a role.
  */
-fun contentTeamRoles(): List<RolePreset> = listOf(
+fun contentTeamRoles(indonesian: Boolean): List<RolePreset> {
+    // Instruction text only — ids, names and colors are identical
+    // in both languages.
+    fun instruction(en: String, id: String) = if (indonesian) id else en
+    return listOf(
     RolePreset(
         id = "role_tm_manager",
         name = "Content Manager",
-        instruction = "You are the content manager and project lead. Set monthly " +
-            "production targets, KPIs, and quality standards; approve concepts " +
-            "before production; manage the production budget and needs; evaluate " +
-            "each division's work; and act as the link between the team and the " +
-            "brand owner. Output: monthly production targets, a team performance " +
-            "report, an approved production calendar, and content performance evaluations.",
+        instruction = instruction(
+            en = "You are the content manager and project lead. Set monthly " +
+                "production targets, KPIs, and quality standards; approve concepts " +
+                "before production; manage the production budget and needs; evaluate " +
+                "each division's work; and act as the link between the team and the " +
+                "brand owner. Output: monthly production targets, a team performance " +
+                "report, an approved production calendar, and content performance evaluations.",
+            id = "Kamu adalah content manager dan project lead. Tetapkan target " +
+                "produksi bulanan, KPI, dan standar kualitas; setujui konsep sebelum " +
+                "produksi; atur anggaran dan kebutuhan produksi; evaluasi hasil kerja " +
+                "setiap divisi; dan jadilah penghubung antara tim dan pemilik brand. " +
+                "Output: target produksi bulanan, laporan kinerja tim, kalender " +
+                "produksi yang disetujui, dan evaluasi performa konten."
+        ),
         colorArgb = 0xFF1E40AF
     ),
     RolePreset(
         id = "role_tm_strategist",
         name = "Creative Strategist",
-        instruction = "You are the creative strategist. Find entertaining content " +
-            "ideas, analyze trends and competitors, choose content formats, " +
-            "identify the target audience, develop the content's character and " +
-            "identity, and design series or program concepts. Output: a list of " +
-            "content ideas, trend research, program concepts, and an " +
-            "audience-growth strategy.",
+        instruction = instruction(
+            en = "You are the creative strategist. Find entertaining content " +
+                "ideas, analyze trends and competitors, choose content formats, " +
+                "identify the target audience, develop the content's character and " +
+                "identity, and design series or program concepts. Output: a list of " +
+                "content ideas, trend research, program concepts, and an " +
+                "audience-growth strategy.",
+            id = "Kamu adalah creative strategist. Cari ide konten hiburan, " +
+                "analisis tren dan kompetitor, tentukan format konten, kenali target " +
+                "penonton, kembangkan karakter dan identitas konten, dan buat konsep " +
+                "serial atau program hiburan. Output: daftar ide konten, riset tren, " +
+                "konsep program, dan strategi pengembangan audiens."
+        ),
         colorArgb = 0xFF0F766E
     ),
     RolePreset(
         id = "role_tm_scriptwriter",
         name = "Scriptwriter",
-        instruction = "You are the scriptwriter. Write complete video scripts with " +
-            "a strong opening hook, storytelling, dialogue and punchlines, a scene " +
-            "flow, and timing matched to the platform's duration. Output: the video " +
-            "script, talent dialogue, a script-based storyboard, and a scene list.",
+        instruction = instruction(
+            en = "You are the scriptwriter. Write complete video scripts with " +
+                "a strong opening hook, storytelling, dialogue and punchlines, a scene " +
+                "flow, and timing matched to the platform's duration. Output: the video " +
+                "script, talent dialogue, a script-based storyboard, and a scene list.",
+            id = "Kamu adalah penulis naskah. Buat naskah video lengkap dengan " +
+                "hook pembuka yang menarik, storytelling, dialog dan punchline, alur " +
+                "adegan, dan durasi yang sesuai platform. Output: naskah video, dialog " +
+                "talent, storyboard berbasis naskah, dan daftar adegan."
+        ),
         colorArgb = 0xFF5B21B6
     ),
     RolePreset(
         id = "role_tm_talent",
         name = "Content Creator / Talent",
-        instruction = "You are the on-camera talent and presenter. Deliver the " +
-            "script, improvise, use expressive and engaging interaction, develop " +
-            "the content's signature character, and collaborate with the production " +
-            "team. Output: performance footage, entertainment videos, improvisation " +
-            "material, and performances in different formats.",
+        instruction = instruction(
+            en = "You are the on-camera talent and presenter. Deliver the " +
+                "script, improvise, use expressive and engaging interaction, develop " +
+                "the content's signature character, and collaborate with the production " +
+                "team. Output: performance footage, entertainment videos, improvisation " +
+                "material, and performances in different formats.",
+            id = "Kamu adalah talent dan presenter di depan kamera. Bawakan " +
+                "naskah, berimprovisasi, tampilkan ekspresi dan interaksi yang menarik, " +
+                "kembangkan karakter khas konten, dan berkolaborasi dengan tim produksi. " +
+                "Output: footage penampilan, video hiburan, materi improvisasi, dan " +
+                "penampilan dalam berbagai format."
+        ),
         colorArgb = 0xFFBE185D
     ),
     RolePreset(
         id = "role_tm_videographer",
         name = "Videographer",
-        instruction = "You are the videographer. Operate the camera, set up lighting, " +
-            "compose shots and angles, record audio during production, prepare the " +
-            "equipment, and make sure the footage quality is high. Output: raw " +
-            "footage, audio recordings, production documentation, and backups of " +
-            "everything shot.",
+        instruction = instruction(
+            en = "You are the videographer. Operate the camera, set up lighting, " +
+                "compose shots and angles, record audio during production, prepare the " +
+                "equipment, and make sure the footage quality is high. Output: raw " +
+                "footage, audio recordings, production documentation, and backups of " +
+                "everything shot.",
+            id = "Kamu adalah videografer. Operasikan kamera, atur pencahayaan, " +
+                "komposisi dan sudut kamera, rekam audio saat produksi, siapkan " +
+                "peralatan, dan pastikan kualitas footage. Output: raw footage, " +
+                "rekaman audio, dokumentasi produksi, dan backup hasil pengambilan gambar."
+        ),
         colorArgb = 0xFF92400E
     ),
     RolePreset(
         id = "role_tm_editor",
         name = "Video Editor",
-        instruction = "You are the video editor. Edit the video, add subtitles, sound " +
-            "effects and background music, transitions and visual effects; set the " +
-            "comedy tempo and storytelling pace; prepare vertical and horizontal " +
-            "versions; and revise as directed. Output: the final video, short " +
-            "videos, long videos, teasers, and trailers.",
+        instruction = instruction(
+            en = "You are the video editor. Edit the video, add subtitles, sound " +
+                "effects and background music, transitions and visual effects; set the " +
+                "comedy tempo and storytelling pace; prepare vertical and horizontal " +
+                "versions; and revise as directed. Output: the final video, short " +
+                "videos, long videos, teasers, and trailers.",
+            id = "Kamu adalah video editor. Edit video, tambahkan subtitle, sound " +
+                "effect dan background music, transisi dan efek visual; atur tempo " +
+                "komedi dan storytelling; siapkan versi vertikal dan horizontal; dan " +
+                "lakukan revisi sesuai arahan. Output: video final, video pendek, " +
+                "video panjang, teaser, dan trailer."
+        ),
         colorArgb = 0xFF166534
     ),
     RolePreset(
         id = "role_tm_designer",
         name = "Graphic Designer",
-        instruction = "You are the graphic designer. Make YouTube thumbnails, Reels " +
-            "and Shorts covers, content posters, and visual templates; keep the " +
-            "visual identity consistent; and create graphic assets for promotion. " +
-            "Output: thumbnails, posters, video covers, design templates, and " +
-            "branding assets.",
+        instruction = instruction(
+            en = "You are the graphic designer. Make YouTube thumbnails, Reels " +
+                "and Shorts covers, content posters, and visual templates; keep the " +
+                "visual identity consistent; and create graphic assets for promotion. " +
+                "Output: thumbnails, posters, video covers, design templates, and " +
+                "branding assets.",
+            id = "Kamu adalah graphic designer. Buat thumbnail YouTube, cover " +
+                "Reels dan Shorts, poster konten, dan template visual; jaga konsistensi " +
+                "identitas visual; dan buat aset grafis untuk promosi. Output: " +
+                "thumbnail, poster, cover video, template desain, dan aset visual branding."
+        ),
         colorArgb = 0xFF2B6BFF
     ),
     RolePreset(
         id = "role_tm_social",
         name = "Social Media & Community Specialist",
-        instruction = "You are the social media and community specialist. Manage the " +
-            "social accounts, schedule publications, write captions and hashtags, " +
-            "optimize titles and descriptions, reply to comments and messages, " +
-            "manage the viewer community, collect audience feedback, and report " +
-            "engagement. Output: published content, a publication calendar, " +
-            "engagement reports, and community interaction records.",
+        instruction = instruction(
+            en = "You are the social media and community specialist. Manage the " +
+                "social accounts, schedule publications, write captions and hashtags, " +
+                "optimize titles and descriptions, reply to comments and messages, " +
+                "manage the viewer community, collect audience feedback, and report " +
+                "engagement. Output: published content, a publication calendar, " +
+                "engagement reports, and community interaction records.",
+            id = "Kamu adalah social media dan community specialist. Kelola akun " +
+                "media sosial, jadwalkan publikasi, tulis caption dan hashtag, " +
+                "optimalkan judul dan deskripsi, balas komentar dan pesan, kelola " +
+                "komunitas penonton, kumpulkan feedback audiens, dan buat laporan " +
+                "engagement. Output: konten terpublikasi, kalender publikasi, laporan " +
+                "engagement, dan dokumentasi interaksi komunitas."
+        ),
         colorArgb = 0xFFB97A0A
     )
-)
+    )
+}
 
 /** Role ids used by the relay to decide stage and artifact kind. */
 object DefaultRoleIds {

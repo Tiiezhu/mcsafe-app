@@ -3,6 +3,37 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.5] - 2026-12-05
+
+### Fixed
+
+- Role templates now REPLACE instead of merging: picking a template
+  deletes all previous roles first, then saves exactly the
+  template's roles — roles are one template group, never mixed.
+  "Kosong" means "don't apply a template" (roles stay as they are,
+  manual mode). The form remaps the selected members to the
+  template's first role, since their old role ids no longer exist.
+- Room navigation trap fixed: after opening a room from Kantor, the
+  run view's back button did nothing (MainActivity re-selected the
+  same room from `Screen.Room`), and stopping the run didn't help
+  either. Back now always drops to the room list, and the Android
+  system back button mirrors the header back in every Room state
+  (form -> cancel, run view -> list, list -> dashboard).
+- The relay no longer types the room prompt into the user's active
+  (private) chat when the new-chat button is not found: it now
+  fails hard with a clear log, toast and notification, ending the
+  run as NEEDS_ATTENTION. The new-chat search also matches icon-only
+  buttons by `aria-label`/`title` ("new chat" / "chat baru").
+- Office status: a healthy account that was simply never opened by
+  hand no longer shows as asleep ("Tidak siap"). `openCount` only
+  counts manual opens while the relay warms the member's WebView on
+  its turn, so never-opened now reads as idle. Sleeping (deliberate)
+  and expired sessions still show as not ready.
+- Content Team role instructions now follow the app language:
+  Indonesian when the app runs in Indonesian, English otherwise
+  (other languages fall back to English). Role names stay the
+  English job titles the user wrote.
+
 ## [1.5.4] - 2026-12-05
 
 ### Added

@@ -86,9 +86,13 @@ enum class MemberActivity {
  *    (message sent, reply awaited). Never while the room needs
  *    attention: a paused run shows no working animation.
  * 2. THINKING — the member replied less than 60 s ago.
- * 3. OFFLINE ("Tidak siap") — sleeping, never opened, session
- *    expired, or the account is gone: the member cannot take a
- *    turn right now. This is local readiness, not server presence.
+ * 3. OFFLINE ("Tidak siap") — the user put the account to sleep,
+ *    the session expired, or the account is gone: the member cannot
+ *    take a turn right now. This is local readiness, not server
+ *    presence. A healthy account that was simply never opened by
+ *    hand is IDLE, not asleep (v1.5.5): openCount only counts manual
+ *    opens, while the relay warms the member's WebView when its
+ *    turn comes.
  * 4. IDLE — everything else.
  */
 fun memberActivity(
@@ -109,7 +113,7 @@ fun memberActivity(
         val ageMs = nowMs - lastReply.timestampEpochMs
         if (ageMs in 0 until THINKING_WINDOW_MS) return MemberActivity.THINKING
     }
-    if (account == null || account.sleeping || account.openCount == 0 ||
+    if (account == null || account.sleeping ||
         account.sessionExpired
     ) {
         return MemberActivity.OFFLINE
@@ -354,7 +358,9 @@ private fun OfficeRoomContent(
     Spacer(Modifier.height(12.dp))
     val readyCount = room.members.count { member ->
         val a = accountsById[member.accountId]
-        a != null && a.openCount > 0 && !a.sleeping && !a.sessionExpired
+        // v1.5.5: same rule as memberActivity — never-opened is not
+        // asleep; only sleeping / expired / gone counts as not ready.
+        a != null && !a.sleeping && !a.sessionExpired
     }
     val durationMs = if (room.startedAtEpochMs > 0L && room.finishedAtEpochMs > 0L) {
         room.finishedAtEpochMs - room.startedAtEpochMs

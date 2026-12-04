@@ -1,5 +1,6 @@
 package com.mca.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +96,8 @@ fun RoomScreen(
     onOpenRolesEditor: () -> Unit,
     // v1.5.4 — Kantor: template peran di form, tombol Kantor di run view.
     onApplyRoleTemplate: (List<RolePreset>) -> Unit,
+    // v1.5.5 — instruksi peran template mengikuti bahasa aplikasi.
+    templateIndonesian: Boolean,
     onOpenOffice: (Room) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -104,12 +107,28 @@ fun RoomScreen(
     var editingRoom by remember { mutableStateOf<Room?>(null) }
     var roomToDelete by remember { mutableStateOf<Room?>(null) }
 
+    // v1.5.5 — system back mirrors the header back button in every
+    // Room state: form -> cancel, run view -> room list, list ->
+    // dashboard. Without this, Android back did nothing useful on
+    // the Room screen while a run was active.
+    BackHandler {
+        when {
+            showCreate || editingRoom != null -> {
+                showCreate = false
+                editingRoom = null
+            }
+            activeRoom != null -> onSelectRoom(null)
+            else -> onBack()
+        }
+    }
+
     if (showCreate || editingRoom != null) {
         RoomFormView(
             room = editingRoom,
             roles = roles,
             accounts = accounts,
             onApplyRoleTemplate = onApplyRoleTemplate,
+            templateIndonesian = templateIndonesian,
             onSave = { saved ->
                 onSaveRoom(saved)
                 showCreate = false
@@ -283,6 +302,8 @@ private fun RoomFormView(
     roles: List<RolePreset>,
     accounts: List<MuseAccount>,
     onApplyRoleTemplate: (List<RolePreset>) -> Unit,
+    // v1.5.5 — instruksi peran template mengikuti bahasa aplikasi.
+    templateIndonesian: Boolean,
     onSave: (Room) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
@@ -293,13 +314,17 @@ private fun RoomFormView(
     var selectedMembers by remember {
         mutableStateOf(room?.members ?: emptyList())
     }
-    // v1.5.4 — template peran: "Kosong" = jangan terapkan template
-    // apa pun (peran tetap seperti sekarang); "Tim Konten" =
-    // gabungkan 8 peran tim konten ke daftar peran (peran yang
-    // sudah ada tidak dihapus, penerapan kedua tidak menduplikasi).
-    // Penerapan template searah — "Kosong" tidak mengembalikan
-    // peran yang sudah digabung; hapus peran lewat editor peran.
-    var templateApplied by remember { mutableStateOf(false) }
+    // v1.5.5 — template peran MENGGANTI (bukan gabung): memilih
+    // template menghapus semua peran lama dulu, lalu menyimpan
+    // tepat peran template itu — peran adalah satu grup template
+    // dan tidak tercampur dengan grup lain. "Kosong" = jangan
+    // terapkan template (peran tetap seperti sekarang, mode
+    // manual); mengetuknya saat Tim Konten aktif tidak mengubah
+    // apa pun. Chip yang aktif diturunkan dari daftar peran:
+    // sama persis dengan template Tim Konten = Tim Konten,
+    // sisanya manual.
+    val templateRoles = contentTeamRoles(templateIndonesian)
+    val isContentTeam = roles.map { it.id } == templateRoles.map { it.id }
     var messageCap by remember { mutableIntStateOf(room?.messageCap ?: 30) }
     var revisionRounds by remember { mutableIntStateOf(room?.revisionRounds ?: 2) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -344,15 +369,22 @@ private fun RoomFormView(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             FilterChip(
-                selected = !templateApplied,
-                onClick = { templateApplied = false },
+                selected = !isContentTeam,
+                // Kosong: jangan terapkan template apa pun (peran
+                // tetap seperti sekarang). Bukan aksi batal — tidak
+                // ada yang bisa dibatalkan dari sini.
+                onClick = {},
                 label = { Text(s.rooms.roleTemplateNone) }
             )
             FilterChip(
-                selected = templateApplied,
+                selected = isContentTeam,
                 onClick = {
-                    onApplyRoleTemplate(contentTeamRoles())
-                    templateApplied = true
+                    onApplyRoleTemplate(templateRoles)
+                    // Peran lama sudah dihapus oleh template (v1.5.5) —
+                    // semua roleId anggota yang dipilih kini menggantung,
+                    // jadi kembalikan ke peran pertama template.
+                    val firstId = templateRoles.firstOrNull()?.id ?: ""
+                    selectedMembers = selectedMembers.map { it.copy(roleId = firstId) }
                 },
                 label = { Text(s.rooms.roleTemplateContentTeam) }
             )

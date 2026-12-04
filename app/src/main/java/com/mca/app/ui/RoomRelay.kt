@@ -59,7 +59,9 @@ import kotlin.coroutines.resume
  *    for up to 20 s, polls for a reply for up to 180 s, and logs a
  *    loud WARN/ERROR (never silent) whenever a guess fails. If muse.ai
  *    changes its markup, the room stops with a clear log entry instead
- *    of pretending to work.
+ *    of pretending to work. A missing new-chat button ends the run
+ *    (v1.5.5) instead of typing the room prompt into the user's
+ *    active (private) chat.
  * 2. ONE-SHOT evaluateJavascript ONLY. The relay never installs a
  *    persistent hook: no window.fetch override, no Notification hook,
  *    no injected script that survives navigation. Each step is a
@@ -306,18 +308,21 @@ class RoomRelay(
                 onEvent(RoomEvent.StageChanged(room.id, stage))
                 logRoom(room.id, "${role.name}: ${stage.name} started", RoomLogLevel.INFO, onEvent)
 
-                // Open a fresh chat for this room turn when possible.
-                val openedNew = tryOpenNewChat(webView)
-                if (openedNew) {
-                    delay(1500L)
-                } else {
-                    logRoom(
-                        room.id,
-                        "New-chat button not found — using the active chat. " +
-                            "Replies may mix with other conversations.",
-                        RoomLogLevel.WARN, onEvent
+                // Open a fresh chat for this room turn. FAIL HARD when
+                // the button is not found (v1.5.5): typing the room
+                // prompt into the active chat would send it to the
+                // user's private conversation. The RoomFailure path
+                // logs ERROR + toast + notification and ends the run
+                // as NEEDS_ATTENTION instead.
+                if (!tryOpenNewChat(webView)) {
+                    throw RoomFailure(
+                        "Could not open a new chat for ${role.name} — the " +
+                            "new-chat button was not found, so the run stopped " +
+                            "instead of typing into your active (private) chat. " +
+                            "The muse.ai page may have changed, or the session expired."
                     )
                 }
+                delay(1500L)
                 if (!waitForComposer(webView)) {
                     throw RoomFailure(
                         "Composer not found for ${role.name} — the muse.ai page " +
@@ -650,14 +655,24 @@ class RoomRelay(
         return false
     }
 
+    /**
+     * Tap the "new chat" control. Matches the button's visible text
+     * ("new chat" / "chat baru", exact or prefix) OR an icon-only
+     * button whose aria-label/title names a new chat. The muse.ai
+     * DOM was never verified live — if none of these match, the
+     * caller fails hard instead of using the active chat (v1.5.5).
+     */
     private suspend fun tryOpenNewChat(webView: WebView): Boolean {
         val script = "(function(){" +
             "var needles=['new chat','chat baru'];" +
+            "function hasNeedle(s){s=(s||'').toLowerCase();" +
+            "for(var j=0;j<needles.length;j++){if(s.indexOf(needles[j])>=0)return true;}return false;}" +
             "var els=document.querySelectorAll('button, a, [role=\"button\"]');" +
             "for(var i=0;i<els.length;i++){" +
             "var t=(els[i].textContent||'').trim().toLowerCase();" +
             "for(var j=0;j<needles.length;j++){" +
-            "if(t===needles[j]||t.indexOf(needles[j])===0){els[i].click();return 1;}}}" +
+            "if(t===needles[j]||t.indexOf(needles[j])===0){els[i].click();return 1;}}" +
+            "if(hasNeedle(els[i].getAttribute('aria-label'))||hasNeedle(els[i].getAttribute('title'))){els[i].click();return 1;}}" +
             "var nc=document.querySelector('[data-testid*=\"new-chat\" i]');" +
             "if(nc){nc.click();return 1;}return 0;})()"
         return evalJs(webView, script)?.trim() == "1"

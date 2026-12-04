@@ -92,7 +92,18 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.4 (baru): Layar Kantor untuk melihat tim ruang " +
+                    "1.5.5 (baru): Template peran kini MENGGANTI, bukan " +
+                        "menggabung — peran lama dihapus dulu sebelum template " +
+                        "diterapkan, dan \"Kosong\" berarti jangan terapkan " +
+                        "template. Tombol kembali Ruang kini selalu bisa keluar " +
+                        "ke dashboard, termasuk tombol back sistem. Relay tidak " +
+                        "lagi mengetik ke chat privat bila tombol new-chat " +
+                        "tidak ketemu — run berhenti dengan pesan yang jelas. " +
+                        "Anggota yang sehat tapi belum pernah dibuka tidak lagi " +
+                        "tampil tidur di Kantor. Instruksi peran Tim Konten " +
+                        "mengikuti bahasa aplikasi (Indonesia bila aplikasinya " +
+                        "Indonesia).\n\n" +
+                        "1.5.4 — Layar Kantor untuk melihat tim ruang " +
                         "bekerja: meja tiap anggota dengan status asli dari " +
                         "relay, cubit untuk zoom, ketuk meja untuk fokus. " +
                         "Template peran Tim Konten dengan 8 peran, dan batas " +

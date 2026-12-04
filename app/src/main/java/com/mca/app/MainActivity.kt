@@ -379,7 +379,20 @@ class MainActivity : FragmentActivity() {
                                 quotaUsedByAccount = accounts.associate {
                                     it.id to it.usageQuota?.weeklyUsedPercent
                                 },
-                                onSelectRoom = { activeRoom = it },
+                                onSelectRoom = { room ->
+                                    activeRoom = room
+                                    // v1.5.5: run-view back passes null. When we
+                                    // arrived via Screen.Room (e.g. back from
+                                    // Kantor), the branch above would re-select
+                                    // the same room from currentScreen and the
+                                    // back button would do nothing. Drop to the
+                                    // room list instead, so there is always a
+                                    // way out to the dashboard.
+                                    if (room == null && currentScreen is Screen.Room) {
+                                        currentScreen = Screen.Home
+                                        showRooms = true
+                                    }
+                                },
                                 onSaveRoom = { room -> rooms = roomRepository.upsertRoom(room) },
                                 onDeleteRoom = { room ->
                                     rooms = roomRepository.deleteRoom(room.id)
@@ -395,6 +408,9 @@ class MainActivity : FragmentActivity() {
                                 onApplyRoleTemplate = { template ->
                                     roles = roomRepository.applyRoleTemplate(template)
                                 },
+                                // v1.5.5: role-template instructions follow
+                                // the resolved app language (ID or EN).
+                                templateIndonesian = resolveLanguage() == AppLanguage.ID,
                                 onOpenOffice = { room ->
                                     officeFromRoom = true
                                     activeRoom = room
