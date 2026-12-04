@@ -50,8 +50,9 @@ data class UiSettings(
     val language: AppLanguage = AppLanguage.AUTO,
     val accent: AppAccent = AppAccent.BLUE,
     // v1.5.6: color style (Midnight / Material You / Terang /
-    // Grafit). Default Midnight = the v1.5.3 look, unchanged.
-    val themeStyle: AppThemeStyle = AppThemeStyle.MIDNIGHT,
+    // Grafit). v1.5.7: default Terang — bright and eye-friendly —
+    // instead of Midnight. A stored choice still wins.
+    val themeStyle: AppThemeStyle = AppThemeStyle.TERANG,
     val compact: Boolean = true,
     val mascotAnimation: Boolean = true,
     // v1.5.1 fix (Bug 3): fontScale must be Compose state, like

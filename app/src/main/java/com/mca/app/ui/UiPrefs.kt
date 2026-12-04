@@ -31,10 +31,12 @@ object UiPrefs {
     // v1.5.6: color style (Midnight / Material You / Terang /
     // Grafit). Same pattern as font scale: UiPrefs owns the key,
     // MainActivity seeds UiSettings from it and persists it with
-    // the rest of the settings.
+    // the rest of the settings. v1.5.7: the default is now Terang
+    // (bright, eye-friendly) instead of Midnight — a stored
+    // choice still wins, only never-chosen users move.
     fun getThemeStyle(context: Context): String =
-        prefs(context).getString(KEY_THEME_STYLE, AppThemeStyle.MIDNIGHT.id)
-            ?: AppThemeStyle.MIDNIGHT.id
+        prefs(context).getString(KEY_THEME_STYLE, AppThemeStyle.TERANG.id)
+            ?: AppThemeStyle.TERANG.id
 
     fun setThemeStyle(context: Context, id: String) {
         prefs(context).edit().putString(KEY_THEME_STYLE, id).apply()

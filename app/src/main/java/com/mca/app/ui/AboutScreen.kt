@@ -92,7 +92,15 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.6 (baru): Ruang tidak lagi langsung selesai bila " +
+                    "1.5.7 (baru): Deteksi tombol new-chat dicoba 3x " +
+                        "dengan label yang lebih luas, dan bila tetap " +
+                        "tidak ketemu, run mencatat tombol apa saja yang " +
+                        "ada di halaman sebelum berhenti — supaya " +
+                        "perbaikan berikutnya tepat sasaran. Terang kini " +
+                        "jadi tema default (tetap terang walau HP mode " +
+                        "gelap) dengan permukaan kertas hangat yang lebih " +
+                        "lembut di mata.\\n\\n" +
+                        "1.5.6 (baru): Ruang tidak lagi langsung selesai bila " +
                         "anggotanya menunjuk peran yang sudah dihapus — run " +
                         "berhenti dengan pesan yang jelas, dan menerapkan " +
                         "template juga memperbaiki ruang lama. Tiap anggota " +

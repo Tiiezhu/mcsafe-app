@@ -320,8 +320,11 @@ class RoomRelay(
                 // prompt into the active chat would send it to the
                 // user's private conversation. The RoomFailure path
                 // logs ERROR + toast + notification and ends the run
-                // as NEEDS_ATTENTION instead.
+                // as NEEDS_ATTENTION instead. v1.5.7: before failing,
+                // dump what buttons ARE on the page into the Room
+                // log, so the next live test reveals the real label.
                 if (!tryOpenNewChat(webView)) {
+                    logNewChatDiagnostics(webView, room.id, onEvent)
                     throw RoomFailure(
                         "Could not open a new chat for ${role.name} — the " +
                             "new-chat button was not found, so the run stopped " +
@@ -677,26 +680,66 @@ class RoomRelay(
     }
 
     /**
-     * Tap the "new chat" control. Matches the button's visible text
-     * ("new chat" / "chat baru", exact or prefix) OR an icon-only
-     * button whose aria-label/title names a new chat. The muse.ai
-     * DOM was never verified live — if none of these match, the
-     * caller fails hard instead of using the active chat (v1.5.5).
+     * Tap the "new chat" control. Matches a button/link whose
+     * visible text, aria-label, or title CONTAINS one of the
+     * needles ("new chat" / "chat baru" plus generic variants),
+     * or the [data-testid*="new-chat"] control. Retries 3 times
+     * with a pause — the sidebar may still be loading on the
+     * first attempt. The muse.ai DOM was never verified live —
+     * if none of these match, the caller fails hard instead of
+     * using the active chat (v1.5.5) and logs what buttons ARE
+     * on the page (v1.5.7) so the next fix can aim at the real
+     * label.
      */
     private suspend fun tryOpenNewChat(webView: WebView): Boolean {
         val script = "(function(){" +
-            "var needles=['new chat','chat baru'];" +
+            "var needles=['new chat','chat baru','new conversation','start new chat','obrolan baru','percakapan baru','buat chat baru'];" +
             "function hasNeedle(s){s=(s||'').toLowerCase();" +
             "for(var j=0;j<needles.length;j++){if(s.indexOf(needles[j])>=0)return true;}return false;}" +
             "var els=document.querySelectorAll('button, a, [role=\"button\"]');" +
             "for(var i=0;i<els.length;i++){" +
-            "var t=(els[i].textContent||'').trim().toLowerCase();" +
-            "for(var j=0;j<needles.length;j++){" +
-            "if(t===needles[j]||t.indexOf(needles[j])===0){els[i].click();return 1;}}" +
-            "if(hasNeedle(els[i].getAttribute('aria-label'))||hasNeedle(els[i].getAttribute('title'))){els[i].click();return 1;}}" +
+            "if(hasNeedle(els[i].textContent)||hasNeedle(els[i].getAttribute('aria-label'))||hasNeedle(els[i].getAttribute('title'))){els[i].click();return 1;}}" +
             "var nc=document.querySelector('[data-testid*=\"new-chat\" i]');" +
             "if(nc){nc.click();return 1;}return 0;})()"
-        return evalJs(webView, script)?.trim() == "1"
+        repeat(NEW_CHAT_ATTEMPTS) { attempt ->
+            if (evalJs(webView, script)?.trim() == "1") return true
+            if (attempt < NEW_CHAT_ATTEMPTS - 1) delay(NEW_CHAT_RETRY_DELAY_MS)
+        }
+        return false
+    }
+
+    /**
+     * v1.5.7 diagnostics: the new-chat button was never found on
+     * the live page, so when it still isn't found, dump what
+     * buttons ARE on the page (up to 30 labels, 40 chars each)
+     * plus the WebView URL into the Room log. The next live test
+     * then reveals the button's real label. Never throws — a
+     * failed dump just logs nothing.
+     */
+    private suspend fun logNewChatDiagnostics(
+        webView: WebView,
+        roomId: String,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val script = "(function(){try{" +
+            "var els=document.querySelectorAll('button, a, [role=\"button\"]');" +
+            "var out=[];" +
+            "for(var i=0;i<els.length&&out.length<$NEW_CHAT_DIAG_MAX_BUTTONS;i++){" +
+            "var s=((els[i].getAttribute('aria-label')||els[i].getAttribute('title')||els[i].textContent||'').trim().replace(/\\s+/g,' '));" +
+            "if(s)out.push(s.slice(0,$NEW_CHAT_DIAG_LABEL_CHARS));}" +
+            "return JSON.stringify({url:window.location.href,buttons:out});" +
+            "}catch(e){return '';}})()"
+        val raw = runCatching { decodeJsString(evalJs(webView, script)) }.getOrNull()
+        if (raw.isNullOrBlank()) return
+        val dump = runCatching {
+            val obj = JSONObject(raw)
+            val url = obj.optString("url")
+            val arr = obj.optJSONArray("buttons")
+            val labels = (0 until (arr?.length() ?: 0)).mapNotNull { arr?.optString(it) }
+            "New-chat diagnostics — page: $url | buttons on page (${labels.size}): " +
+                labels.joinToString(" | ")
+        }.getOrNull() ?: return
+        logRoom(roomId, dump, RoomLogLevel.WARN, onEvent)
     }
 
     private suspend fun sendViaComposer(webView: WebView, text: String): Boolean {
@@ -821,6 +864,14 @@ class RoomRelay(
         private const val POLL_INTERVAL_MS = 2_000L
         private const val COMPOSER_WAIT_MS = 20_000L
         private const val EVAL_TIMEOUT_MS = 15_000L
+        // v1.5.7: new-chat detection — the button was still not
+        // found on the live page (v1.5.6 test), so try 3 times
+        // with a pause (sidebar may still be loading) before
+        // giving up and logging what buttons ARE on the page.
+        private const val NEW_CHAT_ATTEMPTS = 3
+        private const val NEW_CHAT_RETRY_DELAY_MS = 1_500L
+        private const val NEW_CHAT_DIAG_MAX_BUTTONS = 30
+        private const val NEW_CHAT_DIAG_LABEL_CHARS = 40
         private const val QUOTA_STOP_PERCENT = 90
         private const val MAX_TRANSCRIPT_CHARS = 6000
         private const val MAX_MESSAGE_CHARS = 1500

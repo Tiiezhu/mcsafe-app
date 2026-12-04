@@ -36,14 +36,15 @@ enum class ThemeMode(val code: String) {
  * Color style (v1.5.6 redesign, Material You): the neutrals of the
  * scheme — background, surfaces, text, outline — while AppAccent
  * still picks the primary. MIDNIGHT is the v1.5.3 palette,
- * byte-identical, and the default so existing users see no change.
- * DYNAMIC is wallpaper-driven dynamic color on Android 12+ (below
- * 12 it falls back to Midnight). TERANG is the bright, comfortable
- * answer to "too dark": warm paper in light mode, raised soft
- * slate instead of near-black navy in dark mode. GRAFIT is a true
- * neutral grey with no blue tint. Stored in UiPrefs (same prefs
- * file as the other UI settings) and carried through UiSettings
- * like themeMode/accent. Every text/background pair was checked
+ * byte-identical. DYNAMIC is wallpaper-driven dynamic color on
+ * Android 12+ (below 12 it falls back to Midnight). TERANG is the
+ * bright, comfortable answer to "too dark": warm paper in light
+ * mode, raised soft slate instead of near-black navy in dark mode
+ * — and since v1.5.7 it is the DEFAULT for users who never picked
+ * a style (a stored choice still wins). GRAFIT is a true neutral
+ * grey with no blue tint. Stored in UiPrefs (same prefs file as
+ * the other UI settings) and carried through UiSettings like
+ * themeMode/accent. Every text/background pair was checked
  * against the 4.5:1 contrast gate, including muted text on
  * surfaceVariant cards.
  */
@@ -79,8 +80,13 @@ private fun styleNeutrals(style: AppThemeStyle, dark: Boolean): StyleNeutrals =
             onSurfaceVariant = Color(0xFFA7B6C6),
             outline = Color(0xFF3D5268)
         ) else StyleNeutrals(
+            // v1.5.7: surface is warm near-white, not pure white —
+            // pure white cards glare on warm paper (afd-theme-systems
+            // §7: pure white vibrates; use a near-white). Text
+            // #1F2937 on #FFFDF8 is still ~14:1, muted #5B6675 on
+            // it ~5.6:1 — both clear the 4.5:1 gate.
             background = Color(0xFFFBF9F4),
-            surface = Color(0xFFFFFFFF),
+            surface = Color(0xFFFFFDF8),
             surfaceVariant = Color(0xFFF0EBDD),
             onSurface = Color(0xFF1F2937),
             onSurfaceVariant = Color(0xFF5B6675),
@@ -148,8 +154,9 @@ fun MuseSafeTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     accent: AppAccent = AppAccent.BLUE,
     // v1.5.6: color style (Midnight / Material You / Terang /
-    // Grafit). Defaults to Midnight = the v1.5.3 look, unchanged.
-    themeStyle: AppThemeStyle = AppThemeStyle.MIDNIGHT,
+    // Grafit). v1.5.7: defaults to Terang — bright and
+    // eye-friendly — instead of Midnight.
+    themeStyle: AppThemeStyle = AppThemeStyle.TERANG,
     // v1.5.1 fix (Bug 3): the size comes in as Compose state from
     // MainActivity (UiSettings.fontScale) instead of being read
     // from the pref here — a pref read is not state, so changing
@@ -162,6 +169,14 @@ fun MuseSafeTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    // v1.5.7: Terang is ALWAYS light — even when the phone is in
+    // dark mode, "Terang" must stay bright warm paper, never the
+    // raised slate. Midnight/Grafit/Material You still follow
+    // the system dark mode as before. (The TERANG dark neutrals
+    // in styleNeutrals are now unreachable but kept: the function
+    // still takes a dark flag, and removing the branch would only
+    // churn the diff.)
+    val effectiveDark = darkTheme && themeStyle != AppThemeStyle.TERANG
     // v1.5.6: Material You — dynamic color from the wallpaper on
     // Android 12+. Below 12 there is no dynamic color, so the
     // style falls back to the Midnight neutrals (same as default).
@@ -171,11 +186,11 @@ fun MuseSafeTheme(
     val colors = if (themeStyle == AppThemeStyle.DYNAMIC &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     ) {
-        if (darkTheme) dynamicDarkColorScheme(context)
+        if (effectiveDark) dynamicDarkColorScheme(context)
         else dynamicLightColorScheme(context)
     } else {
-        val n = styleNeutrals(themeStyle, darkTheme)
-        if (darkTheme) {
+        val n = styleNeutrals(themeStyle, effectiveDark)
+        if (effectiveDark) {
             darkColorScheme(
                 primary = accent.darkPrimary,
                 onPrimary = Color(0xFF0A1424),

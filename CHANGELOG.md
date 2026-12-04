@@ -3,6 +3,29 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.7] - 2026-12-05
+
+### Fixed
+
+- New-chat detection retried and widened: the relay now tries 3
+  times (1.5 s apart) and matches more labels ("new conversation",
+  "start new chat", "obrolan baru", "percakapan baru",
+  "buat chat baru") by containment in the button text, aria-label,
+  or title — the v1.5.6 live test still could not find the button
+  on muse.ai. When it still is not found, the run logs what
+  buttons ARE on the page (up to 30 labels + page URL) before
+  failing loud as NEEDS_ATTENTION, so the next fix can aim at the
+  real label. Still never types into the active (private) chat.
+
+### Changed
+
+- Terang is now the default theme style for users who never
+  picked one (stored choices are untouched), and Terang is
+  always bright warm paper even when the phone is in dark mode.
+  Its surface is warm near-white instead of pure white, so it
+  stays gentle on the eyes. Midnight, Grafit, and Material You
+  are unchanged.
+
 ## [1.5.6] - 2026-12-05
 
 ### Fixed
