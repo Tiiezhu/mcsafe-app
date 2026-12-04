@@ -3,9 +3,12 @@ package com.mca.app
 import android.content.Context
 import com.mca.app.ui.AccentPreset
 import com.mca.app.ui.AccountStatus
+import com.mca.app.ui.AppAccent
+import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.DailyActivityPoint
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseUsageQuota
+import com.mca.app.ui.ThemeMode
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -302,6 +305,43 @@ class AccountRepository(context: Context) {
         prefs.edit().clear().apply()
     }
 
+    // ---- Pengaturan (v1.4.0) ----
+    // Disimpan di file prefs YANG SAMA dengan akun (PREFS_NAME tidak
+    // pernah diubah — mengganti nama file akan menghapus akun user).
+    fun getThemeMode(): String =
+        prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.code) ?: ThemeMode.SYSTEM.code
+
+    fun setThemeMode(code: String) {
+        prefs.edit().putString(KEY_THEME_MODE, code).apply()
+    }
+
+    fun getLanguageCode(): String =
+        prefs.getString(KEY_LANGUAGE, AppLanguage.AUTO.code) ?: AppLanguage.AUTO.code
+
+    fun setLanguageCode(code: String) {
+        prefs.edit().putString(KEY_LANGUAGE, code).apply()
+    }
+
+    fun getAppAccentId(): String =
+        prefs.getString(KEY_APP_ACCENT, AppAccent.BLUE.id) ?: AppAccent.BLUE.id
+
+    fun setAppAccentId(id: String) {
+        prefs.edit().putString(KEY_APP_ACCENT, id).apply()
+    }
+
+    fun isCompactDensity(): Boolean = prefs.getBoolean(KEY_COMPACT_DENSITY, true)
+
+    fun setCompactDensity(compact: Boolean) {
+        prefs.edit().putBoolean(KEY_COMPACT_DENSITY, compact).apply()
+    }
+
+    fun isMascotAnimationEnabled(): Boolean =
+        prefs.getBoolean(KEY_MASCOT_ANIMATION, true)
+
+    fun setMascotAnimationEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_MASCOT_ANIMATION, enabled).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "muse_multi_safe_accounts"
         private const val KEY_ACCOUNTS = "accounts_json"
@@ -309,5 +349,10 @@ class AccountRepository(context: Context) {
         private const val KEY_DAILY_OPENS = "daily_opens_json"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val KEY_QUOTA_WARNED_PREFIX = "quota_warned_"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_LANGUAGE = "language"
+        private const val KEY_APP_ACCENT = "app_accent"
+        private const val KEY_COMPACT_DENSITY = "compact_density"
+        private const val KEY_MASCOT_ANIMATION = "mascot_animation"
     }
 }
