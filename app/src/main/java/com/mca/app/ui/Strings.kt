@@ -74,6 +74,8 @@ data class NavStrings(
     val activityTitle: String,
     val activityEmpty: String,
     val activityOpens: String,
+    // v1.5.2 — floating pill menu button label
+    val menuOpen: String,
 )
 
 /** Account list, account cards, add-account sheet, Sleep and search. */
@@ -304,6 +306,8 @@ data class RoomsStrings(
     val roomNotifQuotaLowBody: String,
     val roomNotifFinishedTitle: String,
     val roomNotifFinishedBody: String,
+    // v1.5.2 — honest pre-start hint (was hardcoded in RoomScreen)
+    val roomOpenAccountFirst: String,
 )
 
 /** Toasts and import results. */
@@ -389,6 +393,15 @@ data class MiscStrings(
     val loading: String,
     val quickChats: String,
     val quickSearch: String,
+    // v1.5.2 — loading screen + help screen
+    val loadingStatus: String,
+    val helpTitle: String,
+    val helpAddAccountTitle: String,
+    val helpAddAccountBody: String,
+    val helpRoomsTitle: String,
+    val helpRoomsBody: String,
+    val helpSleepTitle: String,
+    val helpSleepBody: String,
 )
 
 /** All user-facing strings, grouped per feature (see above). */
@@ -433,6 +446,8 @@ private val stringsId = AppStrings(
         activityTitle = "Aktivitas 7 hari",
         activityEmpty = "Belum ada aktivitas minggu ini.",
         activityOpens = "buka",
+        // v1.5.2
+        menuOpen = "Buka menu",
     ),
     accounts = AccountsStrings(
         accountsTitle = "Akun saya",
@@ -648,6 +663,8 @@ private val stringsId = AppStrings(
         roomNotifQuotaLowBody = "Kuota menipis untuk {n} — ruang berhenti.",
         roomNotifFinishedTitle = "Ruang selesai",
         roomNotifFinishedBody = "{n} selesai.",
+        // v1.5.2
+        roomOpenAccountFirst = "Buka akun dan login ke muse.ai dulu",
     ),
     toasts = ToastsStrings(
         toastExported = "Daftar {n} akun diekspor.",
@@ -724,6 +741,15 @@ private val stringsId = AppStrings(
         loading = "Memuat…",
         quickChats = "Chat",
         quickSearch = "Cari",
+        // v1.5.2
+        loadingStatus = "Memuat akun…",
+        helpTitle = "Bantuan",
+        helpAddAccountTitle = "Menambah akun",
+        helpAddAccountBody = "Ketuk “Tambah Akun” di beranda, isi nama akun, lalu buka akun dan login ke muse.ai. Bila perangkat tidak mendukung multi-profil, akun kedua memakai profil bersama dan sesi bisa tercampur.",
+        helpRoomsTitle = "Menggunakan Ruang",
+        helpRoomsBody = "Ruang membutuhkan anggota yang sudah dibuka dan login ke muse.ai. Buka tiap akun sekali sebelum memulai ruang, dan pastikan kuota mingguan masih tersedia.",
+        helpSleepTitle = "Tidur akun",
+        helpSleepBody = "Akun yang ditidurkan melepas WebView-nya sehingga hemat RAM. Buka akun untuk membangunkannya; login tetap tersimpan.",
     ),
 )
 
@@ -743,6 +769,8 @@ private val stringsEn = AppStrings(
         activityTitle = "Last 7 days",
         activityEmpty = "No activity this week yet.",
         activityOpens = "opens",
+        // v1.5.2
+        menuOpen = "Open menu",
     ),
     accounts = AccountsStrings(
         accountsTitle = "My accounts",
@@ -958,6 +986,8 @@ private val stringsEn = AppStrings(
         roomNotifQuotaLowBody = "Quota low for {n} — the room stopped.",
         roomNotifFinishedTitle = "Room finished",
         roomNotifFinishedBody = "{n} completed.",
+        // v1.5.2
+        roomOpenAccountFirst = "Open the account and log in to muse.ai first",
     ),
     toasts = ToastsStrings(
         toastExported = "{n} accounts exported.",
@@ -1034,6 +1064,15 @@ private val stringsEn = AppStrings(
         loading = "Loading…",
         quickChats = "Chats",
         quickSearch = "Search",
+        // v1.5.2
+        loadingStatus = "Loading your accounts…",
+        helpTitle = "Help",
+        helpAddAccountTitle = "Adding an account",
+        helpAddAccountBody = "Tap “Add Account” on Home, enter a name, then open the account and sign in to muse.ai. If the device does not support multi-profile, extra accounts share one profile and sessions can mix.",
+        helpRoomsTitle = "Using Rooms",
+        helpRoomsBody = "Rooms need members whose accounts have been opened and signed in to muse.ai. Open each account once before starting a room, and make sure weekly quota is still available.",
+        helpSleepTitle = "Sleeping accounts",
+        helpSleepBody = "Sleeping accounts release their WebView to save RAM. Open an account to wake it; your login stays saved.",
     ),
 )
 
@@ -1053,6 +1092,8 @@ private val stringsJa = AppStrings(
         activityTitle = "過去7日間のアクティビティ",
         activityEmpty = "今週のアクティビティはまだありません。",
         activityOpens = "回開く",
+        // v1.5.2
+        menuOpen = "メニューを開く",
     ),
     accounts = AccountsStrings(
         accountsTitle = "マイアカウント",
@@ -1268,6 +1309,8 @@ private val stringsJa = AppStrings(
         roomNotifQuotaLowBody = "{n}のクォータが少なくなりました — ルームが停止しました。",
         roomNotifFinishedTitle = "ルーム完了",
         roomNotifFinishedBody = "{n}が完了しました。",
+        // v1.5.2
+        roomOpenAccountFirst = "まずアカウントを開いて、muse.aiにログインしてください",
     ),
     toasts = ToastsStrings(
         toastExported = "{n}件のアカウントを書き出しました。",
@@ -1344,6 +1387,15 @@ private val stringsJa = AppStrings(
         loading = "読み込み中…",
         quickChats = "チャット",
         quickSearch = "検索",
+        // v1.5.2
+        loadingStatus = "アカウントを読み込み中…",
+        helpTitle = "ヘルプ",
+        helpAddAccountTitle = "アカウントの追加",
+        helpAddAccountBody = "ホームで「アカウントを追加」をタップし、名前を入力してから、アカウントを開いてmuse.aiにログインします。マルチプロファイルに対応していない端末では、追加のアカウントはプロファイルを共有するため、セッションが混ざることがあります。",
+        helpRoomsTitle = "ルームの使い方",
+        helpRoomsBody = "ルームを使うには、メンバー全員のアカウントを開いてmuse.aiにログインしておく必要があります。ルーム開始前に各アカウントを一度開き、週間クォータが残っていることを確認してください。",
+        helpSleepTitle = "アカウントのスリープ",
+        helpSleepBody = "スリープ中のアカウントはWebViewを解放するため、RAMを節約できます。アカウントを開くと復帰します。ログイン状態は保存されたままです。",
     ),
 )
 
@@ -1363,6 +1415,8 @@ private val stringsTh = AppStrings(
         activityTitle = "กิจกรรม 7 วันล่าสุด",
         activityEmpty = "ยังไม่มีกิจกรรมในสัปดาห์นี้",
         activityOpens = "ครั้งที่เปิด",
+        // v1.5.2
+        menuOpen = "เปิดเมนู",
     ),
     accounts = AccountsStrings(
         accountsTitle = "บัญชีของฉัน",
@@ -1578,6 +1632,8 @@ private val stringsTh = AppStrings(
         roomNotifQuotaLowBody = "โควตาต่ำสำหรับ {n} — ห้องหยุดทำงาน",
         roomNotifFinishedTitle = "ห้องเสร็จสิ้น",
         roomNotifFinishedBody = "{n} เสร็จสิ้นแล้ว",
+        // v1.5.2
+        roomOpenAccountFirst = "เปิดบัญชีและเข้าสู่ระบบ muse.ai ก่อน",
     ),
     toasts = ToastsStrings(
         toastExported = "ส่งออกบัญชี {n} บัญชีแล้ว",
@@ -1654,6 +1710,15 @@ private val stringsTh = AppStrings(
         loading = "กำลังโหลด…",
         quickChats = "แชต",
         quickSearch = "ค้นหา",
+        // v1.5.2
+        loadingStatus = "กำลังโหลดบัญชี…",
+        helpTitle = "ช่วยเหลือ",
+        helpAddAccountTitle = "การเพิ่มบัญชี",
+        helpAddAccountBody = "แตะ “เพิ่มบัญชี” ที่หน้าแรก ใส่ชื่อบัญชี แล้วเปิดบัญชีและเข้าสู่ระบบ muse.ai หากอุปกรณ์ไม่รองรับหลายโปรไฟล์ บัญชีเพิ่มเติมจะใช้โปรไฟล์ร่วมกันและเซสชันอาจปนกัน",
+        helpRoomsTitle = "การใช้ห้อง",
+        helpRoomsBody = "ห้องต้องการสมาชิกที่เปิดบัญชีและเข้าสู่ระบบ muse.ai แล้ว เปิดแต่ละบัญชีก่อนเริ่มห้องหนึ่งครั้ง และตรวจสอบว่าโควตารายสัปดาห์ยังเหลืออยู่",
+        helpSleepTitle = "การพักบัญชี",
+        helpSleepBody = "บัญชีที่พักไว้จะปล่อย WebView เพื่อประหยัด RAM เปิดบัญชีเพื่อปลุก และสถานะการเข้าสู่ระบบจะยังคงอยู่",
     ),
 )
 
@@ -1673,6 +1738,8 @@ private val stringsFil = AppStrings(
         activityTitle = "Aktibidad sa huling 7 araw",
         activityEmpty = "Wala pang aktibidad ngayong linggo.",
         activityOpens = "beses binuksan",
+        // v1.5.2
+        menuOpen = "Buksan ang menu",
     ),
     accounts = AccountsStrings(
         accountsTitle = "Aking mga account",
@@ -1888,6 +1955,8 @@ private val stringsFil = AppStrings(
         roomNotifQuotaLowBody = "Mababa na ang quota para sa {n} — huminto ang room.",
         roomNotifFinishedTitle = "Tapos na ang room.",
         roomNotifFinishedBody = "Tapos na ang {n}.",
+        // v1.5.2
+        roomOpenAccountFirst = "Buksan muna ang account at mag-log in sa muse.ai",
     ),
     toasts = ToastsStrings(
         toastExported = "Na-export ang {n} account.",
@@ -1964,6 +2033,15 @@ private val stringsFil = AppStrings(
         loading = "Naglo-load…",
         quickChats = "Chat",
         quickSearch = "Hanapin",
+        // v1.5.2
+        loadingStatus = "Naglo-load ng mga account…",
+        helpTitle = "Tulong",
+        helpAddAccountTitle = "Pagdaragdag ng account",
+        helpAddAccountBody = "I-tap ang “Magdagdag ng Account” sa Home, maglagay ng pangalan, pagkatapos ay buksan ang account at mag-log in sa muse.ai. Kung hindi sinusuportahan ng device ang multi-profile, magbabahagi ng iisang profile ang mga karagdagang account at maaaring maghalo ang mga session.",
+        helpRoomsTitle = "Paggamit ng Rooms",
+        helpRoomsBody = "Kailangan ng Rooms ang mga miyembrong nabuksan na ang account at naka-log in sa muse.ai. Buksan ang bawat account nang isang beses bago simulan ang room, at siguraduhing may natitira pang lingguhang quota.",
+        helpSleepTitle = "Pagpapatulog ng account",
+        helpSleepBody = "Ang mga natutulog na account ay naglalabas ng kanilang WebView para makatipid sa RAM. Buksan ang account para gisingin ito; nananatiling naka-save ang iyong pag-log in.",
     ),
 )
 
@@ -1983,6 +2061,8 @@ private val stringsZh = AppStrings(
         activityTitle = "最近 7 天活动",
         activityEmpty = "本周还没有活动。",
         activityOpens = "次打开",
+        // v1.5.2
+        menuOpen = "打开菜单",
     ),
     accounts = AccountsStrings(
         accountsTitle = "我的账号",
@@ -2198,6 +2278,8 @@ private val stringsZh = AppStrings(
         roomNotifQuotaLowBody = "{n} 的额度不足 — 房间已停止。",
         roomNotifFinishedTitle = "房间已完成",
         roomNotifFinishedBody = "{n} 已完成。",
+        // v1.5.2
+        roomOpenAccountFirst = "请先打开账号并登录 muse.ai",
     ),
     toasts = ToastsStrings(
         toastExported = "已导出 {n} 个账号。",
@@ -2274,6 +2356,15 @@ private val stringsZh = AppStrings(
         loading = "加载中…",
         quickChats = "聊天",
         quickSearch = "搜索",
+        // v1.5.2
+        loadingStatus = "正在加载账号…",
+        helpTitle = "帮助",
+        helpAddAccountTitle = "添加账号",
+        helpAddAccountBody = "在首页点按“添加账号”，输入名称，然后打开账号并登录 muse.ai。如果设备不支持多配置文件，额外账号将共用一个配置文件，会话可能会混淆。",
+        helpRoomsTitle = "使用房间",
+        helpRoomsBody = "房间需要成员账号已打开并登录 muse.ai。请在开始房间前逐个打开每个账号，并确认每周额度仍有剩余。",
+        helpSleepTitle = "休眠账号",
+        helpSleepBody = "休眠账号会释放其 WebView 以节省内存。打开账号即可唤醒，登录状态保持不变。",
     ),
 )
 
@@ -2293,6 +2384,8 @@ private val stringsKo = AppStrings(
         activityTitle = "최근 7일 활동",
         activityEmpty = "이번 주 활동이 아직 없습니다.",
         activityOpens = "회 열기",
+        // v1.5.2
+        menuOpen = "메뉴 열기",
     ),
     accounts = AccountsStrings(
         accountsTitle = "내 계정",
@@ -2508,6 +2601,8 @@ private val stringsKo = AppStrings(
         roomNotifQuotaLowBody = "{n}의 할당량이 부족합니다 — 룸이 중지되었습니다.",
         roomNotifFinishedTitle = "룸 완료",
         roomNotifFinishedBody = "{n} 완료됨",
+        // v1.5.2
+        roomOpenAccountFirst = "먼저 계정을 열고 muse.ai에 로그인하세요",
     ),
     toasts = ToastsStrings(
         toastExported = "{n}개의 계정을 내보냈습니다.",
@@ -2584,6 +2679,15 @@ private val stringsKo = AppStrings(
         loading = "로드 중…",
         quickChats = "채팅",
         quickSearch = "검색",
+        // v1.5.2
+        loadingStatus = "계정을 불러오는 중…",
+        helpTitle = "도움말",
+        helpAddAccountTitle = "계정 추가",
+        helpAddAccountBody = "홈에서 “계정 추가”를 탭하고 이름을 입력한 뒤 계정을 열어 muse.ai에 로그인하세요. 기기가 멀티 프로필을 지원하지 않으면 추가 계정이 하나의 프로필을 공유하므로 세션이 섞일 수 있습니다。",
+        helpRoomsTitle = "룸 사용하기",
+        helpRoomsBody = "룸을 사용하려면 모든 멤버의 계정을 열고 muse.ai에 로그인되어 있어야 합니다. 룸을 시작하기 전에 각 계정을 한 번씩 열고 주간 할당량이 남아 있는지 확인하세요.",
+        helpSleepTitle = "계정 절전",
+        helpSleepBody = "절전 중인 계정은 WebView를 해제하여 RAM을 절약합니다. 계정을 열면 다시 깨어나고 로그인 상태는 유지됩니다。",
     ),
 )
 
@@ -2603,6 +2707,8 @@ private val stringsEs = AppStrings(
         activityTitle = "Actividad de los últimos 7 días",
         activityEmpty = "Aún no hay actividad esta semana.",
         activityOpens = "aperturas",
+        // v1.5.2
+        menuOpen = "Abrir menú",
     ),
     accounts = AccountsStrings(
         accountsTitle = "Mis cuentas",
@@ -2818,6 +2924,8 @@ private val stringsEs = AppStrings(
         roomNotifQuotaLowBody = "Cuota baja para {n}: la sala se detuvo.",
         roomNotifFinishedTitle = "Sala terminada",
         roomNotifFinishedBody = "{n} completada.",
+        // v1.5.2
+        roomOpenAccountFirst = "Abre la cuenta e inicia sesión en muse.ai primero",
     ),
     toasts = ToastsStrings(
         toastExported = "Se exportaron {n} cuentas.",
@@ -2894,5 +3002,14 @@ private val stringsEs = AppStrings(
         loading = "Cargando…",
         quickChats = "Chats",
         quickSearch = "Buscar",
+        // v1.5.2
+        loadingStatus = "Cargando tus cuentas…",
+        helpTitle = "Ayuda",
+        helpAddAccountTitle = "Añadir una cuenta",
+        helpAddAccountBody = "Toca «Añadir cuenta» en Inicio, escribe un nombre y luego abre la cuenta e inicia sesión en muse.ai. Si el dispositivo no admite varios perfiles, las cuentas adicionales comparten un perfil y las sesiones pueden mezclarse.",
+        helpRoomsTitle = "Usar Salas",
+        helpRoomsBody = "Las salas necesitan miembros cuyas cuentas se hayan abierto y hayan iniciado sesión en muse.ai. Abre cada cuenta una vez antes de iniciar una sala y comprueba que quede cuota semanal.",
+        helpSleepTitle = "Suspender cuentas",
+        helpSleepBody = "Las cuentas suspendidas liberan su WebView para ahorrar RAM. Abre una cuenta para reactivarla; tu sesión se mantiene guardada.",
     ),
 )

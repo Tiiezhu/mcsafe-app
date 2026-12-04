@@ -33,7 +33,18 @@ sealed interface Screen {
     data object Activity : Screen
     data object Stats : Screen
     data object Settings : Screen
+    data object Help : Screen
     data class Room(val roomId: String?) : Screen
+}
+
+/**
+ * Settings sections (v1.5.2): the side menu opens Settings scrolled
+ * to one of these. Order matches the LazyColumn items in
+ * SettingsScreen (Profile 0 … About 5) — scrollToItem uses the
+ * ordinal, so keep them in sync when reordering sections.
+ */
+enum class SettingsSection {
+    PROFILE, APPEARANCE, LANGUAGE, CUSTOMIZE, DATA, ABOUT
 }
 
 /**
@@ -47,7 +58,11 @@ data class UiSettings(
     val language: AppLanguage = AppLanguage.AUTO,
     val accent: AppAccent = AppAccent.BLUE,
     val compact: Boolean = true,
-    val mascotAnimation: Boolean = true
+    val mascotAnimation: Boolean = true,
+    // v1.5.1 fix (Bug 3): fontScale must be Compose state, like
+    // themeMode/accent — a pref read inside the theme never
+    // recomposed when the user changed the size in Settings.
+    val fontScale: Float = 1f
 )
 
 /** Result of the in-app update check (GitHub latest release). */

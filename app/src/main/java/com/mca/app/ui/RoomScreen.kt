@@ -538,6 +538,37 @@ private fun RoomRunView(
             }
         }
         Spacer(Modifier.height(8.dp))
+        // v1.5.1 fix (Bug 2): honest pre-start hint — a member whose
+        // account was never opened has no logged-in WebView, so the
+        // relay cannot reach muse.ai for it. openCount == 0 is the
+        // signal (MainActivity increments it on every open).
+        // v1.5.2: the instruction is now a proper i18n key
+        // (s.rooms.roomOpenAccountFirst) instead of hardcoded English.
+        val unopenedMembers = room.members.mapNotNull { member ->
+            accounts.firstOrNull { it.id == member.accountId }
+                ?.takeIf { it.openCount == 0 }
+        }
+        if (unopenedMembers.isNotEmpty() && !isRoomActive) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        text = unopenedMembers.joinToString(", ") { it.label } +
+                            " — " + s.accounts.neverOpened,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = s.rooms.roomOpenAccountFirst,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (isRoomActive) {
                 Button(onClick = onStop, modifier = Modifier.weight(1f)) {

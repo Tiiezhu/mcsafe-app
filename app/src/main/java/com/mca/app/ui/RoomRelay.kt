@@ -244,6 +244,13 @@ class RoomRelay(
                             "open the account once before starting the room"
                     )
                 }
+                // v1.5.1 fix (Bug 2): warmAccount() only STARTS the
+                // page load — webView.url is still null/about:blank
+                // on a cold WebView, so the host check below always
+                // failed right after warming. Wait up to 20 s for the
+                // WebView to actually land on muse.ai first; the
+                // check still throws RoomFailure if it never arrives.
+                waitForMuseHost(webView)
                 // Audit fix (Critical): never run relay JavaScript on a
                 // WebView that left muse.ai. All https stays in-WebView,
                 // so a member's WebView may be on any site the user
@@ -584,6 +591,22 @@ class RoomRelay(
         runCatching {
             Uri.parse(webView.url).host?.lowercase() == "muse.ai"
         }.getOrDefault(false)
+
+    /**
+     * v1.5.1 fix (Bug 2): a page load is asynchronous — after
+     * warmAccount() the WebView is still on about:blank for a
+     * while. Poll until it actually lands on muse.ai (every
+     * 500 ms, 20 s deadline); false if it never arrives, and the
+     * caller then fails loud with the usual RoomFailure.
+     */
+    private suspend fun waitForMuseHost(webView: WebView): Boolean {
+        val deadlineMs = System.currentTimeMillis() + 20_000L
+        while (System.currentTimeMillis() < deadlineMs) {
+            if (isOnMuseHost(webView)) return true
+            delay(500L)
+        }
+        return isOnMuseHost(webView)
+    }
 
     /** evaluateJavascript returns a JSON-encoded string; decode it. */
     private fun decodeJsString(raw: String?): String? {

@@ -3,6 +3,45 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.2] - 2026-12-04
+
+### Added
+
+- Glassmorphism home: glass side menu (Home, Profile, Customize,
+  Language, Settings, Help, About) + floating glass pill navigation
+  (Home, Rooms, Settings) replacing the 2-tab bar; aurora blobs
+  behind the home content.
+- Mascot banner card on Home (user-supplied banner, shown as-is)
+  and the same banner as the cold-start loading screen with an
+  animated progress ring and pseudo-3D mascot motion (rotation
+  wobble + breathing scale + aurora glow pulse; static when mascot
+  animation is off). The loading screen always hides after a short
+  fixed delay and can never trap the user.
+- Aurora glow button style (gradient following the accent, pill
+  shape, soft glow, press scale) for primary actions: Add Account,
+  the note-dialog save action, the add-account sheet, and the
+  memory-boost action.
+- Performance tools (clear cache, memory boost, sleep all) moved
+  from Settings to Home; they still work the same way and remain
+  available in Settings.
+- Account grid cells are now 4:3 (was 1:1), glass style.
+- Help screen (adding accounts, using Rooms, sleeping accounts),
+  reached from the side menu; the Rooms pre-start hint
+  ("open the account and log in first") is now a proper i18n key.
+
+### Fixed
+
+- Cannot add an account on devices without multi-profile WebView
+  support: the hard block is now a warning + the sheet still opens
+  (shared-profile fallback; sessions can mix — the red warning
+  card stays visible).
+- Cannot use Rooms: the relay now waits for the member WebView to
+  reach muse.ai (up to 20 s) before checking the host, instead of
+  failing on a cold WebView; the UI also warns when a member was
+  never opened/logged in.
+- Text size did nothing: font scale is now Compose state
+  (UiSettings.fontScale) and applies immediately.
+
 ## [1.5.1] - 2026-12-04
 
 ### Fixed

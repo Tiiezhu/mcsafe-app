@@ -18,43 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
  * Komponen bersama layar utama: chip status, bilah kuota, kartu
- * statistik, grafik aktivitas, dan garis putus-putus untuk tombol
- * "Tambah Akun". Satu sistem radius (20dp kartu, 8dp chip) dan
- * satu skala jarak (8dp) di seluruh layar.
+ * statistik, dan grafik aktivitas. Satu sistem radius (20dp kartu,
+ * 8dp chip) dan satu skala jarak (8dp) di seluruh layar.
  */
-
-/** Garis tepi putus-putus (untuk tombol Tambah Akun). */
-fun Modifier.dashedBorder(
-    width: Dp = 1.5.dp,
-    color: Color,
-    cornerRadius: Dp = 20.dp,
-    dashLength: Dp = 9.dp,
-    gapLength: Dp = 7.dp
-): Modifier = this.drawBehind {
-    val stroke = Stroke(
-        width = width.toPx(),
-        pathEffect = PathEffect.dashPathEffect(
-            floatArrayOf(dashLength.toPx(), gapLength.toPx()),
-            0f
-        )
-    )
-    drawRoundRect(
-        color = color,
-        style = stroke,
-        cornerRadius = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
-    )
-}
 
 /** Pil kecil status (mis. "Aktif di RAM", "Kuota menipis!"). */
 @Composable

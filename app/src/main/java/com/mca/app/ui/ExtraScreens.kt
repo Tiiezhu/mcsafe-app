@@ -98,6 +98,47 @@ fun ActivityScreen(dailyActivity: List<DailyActivityPoint>) {
     }
 }
 
+/**
+ * Help as a standalone screen (v1.5.2): three short answers built
+ * from the app's own behavior — adding an account (including the
+ * shared-profile trade-off on devices without multi-profile),
+ * using Rooms (members must be opened + logged in first), and
+ * sleeping accounts. Reached from the side menu.
+ */
+@Composable
+fun HelpScreen() {
+    val s = LocalAppStrings.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HelpEntry(title = s.misc.helpAddAccountTitle, body = s.misc.helpAddAccountBody)
+        HelpEntry(title = s.misc.helpRoomsTitle, body = s.misc.helpRoomsBody)
+        HelpEntry(title = s.misc.helpSleepTitle, body = s.misc.helpSleepBody)
+    }
+}
+
+@Composable
+private fun HelpEntry(title: String, body: String) {
+    GlassCard(
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 /** Statistics as a standalone screen (v1.5.0): one card per account. */
 @Composable
 fun StatsScreen(

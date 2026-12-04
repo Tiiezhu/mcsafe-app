@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -40,7 +41,9 @@ import com.mca.app.ui.ActivityScreen
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.DailyActivityPoint
+import com.mca.app.ui.HelpScreen
 import com.mca.app.ui.HomeTab
+import com.mca.app.ui.LoadingScreen
 import com.mca.app.ui.HomeTelemetry
 import com.mca.app.ui.LocalAppStrings
 import com.mca.app.ui.LocalCompact
@@ -58,6 +61,7 @@ import com.mca.app.ui.RoomRelay
 import com.mca.app.ui.RoomScreen
 import com.mca.app.ui.Screen
 import com.mca.app.ui.SessionsPage
+import com.mca.app.ui.SettingsSection
 import com.mca.app.ui.StatsScreen
 import com.mca.app.ui.SubScreenScaffold
 import com.mca.app.ui.ThemeMode
@@ -162,6 +166,8 @@ class MainActivity : FragmentActivity() {
     private var showRolesEditor by mutableStateOf(false)
     // Navigasi layar v1.5.0 (Monitor/Sesi/Aktivitas/Statistik terpisah).
     private var currentScreen by mutableStateOf<Screen>(Screen.Home)
+    // v1.5.2: side menu opens Settings scrolled to a section.
+    private var settingsSection by mutableStateOf<SettingsSection?>(null)
     private var accountStats by mutableStateOf<Map<String, AccountStats>>(emptyMap())
     private var selectedFilter by mutableStateOf(AccountFilter.ALL)
     private var activeAccountId by mutableStateOf<String?>(null)
@@ -228,7 +234,10 @@ class MainActivity : FragmentActivity() {
             language = AppLanguage.fromCode(accountRepository.getLanguageCode()),
             accent = AppAccent.fromId(accountRepository.getAppAccentId()),
             compact = accountRepository.isCompactDensity(),
-            mascotAnimation = accountRepository.isMascotAnimationEnabled()
+            mascotAnimation = accountRepository.isMascotAnimationEnabled(),
+            // v1.5.1 fix (Bug 3): seed the state from the pref so the
+            // size the user picked last session applies at once.
+            fontScale = UiPrefs.getFontScale(this)
         )
         enableHighRefreshRate()
         configureSystemBars(isHome = true)
@@ -279,7 +288,29 @@ class MainActivity : FragmentActivity() {
                 LocalAppStrings provides appStringsFor(resolveLanguage()),
                 LocalCompact provides uiSettings.compact
             ) {
-                MuseSafeTheme(themeMode = uiSettings.themeMode, accent = uiSettings.accent) {
+                MuseSafeTheme(
+                    themeMode = uiSettings.themeMode,
+                    accent = uiSettings.accent,
+                    // v1.5.1 fix (Bug 3): pass the state value — the
+                    // theme recomposes when it changes, so the size
+                    // applies immediately instead of at cold start.
+                    fontScale = uiSettings.fontScale
+                ) {
+                // v1.5.2: loading screen on cold start. Minimum
+                // brand moment + hard timeout in one: the accounts
+                // are already loaded synchronously in onCreate, so
+                // nothing is waited on — this delay only keeps the
+                // mascot visible briefly, and it always completes,
+                // so the splash can never trap the user.
+                var showLoading by rememberSaveable { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    delay(900L)
+                    showLoading = false
+                }
+                if (showLoading) {
+                    LoadingScreen(mascotAnimation = uiSettings.mascotAnimation)
+                    return@MuseSafeTheme
+                }
                 if (appLockEnabled && !isUnlocked) {
                     LockScreen(onUnlockRequest = { promptUnlock() })
                     return@MuseSafeTheme
@@ -362,7 +393,6 @@ class MainActivity : FragmentActivity() {
                                     selectedHomeTab = if (currentScreen == Screen.Settings) HomeTab.SETTINGS else selectedHomeTab,
                                     selectedFilter = selectedFilter,
                                     telemetry = telemetry,
-                                    accountStats = accountStats,
                                     uiSettings = uiSettings,
                                     onUiSettingsChange = { applyUiSettings(it) },
                                     updateState = updateState,
@@ -375,18 +405,25 @@ class MainActivity : FragmentActivity() {
                                     onFilterSelected = { selectedFilter = it },
                                     onOpenAccount = { target -> openAccount(target) },
                                     onAddAccountClick = {
-                                        // H1: mode satu akun bila WebView tidak mendukung
-                                        // multi-profile — akun ke-2 akan berbagi cookie
-                                        // dengan akun pertama (sesi ketukar).
+                                        // v1.5.1 fix (Bug 1): the hard H1 block made
+                                        // "+" a dead end on devices whose WebView
+                                        // lacks multi-profile support (the seed
+                                        // account "Muse 1" always exists). Downgrade
+                                        // to a warning toast and still open the
+                                        // sheet — the shared-profile fallback in
+                                        // SafeWebViewManager.configureIsolatedProfile
+                                        // keeps it working. Trade-off: account 2+
+                                        // shares cookies with the first account, so
+                                        // sessions can mix; the red warning card in
+                                        // AccountSwitcherScreen stays visible.
                                         if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty()) {
                                             Toast.makeText(
                                                 this@MainActivity,
                                                 currentStrings().toasts.toastSingleAccountOnly,
                                                 Toast.LENGTH_LONG
                                             ).show()
-                                        } else {
-                                            showAddSheet = true
                                         }
+                                        showAddSheet = true
                                     },
                                     onResetSession = { target -> resetAccountSession(target) },
                                     onDeleteAccount = { target -> deleteAccount(target) },
@@ -412,7 +449,14 @@ class MainActivity : FragmentActivity() {
                                     onWipeAllData = { wipeAllData() },
                                     onClearCache = { clearAppCache() },
                                     onMemoryBoost = { memoryBoost() },
-                                    onSleepAll = { sleepAllAccounts() }
+                                    onSleepAll = { sleepAllAccounts() },
+                                    settingsSection = settingsSection,
+                                    onSettingsSectionShown = { settingsSection = null },
+                                    onOpenSettingsSection = {
+                                        settingsSection = it
+                                        selectedHomeTab = HomeTab.SETTINGS
+                                        currentScreen = Screen.Settings
+                                    }
                                 )
                                 if (showAddSheet) {
                                     AddAccountSheet(
@@ -458,6 +502,12 @@ class MainActivity : FragmentActivity() {
                                 onBack = { currentScreen = Screen.Home }
                             ) {
                                 StatsScreen(accounts = accounts, accountStats = accountStats)
+                            }
+                            Screen.Help -> SubScreenScaffold(
+                                title = currentStrings().misc.helpTitle,
+                                onBack = { currentScreen = Screen.Home }
+                            ) {
+                                HelpScreen()
                             }
                             is Screen.Room -> Unit // handled by the Room branch above
                         }
@@ -597,6 +647,9 @@ class MainActivity : FragmentActivity() {
         accountRepository.setAppAccentId(next.accent.id)
         accountRepository.setCompactDensity(next.compact)
         accountRepository.setMascotAnimationEnabled(next.mascotAnimation)
+        // v1.5.1 fix (Bug 3): persist the size with the rest of the
+        // settings so it survives a restart (UiPrefs owns the key).
+        UiPrefs.setFontScale(this, next.fontScale)
     }
 
     /** In-app update check: latest GitHub release vs this build. */
@@ -707,7 +760,9 @@ class MainActivity : FragmentActivity() {
     // supaya tidak bentrok dengan profil WebView yang sudah ada.
     private fun importAccounts(json: String) {
         val parsed = accountRepository.parseImportedAccounts(json)
-        // H1: mode satu akun bila WebView tidak mendukung multi-profile.
+        // v1.5.1 fix (Bug 1): same downgrade as onAddAccountClick —
+        // warn instead of refusing the import (shared-profile
+        // fallback; sessions can mix — see the comment there).
         if (!webViewManager.isMultiProfileSupported && accounts.isNotEmpty() &&
             parsed.isNotEmpty()
         ) {
@@ -716,7 +771,6 @@ class MainActivity : FragmentActivity() {
                 currentStrings().toasts.toastImportBlockedSingle,
                 Toast.LENGTH_LONG
             ).show()
-            return
         }
         val existingLabels = accounts.map { it.label.trim().lowercase() }.toSet()
         val fresh = parsed.filterNot { (label, _) -> label.lowercase() in existingLabels }

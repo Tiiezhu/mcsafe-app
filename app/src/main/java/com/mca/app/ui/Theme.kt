@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 
@@ -53,6 +52,11 @@ val LocalCompact = staticCompositionLocalOf { true }
 fun MuseSafeTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     accent: AppAccent = AppAccent.BLUE,
+    // v1.5.1 fix (Bug 3): the size comes in as Compose state from
+    // MainActivity (UiSettings.fontScale) instead of being read
+    // from the pref here — a pref read is not state, so changing
+    // the size in Settings never recomposed the theme.
+    fontScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -79,15 +83,13 @@ fun MuseSafeTheme(
             surfaceVariant = Color(0xFFC9DCFB)
         )
     }
-    // v1.5.0 (#22): user font size. Read fresh on every composition
-    // (no remember) so a change in Settings applies on the next
-    // recomposition. Only the font scale is multiplied — dp layout
-    // sizes are untouched, since Density.fontScale affects sp only.
-    val context = LocalContext.current
+    // v1.5.0 (#22): user font size. Only the font scale is
+    // multiplied — dp layout sizes are untouched, since
+    // Density.fontScale affects sp only.
     val baseDensity = LocalDensity.current
     val scaledDensity = Density(
         density = baseDensity.density,
-        fontScale = baseDensity.fontScale * UiPrefs.getFontScale(context)
+        fontScale = baseDensity.fontScale * fontScale
     )
     CompositionLocalProvider(LocalDensity provides scaledDensity) {
         MaterialTheme(colorScheme = colors, content = content)

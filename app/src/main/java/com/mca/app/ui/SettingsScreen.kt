@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -26,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +73,13 @@ fun SettingsScreen(
     onClearCache: () -> Unit,
     onMemoryBoost: () -> Unit,
     onSleepAll: () -> Unit,
+    // v1.5.2: side-menu jump — MainActivity passes the section the
+    // user picked in the drawer; scroll to it once, then report
+    // back so re-entering Settings does not scroll again. The
+    // ordinal must match the LazyColumn item order below
+    // (Profile 0 … About 5, see SettingsSection in Models.kt).
+    initialSection: SettingsSection? = null,
+    onInitialSectionShown: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
@@ -80,13 +89,21 @@ fun SettingsScreen(
     // UiPrefs-backed rows (Agent C): local state mirrors the prefs
     // value so the control reflects the tap immediately.
     val context = LocalContext.current
-    var fontScale by remember { mutableStateOf(UiPrefs.getFontScale(context)) }
     var forceDarkPage by remember { mutableStateOf(UiPrefs.isForceDarkPage(context)) }
     var dataSaver by remember { mutableStateOf(UiPrefs.isDataSaver(context)) }
     var autoUpdate by remember { mutableStateOf(UiPrefs.isAutoUpdateCheck(context)) }
     var autoQuotaSync by remember { mutableStateOf(UiPrefs.isAutoQuotaSync(context)) }
 
+    val listState = rememberLazyListState()
+    LaunchedEffect(initialSection) {
+        if (initialSection != null) {
+            listState.scrollToItem(initialSection.ordinal)
+            onInitialSectionShown()
+        }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
@@ -163,10 +180,14 @@ fun SettingsScreen(
                 ).forEach { (scale, label) ->
                     RadioRow(
                         label = label,
-                        selected = fontScale == scale,
+                        // v1.5.1 fix (Bug 3): route the tap through
+                        // UiSettings state (which MainActivity persists
+                        // and passes to the theme) instead of writing
+                        // the pref + local state — that never recomposed
+                        // the theme, so the size did nothing.
+                        selected = uiSettings.fontScale == scale,
                         onClick = {
-                            UiPrefs.setFontScale(context, scale)
-                            fontScale = scale
+                            onUiSettingsChange(uiSettings.copy(fontScale = scale))
                         }
                     )
                 }
@@ -367,7 +388,10 @@ fun SettingsScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.1 — Fix release crash on launch (VerifyError): strings table "
+                    "1.5.2 — Glassmorphism home (glass side menu + floating navigation, "
+                        + "aurora buttons, mascot banner, loading screen), performance tools "
+                        + "moved to Home, 4:3 account grid, Help screen.\n\n" +
+                        "1.5.1 — Fix release crash on launch (VerifyError): strings table "
                         + "split into small per-feature groups; no text changed.\n\n" +
                         "1.5.0 — Minimalist 1:1 account grid with Sleep, separate " +
                         "Monitor / Sessions / Activity / Stats screens, " +

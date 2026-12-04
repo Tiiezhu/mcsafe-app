@@ -3,7 +3,6 @@ package com.mca.app.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -34,10 +33,12 @@ fun AddAccountSheet(
                 label = { Text(s.accounts.labelField) },
                 modifier = Modifier.fillMaxWidth()
             )
-            Button(
+            // v1.5.2: the create action is a primary action — aurora (§7).
+            AuroraButton(
+                text = s.accounts.createAndOpen,
                 onClick = { onCreateAndOpen(label.trim().ifEmpty { suggestedLabel }, AccentPreset.TEAL.id) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(s.accounts.createAndOpen) }
+            )
         }
     }
 }
