@@ -25,7 +25,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Segment
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -91,10 +92,14 @@ fun AccountSwitcherScreen(
 
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            HomeTab.entries.forEach { tab ->
-                Segment(
+            HomeTab.entries.forEachIndexed { index, tab ->
+                SegmentedButton(
                     selected = selectedHomeTab == tab,
                     onClick = { onHomeTabSelected(tab) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = HomeTab.entries.size
+                    ),
                     label = {
                         Text(
                             when (tab) {
@@ -282,6 +287,7 @@ fun AccountSwitcherScreen(
 }
 
 /** Flat navy hero row: small animated mascot + name + real status. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompactHero(telemetry: HomeTelemetry, mascotAnimation: Boolean) {
     val s = LocalAppStrings.current
