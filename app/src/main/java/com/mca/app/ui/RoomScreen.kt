@@ -752,7 +752,7 @@ private fun RoomRunView(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = s.workspace.quickChats + " · " +
+                            text = s.misc.quickChats + " · " +
                                 (role?.name ?: member.roleId.ifBlank { "—" }) +
                                 " (" + (account?.label ?: member.accountId) + ")",
                             maxLines = 1

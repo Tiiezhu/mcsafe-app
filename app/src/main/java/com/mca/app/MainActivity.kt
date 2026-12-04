@@ -765,7 +765,7 @@ class MainActivity : FragmentActivity() {
         accountRepository.setAppAccentId(next.accent.id)
         // v1.5.6: persist the color style with the rest of the
         // settings so it survives a restart (UiPrefs owns the key).
-        UiPrefs.setThemeStyle(this, next.themeStyle)
+        UiPrefs.setThemeStyle(this, next.themeStyle.id)
         accountRepository.setCompactDensity(next.compact)
         accountRepository.setMascotAnimationEnabled(next.mascotAnimation)
         // v1.5.1 fix (Bug 3): persist the size with the rest of the
