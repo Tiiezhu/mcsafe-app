@@ -92,7 +92,17 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.5 (baru): Template peran kini MENGGANTI, bukan " +
+                    "1.5.6 (baru): Ruang tidak lagi langsung selesai bila " +
+                        "anggotanya menunjuk peran yang sudah dihapus — run " +
+                        "berhenti dengan pesan yang jelas, dan menerapkan " +
+                        "template juga memperbaiki ruang lama. Tiap anggota " +
+                        "di tampilan run kini punya tombol Chat. Kostumisasi " +
+                        "kini punya 4 gaya tema: Midnight, Material You " +
+                        "(warna mengikuti wallpaper, Android 12+), Terang, " +
+                        "dan Grafit — Terang menjawab layout yang terlalu " +
+                        "gelap, dan hijau dot Aktif dilunakkan. Form Ruang " +
+                        "lebih lega dan peran tiap anggota selalu terlihat.\\n\\n" +
+                        "1.5.5 — Template peran kini MENGGANTI, bukan " +
                         "menggabung — peran lama dihapus dulu sebelum template " +
                         "diterapkan, dan \"Kosong\" berarti jangan terapkan " +
                         "template. Tombol kembali Ruang kini selalu bisa keluar " +

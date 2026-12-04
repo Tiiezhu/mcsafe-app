@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -67,6 +68,28 @@ fun CustomizeScreen(
                         }
                     )
                 }
+                // v1.5.6: color style — the neutrals of the scheme
+                // (Midnight / Material You / Terang / Grafit). Kept
+                // in the same "Tema" group as the mode, separated
+                // by a hairline; tapping one previews the whole app
+                // at once, which is the preview. No new string: the
+                // style names are proper nouns, like the accents.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outline)
+                )
+                AppThemeStyle.entries.forEach { style ->
+                    RadioRow(
+                        label = style.label,
+                        selected = uiSettings.themeStyle == style,
+                        onClick = {
+                            onUiSettingsChange(uiSettings.copy(themeStyle = style))
+                        }
+                    )
+                }
                 Text(
                     s.settings.fontSize,
                     style = MaterialTheme.typography.titleSmall,
@@ -107,38 +130,53 @@ fun CustomizeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AppAccent.entries.forEach { accent ->
                         val selected = uiSettings.accent == accent
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(accent.lightPrimary)
-                                .then(
-                                    if (selected) Modifier.border(
-                                        2.dp,
-                                        MaterialTheme.colorScheme.onSurface,
-                                        CircleShape
-                                    ) else Modifier
-                                )
-                                .clickable {
-                                    onUiSettingsChange(
-                                        uiSettings.copy(accent = accent)
-                                    )
-                                },
-                            contentAlignment = Alignment.Center
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            if (selected) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(accent.lightPrimary)
+                                    .then(
+                                        if (selected) Modifier.border(
+                                            2.dp,
+                                            MaterialTheme.colorScheme.onSurface,
+                                            CircleShape
+                                        ) else Modifier
+                                    )
+                                    .clickable {
+                                        onUiSettingsChange(
+                                            uiSettings.copy(accent = accent)
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
+                            Text(
+                                text = accent.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
                         }
                     }
                 }

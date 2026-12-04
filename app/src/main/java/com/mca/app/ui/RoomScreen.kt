@@ -3,6 +3,7 @@ package com.mca.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,6 +100,9 @@ fun RoomScreen(
     // v1.5.5 — instruksi peran template mengikuti bahasa aplikasi.
     templateIndonesian: Boolean,
     onOpenOffice: (Room) -> Unit,
+    // v1.5.6 — Chat per role: open a member's account WebView
+    // (its warm chat) from the run view.
+    onOpenChat: (MuseAccount) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -199,6 +203,7 @@ fun RoomScreen(
             onStop = onStopRoom,
             onApproveReview = onApproveReview,
             onOpenOffice = onOpenOffice,
+            onOpenChat = onOpenChat,
             modifier = modifier
         )
     }
@@ -312,7 +317,18 @@ private fun RoomFormView(
     var name by remember { mutableStateOf(room?.name ?: "") }
     var topic by remember { mutableStateOf(room?.topic ?: "") }
     var selectedMembers by remember {
-        mutableStateOf(room?.members ?: emptyList())
+        mutableStateOf(
+            // v1.5.6: a stored room can carry roleIds of roles that
+            // were deleted or replaced (template v1.5.5) — such a
+            // member showed no role at all in the form and its run
+            // skipped it. Repair here, to the first role, so the
+            // form never saves a dangling roleId. (The relay still
+            // fails loud if one slips through from anywhere else.)
+            (room?.members ?: emptyList()).map { member ->
+                if (roles.any { it.id == member.roleId }) member
+                else member.copy(roleId = roles.firstOrNull()?.id ?: "")
+            }
+        )
     }
     // v1.5.5 — template peran MENGGANTI (bukan gabung): memilih
     // template menghapus semua peran lama dulu, lalu menyimpan
@@ -333,7 +349,9 @@ private fun RoomFormView(
         modifier = modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        // v1.5.6: roomier form — the old 12.dp gaps made the long
+        // form feel cramped and dark.
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
             text = if (room == null) s.rooms.createRoom else s.rooms.roomEditTitle,
@@ -359,35 +377,39 @@ private fun RoomFormView(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        // v1.5.6: label above the chips — the old single row
+        // squeezed label + two chips on narrow screens.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = s.rooms.roleTemplate,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FilterChip(
-                selected = !isContentTeam,
-                // Kosong: jangan terapkan template apa pun (peran
-                // tetap seperti sekarang). Bukan aksi batal — tidak
-                // ada yang bisa dibatalkan dari sini.
-                onClick = {},
-                label = { Text(s.rooms.roleTemplateNone) }
-            )
-            FilterChip(
-                selected = isContentTeam,
-                onClick = {
-                    onApplyRoleTemplate(templateRoles)
-                    // Peran lama sudah dihapus oleh template (v1.5.5) —
-                    // semua roleId anggota yang dipilih kini menggantung,
-                    // jadi kembalikan ke peran pertama template.
-                    val firstId = templateRoles.firstOrNull()?.id ?: ""
-                    selectedMembers = selectedMembers.map { it.copy(roleId = firstId) }
-                },
-                label = { Text(s.rooms.roleTemplateContentTeam) }
-            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = !isContentTeam,
+                    // Kosong: jangan terapkan template apa pun (peran
+                    // tetap seperti sekarang). Bukan aksi batal — tidak
+                    // ada yang bisa dibatalkan dari sini.
+                    onClick = {},
+                    label = { Text(s.rooms.roleTemplateNone) }
+                )
+                FilterChip(
+                    selected = isContentTeam,
+                    onClick = {
+                        onApplyRoleTemplate(templateRoles)
+                        // Peran lama sudah dihapus oleh template (v1.5.5) —
+                        // semua roleId anggota yang dipilih kini menggantung,
+                        // jadi kembalikan ke peran pertama template.
+                        val firstId = templateRoles.firstOrNull()?.id ?: ""
+                        selectedMembers = selectedMembers.map { it.copy(roleId = firstId) }
+                    },
+                    label = { Text(s.rooms.roleTemplateContentTeam) }
+                )
+            }
         }
         accounts.forEach { account ->
             val member = selectedMembers.firstOrNull { it.accountId == account.id }
@@ -396,7 +418,7 @@ private fun RoomFormView(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    .padding(10.dp)
+                    .padding(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -417,11 +439,27 @@ private fun RoomFormView(
                             }
                         }
                     )
-                    Text(
-                        text = account.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = account.label,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        if (checked) {
+                            // v1.5.6: the member's role is always
+                            // visible next to the account — before,
+                            // a dangling roleId left this row with
+                            // no role shown at all, so every member
+                            // silently looked like "no role" while
+                            // actually defaulting to the first role.
+                            Text(
+                                text = roles.firstOrNull { it.id == member?.roleId }?.name
+                                    ?: member?.roleId?.takeIf { it.isNotBlank() }
+                                    ?: "—",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
                 if (checked) {
                     FlowRow(
@@ -450,20 +488,30 @@ private fun RoomFormView(
                 }
             }
         }
-        NumberStepperRow(
-            label = s.rooms.roomMessageCap,
-            value = messageCap,
-            range = 5..200,
-            step = 5,
-            onChange = { messageCap = it }
-        )
-        NumberStepperRow(
-            label = s.rooms.roomRevisionRounds,
-            value = revisionRounds,
-            range = 0..5,
-            step = 1,
-            onChange = { revisionRounds = it }
-        )
+        // v1.5.6: the two steppers grouped in one card, like the
+        // member cards above — bare rows blurred into the form.
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            NumberStepperRow(
+                label = s.rooms.roomMessageCap,
+                value = messageCap,
+                range = 5..200,
+                step = 5,
+                onChange = { messageCap = it }
+            )
+            NumberStepperRow(
+                label = s.rooms.roomRevisionRounds,
+                value = revisionRounds,
+                range = 0..5,
+                step = 1,
+                onChange = { revisionRounds = it }
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
@@ -556,6 +604,8 @@ private fun RoomRunView(
     onApproveReview: (Boolean) -> Unit,
     // v1.5.4 — Kantor: buka lantai kantor untuk ruang ini.
     onOpenOffice: (Room) -> Unit,
+    // v1.5.6 — Chat per role: open a member's account WebView.
+    onOpenChat: (MuseAccount) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
@@ -669,6 +719,45 @@ private fun RoomRunView(
                     Icon(Icons.Filled.Edit, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
                     Text(s.rooms.roomEdit)
+                }
+            }
+        }
+        // v1.5.6 — Chat per role: one button per member opens that
+        // account's (warm) WebView — the same openAccount() the
+        // Office screen uses — so the user can watch or talk to
+        // that role's Muse while the run goes on. Horizontal scroll
+        // keeps 8 members from pushing the tabs off-screen. The
+        // account label is on the button because several members
+        // can share one role (e.g. all Content Manager).
+        if (room.members.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                room.members.forEach { member ->
+                    val account = accounts.firstOrNull { it.id == member.accountId }
+                    val role = roles.firstOrNull { it.id == member.roleId }
+                    OutlinedButton(
+                        onClick = { account?.let { onOpenChat(it) } },
+                        enabled = account != null
+                    ) {
+                        Box(
+                            Modifier.size(10.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    role?.color ?: MaterialTheme.colorScheme.primary
+                                )
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = s.workspace.quickChats + " · " +
+                                (role?.name ?: member.roleId.ifBlank { "—" }) +
+                                " (" + (account?.label ?: member.accountId) + ")",
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

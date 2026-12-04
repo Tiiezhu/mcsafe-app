@@ -3,6 +3,29 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.6] - 2026-12-05
+
+### Fixed
+
+- Room no longer finishes instantly when its members point at deleted
+  roles (e.g. roles replaced by the Tim Konten template): the relay
+  now fails loud with NEEDS_ATTENTION and an actionable message
+  instead of silently skipping every member until the run ends as
+  DONE. Applying a template also repairs dangling members of all
+  stored rooms, and the room form shows each checked member's role.
+- Each member in the Room run view now has a Chat button that opens
+  that account's workspace, so every role can be talked to directly.
+
+### Added
+
+- Material You: dynamic color from the wallpaper on Android 12+,
+  with the Midnight palette as fallback below Android 12.
+- Theme styles in Kostumisasi: Midnight, Material You, Terang, and
+  Grafit. Terang answers the "too dark" layout; the "Aktif" status
+  green is softened from neon to a calmer green. The Room form is
+  roomier (template chips in a flow row, member cards padded,
+  steppers grouped in one card).
+
 ## [1.5.5] - 2026-12-05
 
 ### Fixed

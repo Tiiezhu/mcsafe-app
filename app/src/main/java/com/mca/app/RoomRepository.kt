@@ -119,13 +119,36 @@ class RoomRepository(context: Context) {
      * apply a template" (roles stay as they are, manual mode). No
      * new prefs field.
      *
-     * Note: rooms whose members point at a deleted role keep the
-     * dangling roleId; the relay already skips such a member with
-     * a loud WARN instead of failing the run. The room form remaps
-     * its own selected members to the template's first role.
+     * Note: rooms whose members point at a deleted role are remapped
+     * to the template's first role (v1.5.6, see below) instead of
+     * keeping the dangling roleId; a dangling roleId from any other
+     * source (a deleted role, old data) fails the run loud as
+     * NEEDS_ATTENTION instead of being skipped (RoomRelay).
      */
     fun applyRoleTemplate(template: List<RolePreset>): List<RolePreset> {
         saveRoles(template)
+        // v1.5.6: replacing the roles used to leave every stored room
+        // pointing at deleted roleIds — the relay then skipped those
+        // members until the run finished instantly as DONE. Remap
+        // dangling members of ALL rooms to the template's first role:
+        // the same remap the room form already applies to the room
+        // being edited (RoomScreen). The relay still fails loud if a
+        // dangling roleId slips through from anywhere else (a deleted
+        // role, old data), so this repair can never hide a bad state.
+        val firstId = template.firstOrNull()?.id ?: ""
+        val validIds = template.map { it.id }.toSet()
+        val rooms = loadRooms()
+        var changed = false
+        val repaired = rooms.map { room ->
+            if (room.members.any { it.roleId !in validIds }) {
+                changed = true
+                room.copy(members = room.members.map { member ->
+                    if (member.roleId in validIds) member
+                    else member.copy(roleId = firstId)
+                })
+            } else room
+        }
+        if (changed) saveRooms(repaired)
         return loadRoles()
     }
 

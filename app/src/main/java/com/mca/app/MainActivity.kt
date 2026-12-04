@@ -48,6 +48,7 @@ import com.mca.app.ui.AddAccountSheet
 import com.mca.app.ui.ActivityScreen
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
+import com.mca.app.ui.AppThemeStyle
 import com.mca.app.ui.CustomizeScreen
 import com.mca.app.ui.DailyActivityPoint
 import com.mca.app.ui.HelpScreen
@@ -247,6 +248,8 @@ class MainActivity : FragmentActivity() {
             themeMode = ThemeMode.fromCode(accountRepository.getThemeMode()),
             language = AppLanguage.fromCode(accountRepository.getLanguageCode()),
             accent = AppAccent.fromId(accountRepository.getAppAccentId()),
+            // v1.5.6: color style, same UiPrefs pattern as fontScale.
+            themeStyle = AppThemeStyle.fromId(UiPrefs.getThemeStyle(this)),
             compact = accountRepository.isCompactDensity(),
             mascotAnimation = accountRepository.isMascotAnimationEnabled(),
             // v1.5.1 fix (Bug 3): seed the state from the pref so the
@@ -298,6 +301,7 @@ class MainActivity : FragmentActivity() {
                 MuseSafeTheme(
                     themeMode = uiSettings.themeMode,
                     accent = uiSettings.accent,
+                    themeStyle = uiSettings.themeStyle,
                     // v1.5.1 fix (Bug 3): pass the state value — the
                     // theme recomposes when it changes, so the size
                     // applies immediately instead of at cold start.
@@ -407,6 +411,11 @@ class MainActivity : FragmentActivity() {
                                 onOpenRolesEditor = { showRolesEditor = true },
                                 onApplyRoleTemplate = { template ->
                                     roles = roomRepository.applyRoleTemplate(template)
+                                    // v1.5.6: the template repair rewrites
+                                    // stored rooms — refresh the list (and
+                                    // the selected room) so Start never uses
+                                    // stale members with dangling roleIds.
+                                    onRoomEvent()
                                 },
                                 // v1.5.5: role-template instructions follow
                                 // the resolved app language (ID or EN).
@@ -417,6 +426,9 @@ class MainActivity : FragmentActivity() {
                                     showRooms = false
                                     currentScreen = Screen.Office(room.id)
                                 },
+                                // v1.5.6 — Chat per role: same workspace
+                                // open as the Office screen.
+                                onOpenChat = { account -> openAccount(account) },
                                 onBack = {
                                     showRooms = false
                                     activeRoom = null
@@ -751,6 +763,9 @@ class MainActivity : FragmentActivity() {
         accountRepository.setThemeMode(next.themeMode.code)
         accountRepository.setLanguageCode(next.language.code)
         accountRepository.setAppAccentId(next.accent.id)
+        // v1.5.6: persist the color style with the rest of the
+        // settings so it survives a restart (UiPrefs owns the key).
+        UiPrefs.setThemeStyle(this, next.themeStyle)
         accountRepository.setCompactDensity(next.compact)
         accountRepository.setMascotAnimationEnabled(next.mascotAnimation)
         // v1.5.1 fix (Bug 3): persist the size with the rest of the

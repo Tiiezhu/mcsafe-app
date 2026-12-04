@@ -236,6 +236,17 @@ class RoomRelay(
         var endReason: String? = null
 
         try {
+            // v1.5.6: validate every member's role UP FRONT. A dangling
+            // roleId used to be skipped with a WARN inside the loop —
+            // when ALL members dangled (e.g. roles replaced by the
+            // Tim Konten template, v1.5.5), the queue drained without
+            // sending anything and the run ended instantly as DONE
+            // ("start langsung finish"), with only a WARN in the log
+            // tab to show for it. Fail hard instead, before any
+            // message is sent: NEEDS_ATTENTION + an actionable reason.
+            val danglingIds = room.members.map { it.roleId }.distinct()
+                .filter { it !in rolesById }
+            if (danglingIds.isNotEmpty()) throw danglingRoleFailure(danglingIds)
             while (queue.isNotEmpty()) {
                 if (runJob?.isActive == false) throw CancellationException()
                 if (sentCount >= room.messageCap) {
@@ -243,15 +254,11 @@ class RoomRelay(
                     break
                 }
                 val member = queue.removeAt(0)
+                // Up-front validation guarantees this; the throw is
+                // belt and braces — a dangling member must never be
+                // silently skipped (see above).
                 val role = rolesById[member.roleId]
-                if (role == null) {
-                    logRoom(
-                        room.id,
-                        "Role ${member.roleId} no longer exists — member skipped",
-                        RoomLogLevel.WARN, onEvent
-                    )
-                    continue
-                }
+                    ?: throw danglingRoleFailure(listOf(member.roleId))
                 // Per-turn warm-up (v1.5.0 audit fix): warm the member's
                 // WebView right before its turn, so LRU eviction of an
                 // earlier member cannot break a 4-8 member room. The
@@ -520,6 +527,20 @@ class RoomRelay(
 
     private fun stageForRole(role: RolePreset): RoomStage =
         if (role.id == DefaultRoleIds.REVIEWER) RoomStage.REVIEW else RoomStage.DRAFT
+
+    /**
+     * v1.5.6: a member whose role was deleted or replaced (template
+     * v1.5.5, or a deleted role) must stop the run LOUDLY as
+     * NEEDS_ATTENTION — with a reason the user can act on (open Edit
+     * room, pick roles, start again) — instead of being silently
+     * skipped until the run ends instantly as DONE. The RoomFailure
+     * path logs ERROR + toast + notification and ends the run.
+     */
+    private fun danglingRoleFailure(roleIds: List<String>): RoomFailure =
+        RoomFailure(
+            "Role no longer exists (${roleIds.joinToString(", ")}) — " +
+                "open Edit room, pick a role for each member, then start again"
+        )
 
     private fun maybeSaveArtifact(roomId: String, role: RolePreset, text: String) {
         // Matched by role ID, not by name — names are user-editable.

@@ -11,6 +11,7 @@ import android.content.Context
 object UiPrefs {
     private const val PREFS_NAME = "muse_multi_safe_accounts"
     private const val KEY_FONT_SCALE = "font_scale"
+    private const val KEY_THEME_STYLE = "theme_style"
     private const val KEY_DATA_SAVER = "data_saver"
     private const val KEY_FORCE_DARK_PAGE = "force_dark_page"
     private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
@@ -25,6 +26,18 @@ object UiPrefs {
 
     fun setFontScale(context: Context, value: Float) {
         prefs(context).edit().putFloat(KEY_FONT_SCALE, value.coerceIn(0.85f, 1.3f)).apply()
+    }
+
+    // v1.5.6: color style (Midnight / Material You / Terang /
+    // Grafit). Same pattern as font scale: UiPrefs owns the key,
+    // MainActivity seeds UiSettings from it and persists it with
+    // the rest of the settings.
+    fun getThemeStyle(context: Context): String =
+        prefs(context).getString(KEY_THEME_STYLE, AppThemeStyle.MIDNIGHT.id)
+            ?: AppThemeStyle.MIDNIGHT.id
+
+    fun setThemeStyle(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_THEME_STYLE, id).apply()
     }
 
     fun isDataSaver(context: Context): Boolean =
