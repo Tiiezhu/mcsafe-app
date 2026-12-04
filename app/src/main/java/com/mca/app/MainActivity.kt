@@ -60,6 +60,7 @@ import com.mca.app.ui.LockScreen
 import com.mca.app.ui.MonitorPage
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseSafeTheme
+import com.mca.app.ui.OfficeScreen
 import com.mca.app.ui.MuseUsageQuota
 import com.mca.app.ui.ProfileScreen
 import com.mca.app.ui.RolePreset
@@ -175,6 +176,10 @@ class MainActivity : FragmentActivity() {
     private var activeRoom by mutableStateOf<Room?>(null)
     private var showRooms by mutableStateOf(false)
     private var showRolesEditor by mutableStateOf(false)
+    // v1.5.4 — Kantor: true bila Kantor dibuka dari layar Ruang
+    // (tombol kembali pulang ke Ruang), false bila dari drawer
+    // (tombol kembali pulang ke Beranda).
+    private var officeFromRoom by mutableStateOf(false)
     // Navigasi layar v1.5.0 (Monitor/Sesi/Aktivitas/Statistik terpisah).
     private var currentScreen by mutableStateOf<Screen>(Screen.Home)
     private var accountStats by mutableStateOf<Map<String, AccountStats>>(emptyMap())
@@ -387,6 +392,15 @@ class MainActivity : FragmentActivity() {
                                     else roomRelay.requestRevisionFromReview()
                                 },
                                 onOpenRolesEditor = { showRolesEditor = true },
+                                onApplyRoleTemplate = { template ->
+                                    roles = roomRepository.applyRoleTemplate(template)
+                                },
+                                onOpenOffice = { room ->
+                                    officeFromRoom = true
+                                    activeRoom = room
+                                    showRooms = false
+                                    currentScreen = Screen.Office(room.id)
+                                },
                                 onBack = {
                                     showRooms = false
                                     activeRoom = null
@@ -426,7 +440,12 @@ class MainActivity : FragmentActivity() {
                                             onSleepToggle = { target -> setAccountSleeping(target) },
                                             onRenameAccount = { target, name -> updateAccountLabel(target, name) },
                                             onNavigateToScreen = { currentScreen = it },
-                                            onOpenRooms = { showRooms = true }
+                                            onOpenRooms = { showRooms = true },
+                                            onOpenOffice = {
+                                                officeFromRoom = false
+                                                showRooms = false
+                                                currentScreen = Screen.Office(activeRoom?.id)
+                                            }
                                         )
                                         if (showAddSheet) {
                                             AddAccountSheet(
@@ -534,6 +553,45 @@ class MainActivity : FragmentActivity() {
                                         onBack = { currentScreen = Screen.Home }
                                     ) {
                                         HelpScreen()
+                                    }
+                                    is Screen.Office -> {
+                                        // v1.5.4 — Kantor: the room is
+                                        // the one named by the screen,
+                                        // else the active room (drawer
+                                        // entry), else null = pick one.
+                                        val officeRoomId = screen.roomId
+                                        val officeRoom = when {
+                                            officeRoomId != null ->
+                                                rooms.firstOrNull { it.id == officeRoomId }
+                                            else -> activeRoom
+                                        }
+                                        OfficeScreen(
+                                            room = officeRoom,
+                                            rooms = rooms,
+                                            roles = roles,
+                                            accounts = accounts,
+                                            isRoomActive = roomRelay.isRoomActive.collectAsState().value,
+                                            needsAttention = roomRelay.needsAttention.collectAsState().value,
+                                            currentStage = roomRelay.currentStage.collectAsState().value,
+                                            currentTurnAccountId = roomRelay.currentTurnAccountId.collectAsState().value,
+                                            quotaUsedByAccount = accounts.associate {
+                                                it.id to it.usageQuota?.weeklyUsedPercent
+                                            },
+                                            mascotAnimation = uiSettings.mascotAnimation,
+                                            onSelectRoom = { selected ->
+                                                activeRoom = selected
+                                                currentScreen = Screen.Office(selected.id)
+                                            },
+                                            onOpenAccount = { target -> openAccount(target) },
+                                            onOpenRooms = { showRooms = true },
+                                            onBack = {
+                                                if (officeFromRoom) {
+                                                    currentScreen = Screen.Room(officeRoom?.id)
+                                                } else {
+                                                    currentScreen = Screen.Home
+                                                }
+                                            }
+                                        )
                                     }
                                     is Screen.Room -> Unit // handled by the Room branch above
                                 }

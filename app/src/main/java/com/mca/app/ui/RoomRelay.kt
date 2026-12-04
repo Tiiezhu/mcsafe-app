@@ -137,6 +137,16 @@ class RoomRelay(
     private val _needsAttention = MutableStateFlow(false)
     val needsAttention: StateFlow<Boolean> = _needsAttention.asStateFlow()
 
+    // v1.5.4 (Kantor): the account whose turn is running right now,
+    // so the Office screen can animate the working member. Set just
+    // before sendViaComposer (after the host check passed) and
+    // cleared on EVERY exit path: after the reply arrives, on
+    // RoomFailure, in runRoom's finally, and in stop(). If one path
+    // forgets, a member shows "Working" forever — see §11 risk 2
+    // of the v1.5.4 brief.
+    private val _currentTurnAccountId = MutableStateFlow<String?>(null)
+    val currentTurnAccountId: StateFlow<String?> = _currentTurnAccountId.asStateFlow()
+
     // v1.5.0 — pass 2: artifact titles and room notifications from
     // the same AppStrings table as the UI. Relay LOG entries stay
     // English on purpose — they are diagnostics, not UI.
@@ -180,6 +190,10 @@ class RoomRelay(
     fun stop() {
         runJob?.cancel()
         runJob = null
+        // v1.5.4: clear the turn immediately — the cancelled run's
+        // finally clears it too, but the Office screen must not
+        // keep showing a working member while the job unwinds.
+        _currentTurnAccountId.value = null
     }
 
     /** User approved the pending review — the relay continues. */
@@ -238,7 +252,7 @@ class RoomRelay(
                 }
                 // Per-turn warm-up (v1.5.0 audit fix): warm the member's
                 // WebView right before its turn, so LRU eviction of an
-                // earlier member cannot break a 4-6 member room. The
+                // earlier member cannot break a 4-8 member room. The
                 // pre-warmed map is only a fallback.
                 val webView = warmAccount(member.accountId)
                     ?: webViews[member.accountId]
@@ -318,6 +332,10 @@ class RoomRelay(
                     transcript = current.messages,
                     reviewFeedback = reviewFeedback
                 )
+                // v1.5.4: the turn starts here — host check passed,
+                // quota passed, composer found. Members whose WebView
+                // failed above never show as working.
+                _currentTurnAccountId.value = member.accountId
                 val sent = sendViaComposer(webView, prompt)
                 if (!sent) {
                     throw RoomFailure(
@@ -346,6 +364,9 @@ class RoomRelay(
                 current = current.copy(messages = current.messages + message)
                 sentCount++
                 onEvent(RoomEvent.Message(room.id, message))
+                // v1.5.4: the reply arrived — this member's turn is
+                // over (clear #1 of 4; the next turn sets it again).
+                _currentTurnAccountId.value = null
                 maybeSaveArtifact(room.id, role, reply)
                 logRoom(room.id, "${role.name} replied (${reply.length} chars)", RoomLogLevel.INFO, onEvent)
 
@@ -402,10 +423,15 @@ class RoomRelay(
             // finally block finishes the run exactly once.
             endStatus = RoomStatus.NEEDS_ATTENTION
             endReason = e.reason
+            // v1.5.4: the failed member's turn is over (clear #2 of 4).
+            _currentTurnAccountId.value = null
             logRoom(room.id, e.reason, RoomLogLevel.ERROR, onEvent)
             Toast.makeText(context, e.reason, Toast.LENGTH_LONG).show()
             notifyRoom(stringsFor().rooms.roomStopped, e.reason)
         } finally {
+            // v1.5.4: every other exit (message cap, quota stop,
+            // user stop, break) clears the turn too (clear #3 of 4).
+            _currentTurnAccountId.value = null
             finishRun(room.id, current, endStatus, endReason, onEvent)
         }
     }

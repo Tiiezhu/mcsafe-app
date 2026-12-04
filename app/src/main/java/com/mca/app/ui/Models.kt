@@ -35,6 +35,8 @@ sealed interface Screen {
     data object Help : Screen
     data object About : Screen
     data class Room(val roomId: String?) : Screen
+    // v1.5.4 — Kantor: one room's office floor (roomId null = pick a room).
+    data class Office(val roomId: String?) : Screen
 }
 
 /**

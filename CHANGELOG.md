@@ -3,6 +3,29 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.4] - 2026-12-05
+
+### Added
+
+- Office screen ("Kantor", drawer item 8, or from a room's header):
+  a 2.5D Compose-native office floor for one room — one desk per
+  member with its real relay-derived status (working, recently
+  active, not ready, idle), pinch to zoom (1-2x), drag to pan, tap
+  a desk to focus it and see its latest reply, quota, and an Open
+  button. No 3D engine, no new image assets, no fake "online" dot.
+- Content Team role template: in the create/edit room form, pick
+  "Tim Konten" to add the 8 roles of a content-production team
+  (Content Manager, Creative Strategist, Scriptwriter, Talent,
+  Videographer, Video Editor, Graphic Designer, Social Media &
+  Community Specialist). Existing roles are kept; applying the
+  template twice adds nothing.
+
+### Changed
+
+- Room member limit raised from 6 to 8 accounts per room, so the
+  Content Team fits in one room. The 9th member checkbox is
+  disabled (not hidden), same as before.
+
 ## [1.5.3] - 2026-12-04
 
 ### Added

@@ -270,6 +270,22 @@ data class RoomsStrings(
     val roomNotifFinishedBody: String,
     // v1.5.2 — honest pre-start hint (was hardcoded in RoomScreen)
     val roomOpenAccountFirst: String,
+    // v1.5.4 — Kantor (office)
+    val officeTitle: String,
+    val officeNoRoom: String,
+    val officeCreateRoomHint: String,
+    val officeWorking: String,
+    val officeThinking: String,
+    val officeIdle: String,
+    val officeOffline: String,
+    val officeResetView: String,
+    val officeFocusHint: String,
+    val officeShowAll: String,
+    val officeReady: String,
+    // v1.5.4 — role template (Tim Konten)
+    val roleTemplate: String,
+    val roleTemplateNone: String,
+    val roleTemplateContentTeam: String,
 )
 
 /** Toasts and import results. */
@@ -580,6 +596,22 @@ private val stringsId = AppStrings(
         roomNotifFinishedBody = "{n} selesai.",
         // v1.5.2
         roomOpenAccountFirst = "Buka akun dan login ke muse.ai dulu",
+        // v1.5.4 — Kantor
+        officeTitle = "Kantor",
+        officeNoRoom = "Belum ada ruang",
+        officeCreateRoomHint = "Buat ruang dulu untuk melihat kantor.",
+        officeWorking = "Sedang bekerja",
+        officeThinking = "Baru aktif",
+        officeIdle = "Diam",
+        officeOffline = "Tidak siap",
+        officeResetView = "Atur ulang tampilan",
+        officeFocusHint = "Ketuk meja untuk fokus, ketuk lantai kosong untuk kembali.",
+        officeShowAll = "Lihat semua",
+        officeReady = "Siap",
+        // v1.5.4 — template peran
+        roleTemplate = "Template peran",
+        roleTemplateNone = "Kosong",
+        roleTemplateContentTeam = "Tim Konten",
     ),
     toasts = ToastsStrings(
         toastExported = "Daftar {n} akun diekspor.",
@@ -856,6 +888,22 @@ private val stringsEn = AppStrings(
         roomNotifFinishedBody = "{n} completed.",
         // v1.5.2
         roomOpenAccountFirst = "Open the account and log in to muse.ai first",
+        // v1.5.4 — Office
+        officeTitle = "Office",
+        officeNoRoom = "No rooms yet",
+        officeCreateRoomHint = "Create a room first to see the office.",
+        officeWorking = "Working",
+        officeThinking = "Recently active",
+        officeIdle = "Idle",
+        officeOffline = "Not ready",
+        officeResetView = "Reset view",
+        officeFocusHint = "Tap a desk to focus, tap the empty floor to go back.",
+        officeShowAll = "Show all",
+        officeReady = "Ready",
+        // v1.5.4 — role template
+        roleTemplate = "Role template",
+        roleTemplateNone = "None",
+        roleTemplateContentTeam = "Content Team",
     ),
     toasts = ToastsStrings(
         toastExported = "{n} accounts exported.",
@@ -1132,6 +1180,22 @@ private val stringsJa = AppStrings(
         roomNotifFinishedBody = "{n}が完了しました。",
         // v1.5.2
         roomOpenAccountFirst = "まずアカウントを開いて、muse.aiにログインしてください",
+        // v1.5.4 — オフィス
+        officeTitle = "オフィス",
+        officeNoRoom = "まだルームがありません",
+        officeCreateRoomHint = "オフィスを見るには、まずルームを作成してください。",
+        officeWorking = "作業中",
+        officeThinking = "最近アクティブ",
+        officeIdle = "待機中",
+        officeOffline = "準備ができていません",
+        officeResetView = "表示をリセット",
+        officeFocusHint = "机をタップしてフォーカス、空の床をタップして戻ります。",
+        officeShowAll = "すべて表示",
+        officeReady = "準備完了",
+        // v1.5.4 — 役割テンプレート
+        roleTemplate = "役割テンプレート",
+        roleTemplateNone = "なし",
+        roleTemplateContentTeam = "コンテンツチーム",
     ),
     toasts = ToastsStrings(
         toastExported = "{n}件のアカウントを書き出しました。",
@@ -1408,6 +1472,22 @@ private val stringsTh = AppStrings(
         roomNotifFinishedBody = "{n} เสร็จสิ้นแล้ว",
         // v1.5.2
         roomOpenAccountFirst = "เปิดบัญชีและเข้าสู่ระบบ muse.ai ก่อน",
+        // v1.5.4 — สำนักงาน
+        officeTitle = "สำนักงาน",
+        officeNoRoom = "ยังไม่มีห้อง",
+        officeCreateRoomHint = "สร้างห้องก่อนเพื่อดูสำนักงาน",
+        officeWorking = "กำลังทำงาน",
+        officeThinking = "เพิ่งใช้งาน",
+        officeIdle = "ว่าง",
+        officeOffline = "ยังไม่พร้อม",
+        officeResetView = "รีเซ็ตมุมมอง",
+        officeFocusHint = "แตะโต๊ะเพื่อโฟกัส แตะพื้นว่างเพื่อกลับ",
+        officeShowAll = "ดูทั้งหมด",
+        officeReady = "พร้อม",
+        // v1.5.4 — เทมเพลตบทบาท
+        roleTemplate = "เทมเพลตบทบาท",
+        roleTemplateNone = "ไม่มี",
+        roleTemplateContentTeam = "ทีมคอนเทนต์",
     ),
     toasts = ToastsStrings(
         toastExported = "ส่งออกบัญชี {n} บัญชีแล้ว",
@@ -1684,6 +1764,22 @@ private val stringsFil = AppStrings(
         roomNotifFinishedBody = "Tapos na ang {n}.",
         // v1.5.2
         roomOpenAccountFirst = "Buksan muna ang account at mag-log in sa muse.ai",
+        // v1.5.4 — Opisina
+        officeTitle = "Opisina",
+        officeNoRoom = "Wala pang room",
+        officeCreateRoomHint = "Gumawa muna ng room para makita ang office.",
+        officeWorking = "Nagtatrabaho",
+        officeThinking = "Kamakailang aktibo",
+        officeIdle = "Idle",
+        officeOffline = "Hindi pa handa",
+        officeResetView = "I-reset ang view",
+        officeFocusHint = "I-tap ang desk para mag-focus, i-tap ang bakanteng sahig para bumalik.",
+        officeShowAll = "Ipakita lahat",
+        officeReady = "Handa",
+        // v1.5.4 — template ng role
+        roleTemplate = "Template ng role",
+        roleTemplateNone = "Wala",
+        roleTemplateContentTeam = "Content Team",
     ),
     toasts = ToastsStrings(
         toastExported = "Na-export ang {n} account.",
@@ -1960,6 +2056,22 @@ private val stringsZh = AppStrings(
         roomNotifFinishedBody = "{n} 已完成。",
         // v1.5.2
         roomOpenAccountFirst = "请先打开账号并登录 muse.ai",
+        // v1.5.4 — 办公室
+        officeTitle = "办公室",
+        officeNoRoom = "还没有房间",
+        officeCreateRoomHint = "请先创建房间以查看办公室。",
+        officeWorking = "工作中",
+        officeThinking = "最近活跃",
+        officeIdle = "空闲",
+        officeOffline = "未就绪",
+        officeResetView = "重置视图",
+        officeFocusHint = "点按桌子聚焦，点按空地板返回。",
+        officeShowAll = "显示全部",
+        officeReady = "就绪",
+        // v1.5.4 — 角色模板
+        roleTemplate = "角色模板",
+        roleTemplateNone = "无",
+        roleTemplateContentTeam = "内容团队",
     ),
     toasts = ToastsStrings(
         toastExported = "已导出 {n} 个账号。",
@@ -2236,6 +2348,22 @@ private val stringsKo = AppStrings(
         roomNotifFinishedBody = "{n} 완료됨",
         // v1.5.2
         roomOpenAccountFirst = "먼저 계정을 열고 muse.ai에 로그인하세요",
+        // v1.5.4 — 오피스
+        officeTitle = "오피스",
+        officeNoRoom = "아직 방이 없습니다",
+        officeCreateRoomHint = "오피스를 보려면 먼저 방을 만드세요.",
+        officeWorking = "작업 중",
+        officeThinking = "최근 활동",
+        officeIdle = "대기 중",
+        officeOffline = "준비 안 됨",
+        officeResetView = "보기 초기화",
+        officeFocusHint = "책상을 탭하여 집중, 빈 바닥을 탭하여 돌아가기",
+        officeShowAll = "모두 보기",
+        officeReady = "준비 완료",
+        // v1.5.4 — 역할 템플릿
+        roleTemplate = "역할 템플릿",
+        roleTemplateNone = "없음",
+        roleTemplateContentTeam = "콘텐츠 팀",
     ),
     toasts = ToastsStrings(
         toastExported = "{n}개의 계정을 내보냈습니다.",
@@ -2512,6 +2640,22 @@ private val stringsEs = AppStrings(
         roomNotifFinishedBody = "{n} completada.",
         // v1.5.2
         roomOpenAccountFirst = "Abre la cuenta e inicia sesión en muse.ai primero",
+        // v1.5.4 — Oficina
+        officeTitle = "Oficina",
+        officeNoRoom = "Aún no hay salas",
+        officeCreateRoomHint = "Crea una sala primero para ver la oficina.",
+        officeWorking = "Trabajando",
+        officeThinking = "Activo recientemente",
+        officeIdle = "Inactivo",
+        officeOffline = "No listo",
+        officeResetView = "Restablecer vista",
+        officeFocusHint = "Toca un escritorio para enfocarlo, toca el piso vacío para volver.",
+        officeShowAll = "Ver todo",
+        officeReady = "Listo",
+        // v1.5.4 — plantilla de roles
+        roleTemplate = "Plantilla de roles",
+        roleTemplateNone = "Ninguna",
+        roleTemplateContentTeam = "Equipo de contenido",
     ),
     toasts = ToastsStrings(
         toastExported = "Se exportaron {n} cuentas.",

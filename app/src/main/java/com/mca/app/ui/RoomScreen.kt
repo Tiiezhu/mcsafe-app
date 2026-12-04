@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -92,6 +93,9 @@ fun RoomScreen(
     onStopRoom: () -> Unit,
     onApproveReview: (Boolean) -> Unit,
     onOpenRolesEditor: () -> Unit,
+    // v1.5.4 — Kantor: template peran di form, tombol Kantor di run view.
+    onApplyRoleTemplate: (List<RolePreset>) -> Unit,
+    onOpenOffice: (Room) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -105,6 +109,7 @@ fun RoomScreen(
             room = editingRoom,
             roles = roles,
             accounts = accounts,
+            onApplyRoleTemplate = onApplyRoleTemplate,
             onSave = { saved ->
                 onSaveRoom(saved)
                 showCreate = false
@@ -174,6 +179,7 @@ fun RoomScreen(
             onStart = { onStartRoom(activeRoom) },
             onStop = onStopRoom,
             onApproveReview = onApproveReview,
+            onOpenOffice = onOpenOffice,
             modifier = modifier
         )
     }
@@ -276,6 +282,7 @@ private fun RoomFormView(
     room: Room?,
     roles: List<RolePreset>,
     accounts: List<MuseAccount>,
+    onApplyRoleTemplate: (List<RolePreset>) -> Unit,
     onSave: (Room) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
@@ -286,6 +293,13 @@ private fun RoomFormView(
     var selectedMembers by remember {
         mutableStateOf(room?.members ?: emptyList())
     }
+    // v1.5.4 — template peran: "Kosong" = jangan terapkan template
+    // apa pun (peran tetap seperti sekarang); "Tim Konten" =
+    // gabungkan 8 peran tim konten ke daftar peran (peran yang
+    // sudah ada tidak dihapus, penerapan kedua tidak menduplikasi).
+    // Penerapan template searah — "Kosong" tidak mengembalikan
+    // peran yang sudah digabung; hapus peran lewat editor peran.
+    var templateApplied by remember { mutableStateOf(false) }
     var messageCap by remember { mutableIntStateOf(room?.messageCap ?: 30) }
     var revisionRounds by remember { mutableIntStateOf(room?.revisionRounds ?: 2) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -320,6 +334,29 @@ private fun RoomFormView(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = s.rooms.roleTemplate,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FilterChip(
+                selected = !templateApplied,
+                onClick = { templateApplied = false },
+                label = { Text(s.rooms.roleTemplateNone) }
+            )
+            FilterChip(
+                selected = templateApplied,
+                onClick = {
+                    onApplyRoleTemplate(contentTeamRoles())
+                    templateApplied = true
+                },
+                label = { Text(s.rooms.roleTemplateContentTeam) }
+            )
+        }
         accounts.forEach { account ->
             val member = selectedMembers.firstOrNull { it.accountId == account.id }
             val checked = member != null
@@ -333,7 +370,7 @@ private fun RoomFormView(
                     Checkbox(
                         checked = checked,
                         // Audit fix (v1.5.0): at most MAX_ROOM_MEMBERS
-                        // members per room. The 7th checkbox is disabled,
+                        // members per room. The 9th checkbox is disabled,
                         // not hidden, so the limit is visible without a
                         // new string.
                         enabled = checked || selectedMembers.size < RoomRepository.MAX_ROOM_MEMBERS,
@@ -485,6 +522,8 @@ private fun RoomRunView(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onApproveReview: (Boolean) -> Unit,
+    // v1.5.4 — Kantor: buka lantai kantor untuk ruang ini.
+    onOpenOffice: (Room) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
@@ -574,6 +613,11 @@ private fun RoomRunView(
                     Spacer(Modifier.width(4.dp))
                     Text(s.rooms.stopRoom)
                 }
+                OutlinedButton(onClick = { onOpenOffice(room) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.Store, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(s.rooms.officeTitle)
+                }
             } else {
                 Button(
                     onClick = onStart,
@@ -583,6 +627,11 @@ private fun RoomRunView(
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
                     Text(s.rooms.startRoom)
+                }
+                OutlinedButton(onClick = { onOpenOffice(room) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.Store, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(s.rooms.officeTitle)
                 }
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.Edit, contentDescription = null)

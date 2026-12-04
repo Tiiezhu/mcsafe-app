@@ -92,7 +92,12 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.3 (baru): Banner maskot kini beranimasi (bergerak " +
+                    "1.5.4 (baru): Layar Kantor untuk melihat tim ruang " +
+                        "bekerja: meja tiap anggota dengan status asli dari " +
+                        "relay, cubit untuk zoom, ketuk meja untuk fokus. " +
+                        "Template peran Tim Konten dengan 8 peran, dan batas " +
+                        "anggota ruang naik dari 6 menjadi 8.\n\n" +
+                        "1.5.3 — Banner maskot kini beranimasi (bergerak " +
                         "pelan, partikel, orbit) dan bisa disentuh untuk " +
                         "berputar. Menu samping kini berisi 7 layar terpisah: " +
                         "Beranda, Profil, Kostumisasi, Bahasa, Pengaturan, " +

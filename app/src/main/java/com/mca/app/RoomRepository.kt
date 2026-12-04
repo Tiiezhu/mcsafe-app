@@ -111,6 +111,20 @@ class RoomRepository(context: Context) {
         return list
     }
 
+    /**
+     * Role template (v1.5.4, Kantor): add every template role whose
+     * id is not already present, keeping the user's existing roles
+     * (custom roles are never deleted by a template, and applying
+     * the same template twice adds nothing). No new prefs field.
+     */
+    fun applyRoleTemplate(template: List<RolePreset>): List<RolePreset> {
+        val current = loadRoles()
+        val merged = current + template.filter { t -> current.none { it.id == t.id } }
+        if (merged.size == current.size) return current
+        saveRoles(merged)
+        return loadRoles()
+    }
+
     private fun parseRoles(array: JSONArray): List<RolePreset> =
         buildList(array.length()) {
             for (i in 0 until array.length()) {
@@ -152,7 +166,7 @@ class RoomRepository(context: Context) {
         val rooms = loadRooms()
         // Audit fix (v1.5.0): at most MAX_ROOM_MEMBERS members per
         // room. A NEW room above the cap is rejected (the form
-        // disables the 7th checkbox, so this only triggers on
+        // disables the 9th checkbox, so this only triggers on
         // crafted data). An EXISTING room is grandfathered so relay
         // updates (messages, status) can still persist for it.
         if (room.members.size > MAX_ROOM_MEMBERS && rooms.none { it.id == room.id }) {
@@ -403,6 +417,6 @@ class RoomRepository(context: Context) {
         private const val MAX_MESSAGES_PER_ROOM = 500
         private const val MAX_LOG_PER_ROOM = 300
         private const val MAX_ARTIFACTS_PER_ROOM = 20
-        const val MAX_ROOM_MEMBERS = 6
+        const val MAX_ROOM_MEMBERS = 8
     }
 }

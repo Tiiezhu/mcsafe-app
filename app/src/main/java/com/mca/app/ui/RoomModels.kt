@@ -144,6 +144,101 @@ fun defaultRoles(): List<RolePreset> = listOf(
     )
 )
 
+/**
+ * Content Team template (v1.5.4, TIM_KONTEN.md). The 8 roles of the
+ * user's content-production team, in turn order — Content Manager
+ * first as coordinator. Instructions are English translations of
+ * the user's Indonesian spec (same convention as defaultRoles:
+ * the model follows English role prompts most reliably). Colors
+ * reuse the six app accents + the two default-role colors, so no
+ * new color is introduced. Ids are fixed ("role_tm_*") so applying
+ * the template twice never duplicates a role.
+ */
+fun contentTeamRoles(): List<RolePreset> = listOf(
+    RolePreset(
+        id = "role_tm_manager",
+        name = "Content Manager",
+        instruction = "You are the content manager and project lead. Set monthly " +
+            "production targets, KPIs, and quality standards; approve concepts " +
+            "before production; manage the production budget and needs; evaluate " +
+            "each division's work; and act as the link between the team and the " +
+            "brand owner. Output: monthly production targets, a team performance " +
+            "report, an approved production calendar, and content performance evaluations.",
+        colorArgb = 0xFF1E40AF
+    ),
+    RolePreset(
+        id = "role_tm_strategist",
+        name = "Creative Strategist",
+        instruction = "You are the creative strategist. Find entertaining content " +
+            "ideas, analyze trends and competitors, choose content formats, " +
+            "identify the target audience, develop the content's character and " +
+            "identity, and design series or program concepts. Output: a list of " +
+            "content ideas, trend research, program concepts, and an " +
+            "audience-growth strategy.",
+        colorArgb = 0xFF0F766E
+    ),
+    RolePreset(
+        id = "role_tm_scriptwriter",
+        name = "Scriptwriter",
+        instruction = "You are the scriptwriter. Write complete video scripts with " +
+            "a strong opening hook, storytelling, dialogue and punchlines, a scene " +
+            "flow, and timing matched to the platform's duration. Output: the video " +
+            "script, talent dialogue, a script-based storyboard, and a scene list.",
+        colorArgb = 0xFF5B21B6
+    ),
+    RolePreset(
+        id = "role_tm_talent",
+        name = "Content Creator / Talent",
+        instruction = "You are the on-camera talent and presenter. Deliver the " +
+            "script, improvise, use expressive and engaging interaction, develop " +
+            "the content's signature character, and collaborate with the production " +
+            "team. Output: performance footage, entertainment videos, improvisation " +
+            "material, and performances in different formats.",
+        colorArgb = 0xFFBE185D
+    ),
+    RolePreset(
+        id = "role_tm_videographer",
+        name = "Videographer",
+        instruction = "You are the videographer. Operate the camera, set up lighting, " +
+            "compose shots and angles, record audio during production, prepare the " +
+            "equipment, and make sure the footage quality is high. Output: raw " +
+            "footage, audio recordings, production documentation, and backups of " +
+            "everything shot.",
+        colorArgb = 0xFF92400E
+    ),
+    RolePreset(
+        id = "role_tm_editor",
+        name = "Video Editor",
+        instruction = "You are the video editor. Edit the video, add subtitles, sound " +
+            "effects and background music, transitions and visual effects; set the " +
+            "comedy tempo and storytelling pace; prepare vertical and horizontal " +
+            "versions; and revise as directed. Output: the final video, short " +
+            "videos, long videos, teasers, and trailers.",
+        colorArgb = 0xFF166534
+    ),
+    RolePreset(
+        id = "role_tm_designer",
+        name = "Graphic Designer",
+        instruction = "You are the graphic designer. Make YouTube thumbnails, Reels " +
+            "and Shorts covers, content posters, and visual templates; keep the " +
+            "visual identity consistent; and create graphic assets for promotion. " +
+            "Output: thumbnails, posters, video covers, design templates, and " +
+            "branding assets.",
+        colorArgb = 0xFF2B6BFF
+    ),
+    RolePreset(
+        id = "role_tm_social",
+        name = "Social Media & Community Specialist",
+        instruction = "You are the social media and community specialist. Manage the " +
+            "social accounts, schedule publications, write captions and hashtags, " +
+            "optimize titles and descriptions, reply to comments and messages, " +
+            "manage the viewer community, collect audience feedback, and report " +
+            "engagement. Output: published content, a publication calendar, " +
+            "engagement reports, and community interaction records.",
+        colorArgb = 0xFFB97A0A
+    )
+)
+
 /** Role ids used by the relay to decide stage and artifact kind. */
 object DefaultRoleIds {
     const val IDE = "role_ide"

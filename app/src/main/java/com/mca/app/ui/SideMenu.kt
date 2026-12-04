@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +54,7 @@ import androidx.compose.ui.unit.dp
 
 /** Which drawer item is currently showing. */
 enum class DrawerItem {
-    HOME, PROFILE, CUSTOMIZE, LANGUAGE, SETTINGS, HELP, ABOUT
+    HOME, PROFILE, CUSTOMIZE, LANGUAGE, SETTINGS, HELP, ABOUT, OFFICE
 }
 
 private val amOut = CubicBezierEasing(0.42f, 0f, 0f, 1f)
@@ -79,6 +80,7 @@ fun DrawerContent(
     onSettings: () -> Unit,
     onHelp: () -> Unit,
     onAbout: () -> Unit,
+    onOffice: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
@@ -177,6 +179,16 @@ fun DrawerContent(
             index = 6,
             entered = entered,
             onClick = onAbout
+        )
+        // v1.5.4 — Kantor, last (the v1.5.3 order of the 7 items
+        // above is locked; appending at the end moves nothing).
+        DrawerRow(
+            icon = Icons.Filled.Store,
+            label = s.rooms.officeTitle,
+            selected = selected == DrawerItem.OFFICE,
+            index = 7,
+            entered = entered,
+            onClick = onOffice
         )
     }
 }

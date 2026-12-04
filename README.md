@@ -3,7 +3,7 @@
 MCSafe App (`com.mca.app`) is a multi-account WebView container for
 [muse.ai](https://muse.ai), written in Kotlin + Jetpack Compose.
 
-> **Version:** `1.5.3-safe` (`versionCode 11`)
+> **Version:** `1.5.4-safe` (`versionCode 12`)
 >
 > **No 100% safety guarantee.** What this repo guarantees is
 > **transparency**: the full source is auditable, builds are
@@ -21,11 +21,15 @@ MCSafe App (`com.mca.app`) is a multi-account WebView container for
   when you tap "Sync Quota", or automatically on page load when
   enabled in Settings > Data. The injected script runs only
   on the exact host `muse.ai` and reads subscription data only.
-- **Rooms** — up to 6 accounts work as a team (roles: Ide/Riset,
-  Scripter, Reviewer, Editor, Admin Posting), relaying the
-  transcript between them with a live timeline, log, results,
-  and summary. Room chats only, with a visible "room running"
-  banner; see [SECURITY.md](SECURITY.md).
+- **Rooms** — up to 8 accounts work as a team (roles: Ide/Riset,
+  Scripter, Reviewer, Editor, Admin Posting, or the 8-role Content
+  Team template), relaying the transcript between them with a live
+  timeline, log, results, and summary. Room chats only, with a
+  visible "room running" banner; see [SECURITY.md](SECURITY.md).
+- **Office (Kantor)** — a 2.5D Compose-native office floor for one
+  room: one desk per member with its real relay-derived status
+  (working / recently active / not ready / idle), pinch to zoom,
+  drag to pan, tap a desk to focus it. No 3D engine, no new assets.
 - **Generic notifications only** — "New message in \<label\>".
   Chat content is never read, stored, or shown.
 - **Address bar + Logout** — the current host is always visible;

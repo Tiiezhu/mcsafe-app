@@ -106,7 +106,9 @@ fun AccountSwitcherScreen(
     onSleepToggle: (MuseAccount) -> Unit,
     onRenameAccount: (MuseAccount, String) -> Unit,
     onNavigateToScreen: (Screen) -> Unit,
-    onOpenRooms: () -> Unit
+    onOpenRooms: () -> Unit,
+    // v1.5.4 — Kantor: drawer item 8 opens the office.
+    onOpenOffice: () -> Unit
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -132,7 +134,8 @@ fun AccountSwitcherScreen(
                     onLanguage = { closeDrawer(); onNavigateToScreen(Screen.Language) },
                     onSettings = { closeDrawer(); onNavigateToScreen(Screen.Settings) },
                     onHelp = { closeDrawer(); onNavigateToScreen(Screen.Help) },
-                    onAbout = { closeDrawer(); onNavigateToScreen(Screen.About) }
+                    onAbout = { closeDrawer(); onNavigateToScreen(Screen.About) },
+                    onOffice = { closeDrawer(); onOpenOffice() }
                 )
             }
         }
