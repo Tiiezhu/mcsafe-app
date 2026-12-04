@@ -24,19 +24,20 @@ fun AddAccountSheet(
     onCreateAndOpen: (String, String) -> Unit
 ) {
     var label by remember { mutableStateOf(suggestedLabel) }
+    val s = LocalAppStrings.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Tambah Akun")
+            Text(s.addAccount)
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it.take(40) },
-                label = { Text("Nama akun") },
+                label = { Text(s.labelField) },
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
                 onClick = { onCreateAndOpen(label.trim().ifEmpty { suggestedLabel }, AccentPreset.TEAL.id) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Buat & Buka") }
+            ) { Text(s.createAndOpen) }
         }
     }
 }

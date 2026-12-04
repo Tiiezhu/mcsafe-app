@@ -73,7 +73,7 @@ class TelemetryCollector(private val context: Context) {
                     connectTimeout = 4500
                     readTimeout = 4500
                     instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "McaApp/1.2")
+                    setRequestProperty("User-Agent", "MCSafe/1.4")
                 }
                 try {
                     val code = conn.responseCode

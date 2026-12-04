@@ -379,7 +379,7 @@ class SafeWebViewManager {
                 if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
                 if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
                 setTitle(fileName)
-                setDescription("Mengunduh dari MCA App")
+                setDescription("Mengunduh dari MCSafe App")
                 setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )

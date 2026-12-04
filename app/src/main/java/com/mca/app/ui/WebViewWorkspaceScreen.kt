@@ -50,6 +50,7 @@ fun WebViewWorkspaceScreen(
     var progress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showSwitcher by remember { mutableStateOf(false) }
+    val s = LocalAppStrings.current
 
     BackHandler {
         val wv = webViewRef
@@ -69,7 +70,7 @@ fun WebViewWorkspaceScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onBackToAccounts) { Text("← Akun") }
+                    TextButton(onClick = onBackToAccounts) { Text("← ${s.dashboard}") }
                     Text(
                         activeAccount.label,
                         modifier = Modifier.weight(1f),
@@ -107,14 +108,14 @@ fun WebViewWorkspaceScreen(
                                 // R6: peringatan merah saat host bukan muse.ai.
                                 if (host != null && !isMuse) {
                                     Text(
-                                        "Bukan muse.ai — jangan login di sini!",
+                                        s.notMuseWarning,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }
                             }
-                            TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text("muse.ai") }
-                            TextButton(onClick = onLogout) { Text("Logout") }
+                            TextButton(onClick = { webViewRef?.let(onBackToMuse) }) { Text(s.openInMuse) }
+                            TextButton(onClick = onLogout) { Text(s.logout) }
                         }
                     }
                 }

@@ -1,6 +1,7 @@
 package com.mca.app.ui
 
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -10,50 +11,58 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mca.app.R
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Panggung maskot 3D di layar utama.
+ * Mascot stage (v1.4.0, minimalist).
  *
- * Maskot (launcher_m.png) melayang dan miring dengan perspektif
- * nyata (graphicsLayer rotationX/rotationY + cameraDistance),
- * dikelilingi tiga titik orbit dan bayangan yang ikut mengecil
- * saat maskot naik — jadi ruang kosong di bawah daftar akun
- * terisi gerakan, bukan kekosongan.
+ * Flat deep-navy stage — no radial glow, no gradient wash (antislop:
+ * a glow behind the hero is the most common AI tell). The mascot
+ * floats slowly and tilts in real perspective (graphicsLayer
+ * rotationX/rotationY + cameraDistance), with a thin orbit ring and
+ * three small dots. Tapping the mascot spins it once in 3D — the
+ * one playful micro-interaction on the home screen.
  *
- * Hanya transform/opacity yang dianimasikan (tanpa layout shift).
- * Bila skala animasi sistem dimatikan (Pengaturan developer /
- * aksesibilitas), maskot tampil statis — animasi tidak pernah
- * menyembunyikan konten.
+ * Motion is calm on purpose: small angles, slow durations, and it
+ * stops entirely when the user turns mascot animation off in
+ * Settings, or when the system animator scale is 0.
  */
 @Composable
-fun MascotStage(modifier: Modifier = Modifier) {
+fun MascotStage(
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    mascotSize: Dp = 112.dp
+) {
     val context = LocalContext.current
-    // Saklar mati bawaan sistem: animator duration scale 0 berarti
-    // pengguna mematikan animasi di tingkat OS.
-    val motionOn = remember {
+    val systemMotionOn = remember {
         runCatching {
             Settings.Global.getFloat(
                 context.contentResolver,
@@ -62,9 +71,23 @@ fun MascotStage(modifier: Modifier = Modifier) {
             )
         }.getOrDefault(1f) != 0f
     }
+    val motionOn = enabled && systemMotionOn
     val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
 
-    // Nilai animasi; statis bila motionOn false.
+    // Tap-to-spin: one 360 deg rotationY, then back to idle.
+    val spin = remember { Animatable(0f) }
+    var spinning by remember { mutableStateOf(false) }
+    fun onMascotTap() {
+        if (!motionOn || spinning) return
+        spinning = true
+        scope.launch {
+            spin.animateTo(360f, animationSpec = tween(650, easing = LinearEasing))
+            spin.snapTo(0f)
+            spinning = false
+        }
+    }
+
     val rotY: Float
     val rotX: Float
     val floatY: Float
@@ -72,29 +95,28 @@ fun MascotStage(modifier: Modifier = Modifier) {
     if (motionOn) {
         val transition = rememberInfiniteTransition(label = "mascot")
         rotY = transition.animateFloat(
-            initialValue = -14f,
-            targetValue = 14f,
+            initialValue = -8f,
+            targetValue = 8f,
             animationSpec = infiniteRepeatable(
-                // tween() tanpa easing memakai easing bawaan.
-                animation = tween(3600),
+                animation = tween(5200),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "rotY"
         ).value
         rotX = transition.animateFloat(
-            initialValue = 7f,
-            targetValue = -7f,
+            initialValue = 4f,
+            targetValue = -4f,
             animationSpec = infiniteRepeatable(
-                animation = tween(4200),
+                animation = tween(6100),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "rotX"
         ).value
         floatY = transition.animateFloat(
-            initialValue = -9f,
-            targetValue = 9f,
+            initialValue = -5f,
+            targetValue = 5f,
             animationSpec = infiniteRepeatable(
-                animation = tween(2400),
+                animation = tween(3400),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "floatY"
@@ -103,7 +125,7 @@ fun MascotStage(modifier: Modifier = Modifier) {
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(9000, easing = LinearEasing)
+                animation = tween(12000, easing = LinearEasing)
             ),
             label = "orbit"
         ).value
@@ -114,34 +136,21 @@ fun MascotStage(modifier: Modifier = Modifier) {
         orbit = 0f
     }
 
+    val stageHeight = mascotSize + 44.dp
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(196.dp),
+            .height(stageHeight),
         contentAlignment = Alignment.Center
     ) {
-        // Cahaya latar radial di belakang maskot.
-        Box(
-            modifier = Modifier
-                .size(180.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF2B6BFF).copy(alpha = 0.55f),
-                            Color(0xFF2B6BFF).copy(alpha = 0.0f)
-                        )
-                    )
-                )
-        )
-        // Elips orbit + tiga titik yang mengorbit.
-        Canvas(modifier = Modifier.fillMaxWidth().height(196.dp)) {
+        // Thin orbit ellipse + three small dots (real motion, no glow).
+        Canvas(modifier = Modifier.fillMaxWidth().height(stageHeight)) {
             val cx = size.width / 2f
             val cy = size.height / 2f
-            val rx = size.width * 0.40f
-            val ry = size.height * 0.36f
+            val rx = size.width * 0.38f
+            val ry = size.height * 0.34f
             drawOval(
-                color = Color.White.copy(alpha = 0.20f),
+                color = Color.White.copy(alpha = 0.16f),
                 topLeft = Offset(cx - rx, cy - ry),
                 size = Size(rx * 2f, ry * 2f),
                 style = Stroke(width = 1.dp.toPx())
@@ -157,32 +166,33 @@ fun MascotStage(modifier: Modifier = Modifier) {
                 val y = cy + ry * sin(angle).toFloat()
                 drawCircle(
                     color = dotColors[i],
-                    radius = 5.dp.toPx(),
+                    radius = 4.dp.toPx(),
                     center = Offset(x, y)
                 )
             }
         }
-        // Bayangan di bawah maskot: mengecil saat maskot naik.
+        // Shadow under the mascot: shrinks as it rises.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .size(120.dp, 14.dp)
+                .size(mascotSize * 0.8f, 10.dp)
                 .graphicsLayer {
-                    val lift = (floatY + 9f) / 18f // 0..1
-                    scaleX = 1f - lift * 0.22f
-                    alpha = 0.32f - lift * 0.14f
+                    val lift = (floatY + 5f) / 10f // 0..1
+                    scaleX = 1f - lift * 0.2f
+                    alpha = 0.30f - lift * 0.12f
                 }
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.45f))
         )
-        // Maskot dengan kemiringan 3D (perspektif nyata).
+        // Mascot with real 3D tilt; tap to spin.
         Image(
             painter = painterResource(id = R.drawable.launcher_m),
-            contentDescription = "Maskot MCA App",
+            contentDescription = "Mascot MCSafe App",
             modifier = Modifier
-                .size(148.dp)
+                .size(mascotSize)
+                .clickable(enabled = motionOn) { onMascotTap() }
                 .graphicsLayer {
-                    rotationY = rotY
+                    rotationY = rotY + spin.value
                     rotationX = rotX
                     translationY = floatY
                     cameraDistance = 12f * density

@@ -27,7 +27,7 @@ fun LockScreen(onUnlockRequest: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("MCA App terkunci", style = MaterialTheme.typography.headlineMedium)
+        Text("MCSafe App terkunci", style = MaterialTheme.typography.headlineMedium)
         Text(
             "Verifikasi sidik jari atau PIN perangkat untuk membuka akun-akunmu.",
             style = MaterialTheme.typography.bodyMedium

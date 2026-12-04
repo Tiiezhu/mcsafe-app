@@ -56,7 +56,7 @@ object AppLockHelper {
             }
         )
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Buka MCA App")
+            .setTitle("Buka MCSafe App")
             .setSubtitle("Verifikasi sidik jari atau PIN perangkat")
             .setAllowedAuthenticators(ALLOWED_AUTHENTICATORS)
             .build()

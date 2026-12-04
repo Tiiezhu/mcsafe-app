@@ -17,7 +17,31 @@ enum class AccountFilter(val label: String) {
 enum class HomeTab(val label: String) {
     ACCOUNTS("Akun"),
     MONITOR("Monitor"),
-    SESSIONS("Sesi")
+    SESSIONS("Sesi"),
+    SETTINGS("Pengaturan")
+}
+
+/**
+ * UI preferences (v1.4.0 Settings). One immutable snapshot passed
+ * from MainActivity down to the home screens; a single
+ * onUiSettingsChange callback writes it back to SharedPreferences.
+ */
+@Immutable
+data class UiSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.AUTO,
+    val accent: AppAccent = AppAccent.BLUE,
+    val compact: Boolean = true,
+    val mascotAnimation: Boolean = true
+)
+
+/** Result of the in-app update check (GitHub latest release). */
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object Latest : UpdateState
+    data class Available(val tag: String, val url: String) : UpdateState
+    data object Failed : UpdateState
 }
 
 enum class AccentPreset(
