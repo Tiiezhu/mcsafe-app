@@ -222,7 +222,11 @@ private fun DrawerRow(
             .clip(RoundedCornerShape(10.dp))
             .background(bg)
             .clickable(
+                // indication is a required parameter of this overload
+                // (no default): null here — pressed feedback already
+                // comes from the animated background + icon slide.
                 interactionSource = interactionSource,
+                indication = null,
                 onClick = onClick
             )
             .padding(horizontal = 12.dp, vertical = 13.dp),
