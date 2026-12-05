@@ -323,7 +323,7 @@ class RoomRelay(
                 // as NEEDS_ATTENTION instead. v1.5.7: before failing,
                 // dump what buttons ARE on the page into the Room
                 // log, so the next live test reveals the real label.
-                if (!tryOpenNewChat(webView)) {
+                if (!tryOpenNewChat(webView, room.id, onEvent)) {
                     logNewChatDiagnostics(webView, room.id, onEvent)
                     logNewChatStructure(webView, room.id, onEvent)
                     logNewChatMainStructure(webView, room.id, onEvent)
@@ -729,8 +729,24 @@ class RoomRelay(
      * root (buttons/links first, then the [data-testid]
      * fallback, then clickable div/span with the same 60-char
      * guard). shadowRoot access is same-origin by nature.
+     * v1.5.15: a live Brave screenshot (13:40) ends the hunt
+     * for the button's label: the new-chat control is the "+"
+     * beside the side-chat list heading, and tapping it opens
+     * /thread/new on the same origin. That "+" label never
+     * appeared in any diagnostics list, so no needle can aim
+     * at it — instead, after the four click passes fail in an
+     * attempt, tryNavigateNewThread navigates to the relative
+     * path /thread/new (no new URL guessed: the origin is the
+     * page already open), polls the URL, and only returns true
+     * once the composer is ready. The retry loop, the 3 s
+     * panel wait, the 1.5 s retry delay, and the fail-hard are
+     * unchanged.
      */
-    private suspend fun tryOpenNewChat(webView: WebView): Boolean {
+    private suspend fun tryOpenNewChat(
+        webView: WebView,
+        roomId: String,
+        onEvent: (RoomEvent) -> Unit
+    ): Boolean {
         val script = "(function(){" +
             "var needles=['new chat','chat baru','new conversation','start new chat','obrolan baru','percakapan baru','buat chat baru'];" +
             "function hasNeedle(s){s=(s||'').toLowerCase();" +
@@ -786,6 +802,10 @@ class RoomRelay(
         var panelOpened = false
         repeat(NEW_CHAT_ATTEMPTS) { attempt ->
             if (evalJs(webView, script)?.trim() == "1") return true
+            // v1.5.15: navigation fallback (see KDoc above) —
+            // only after the four click passes found nothing
+            // in this attempt.
+            if (tryNavigateNewThread(webView, roomId, onEvent)) return true
             if (attempt < NEW_CHAT_ATTEMPTS - 1) {
                 if (!panelOpened) {
                     panelOpened = true
@@ -802,6 +822,58 @@ class RoomRelay(
         }
         return false
     }
+
+    /**
+     * v1.5.15: navigation fallback — the last resort inside an
+     * attempt, only after the four click passes found nothing.
+     * A live Brave screenshot (13:40) shows the new-chat control
+     * is the "+" beside the side-chat list heading, and tapping
+     * it opens /thread/new on the same origin. That "+" label
+     * never appeared in any diagnostics list, so clicking cannot
+     * aim at it — navigate to the relative path instead. No new
+     * URL is guessed: the origin is the page already open, and
+     * the path is what the screenshot's address bar showed.
+     * After window.location.assign the page reloads, so the
+     * evaluateJavascript result cannot be trusted — fire it
+     * with runCatching, ignore the result, then poll the
+     * WebView URL (same 500 ms pattern as waitForMuseHost)
+     * until it lands on /thread/new (10 s deadline). Only
+     * return true once the composer is ready too
+     * (waitForComposer), so the caller never types into the
+     * wrong page. False on any timeout — the caller's
+     * fail-hard then runs as before.
+     */
+    private suspend fun tryNavigateNewThread(
+        webView: WebView,
+        roomId: String,
+        onEvent: (RoomEvent) -> Unit
+    ): Boolean {
+        if (!isOnNewThread(webView)) {
+            // Fire-and-forget: the reload destroys the JS
+            // context, so this call's result is meaningless.
+            runCatching {
+                evalJs(webView, "window.location.assign('" + NEW_THREAD_PATH + "')")
+            }
+            val deadlineMs = System.currentTimeMillis() + NEW_THREAD_URL_TIMEOUT_MS
+            var arrived = false
+            while (System.currentTimeMillis() < deadlineMs) {
+                if (isOnNewThread(webView)) { arrived = true; break }
+                delay(500L)
+            }
+            if (!arrived) return false
+        }
+        if (!waitForComposer(webView)) return false
+        logRoom(roomId, "New-chat navigate — /thread/new", RoomLogLevel.INFO, onEvent)
+        return true
+    }
+
+    /** True only on muse.ai at the /thread/new path. */
+    private fun isOnNewThread(webView: WebView): Boolean =
+        runCatching {
+            val uri = Uri.parse(webView.url)
+            uri.host?.lowercase() == "muse.ai" &&
+                uri.path?.contains(NEW_THREAD_PATH) == true
+        }.getOrDefault(false)
 
     /**
      * v1.5.7 diagnostics (v2 in v1.5.9): the new-chat button was
@@ -1151,6 +1223,12 @@ class RoomRelay(
         // and iframes the "New-chat hidden" line records.
         private const val NEW_CHAT_HIDDEN_HOSTS_MAX = 20
         private const val NEW_CHAT_HIDDEN_FRAMES_MAX = 10
+        // v1.5.15: navigation fallback — relative path of the
+        // fresh-thread page (see tryNavigateNewThread). The
+        // origin is never written here: the WebView is already
+        // on muse.ai, and the path is relative to it.
+        private const val NEW_THREAD_PATH = "/thread/new"
+        private const val NEW_THREAD_URL_TIMEOUT_MS = 10_000L
         private const val NEW_CHAT_DIAG_MAX_ITEMS = 80
         private const val NEW_CHAT_DIAG_LABEL_CHARS = 40
         private const val QUOTA_STOP_PERCENT = 90

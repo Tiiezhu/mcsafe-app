@@ -3,6 +3,24 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.15] - 2026-12-05
+
+### Fixed
+
+- New-chat fallback: navigate to /thread/new. A live Brave
+  screenshot (13:40) shows the new-chat control is the "+"
+  beside the side-chat list, and tapping it opens /thread/new
+  on the same origin — but that "+" label never appeared in
+  any diagnostics list, so no needle can aim at it. After the
+  four click passes fail in an attempt, the relay now assigns
+  the relative path /thread/new (no new URL guessed), polls
+  the URL for up to 10 s, and only succeeds once the composer
+  is ready — otherwise the fail-hard still stops the run
+  instead of typing into the wrong page. A successful
+  navigation logs "New-chat navigate — /thread/new" so the
+  log shows which path opened the chat. Retry 3x, the 3 s
+  panel wait, and the 1.5 s retry delay stay unchanged.
+
 ## [1.5.14] - 2026-12-05
 
 ### Fixed

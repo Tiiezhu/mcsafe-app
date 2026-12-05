@@ -92,7 +92,18 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.14 (baru): Pencarian tombol obrolan " +
+                    "1.5.15 (baru): Bila tombol obrolan baru " +
+                        "tetap tidak ketemu, Room kini mencoba " +
+                        "pindah ke halaman thread baru (/thread/new) " +
+                        "— jalur yang sama seperti mengetuk tombol " +
+                        "'+' di samping daftar obrolan. Room hanya " +
+                        "mengirim pesan bila halaman baru sudah " +
+                        "terbuka DAN kolom ketik sudah siap; bila " +
+                        "tidak, Room tetap berhenti dengan aman " +
+                        "tanpa mengetik ke chat lamamu. Log mencatat " +
+                        "\"New-chat navigate — /thread/new\" bila " +
+                        "jalur ini berhasil.\\n\\n" +
+                        "1.5.14: Pencarian tombol obrolan " +
                         "baru kini juga mengintip ke dalam shadow " +
                         "root — tempat yang tidak bisa dilihat " +
                         "pencarian biasa. Bila tombol tetap tidak " +
