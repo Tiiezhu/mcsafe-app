@@ -3,6 +3,23 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.12] - 2026-12-05
+
+### Fixed
+
+- After opening the chat-list panel, the relay now waits 3 s
+  for the panel content to finish loading before retrying the
+  new-chat search (the live 12:11 diagnostics list still
+  showed "Memuat..." entries when the search ran). The
+  regular 1.5 s retry pause is unchanged.
+- New diagnostics line (v4): when the new-chat button still
+  isn't found, the Room log now also records the structure of
+  the page header/sidebar (`tag[role]:label` for each
+  descendant, labels from aria-label/title/data-testid only —
+  never textContent, so private chat titles never enter the
+  log). Clickable div/span controls without a label are
+  recorded as `(klik)`.
+
 ## [1.5.11] - 2026-12-05
 
 ### Fixed

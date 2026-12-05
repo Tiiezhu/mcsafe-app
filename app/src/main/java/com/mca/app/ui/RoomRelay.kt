@@ -325,6 +325,7 @@ class RoomRelay(
                 // log, so the next live test reveals the real label.
                 if (!tryOpenNewChat(webView)) {
                     logNewChatDiagnostics(webView, room.id, onEvent)
+                    logNewChatStructure(webView, room.id, onEvent)
                     throw RoomFailure(
                         "Could not open a new chat for ${role.name} — the " +
                             "new-chat button was not found, so the run stopped " +
@@ -692,7 +693,11 @@ class RoomRelay(
      * (the "Buka obrolan dan obrolan selingan" control opens
      * it). So on the first failed attempt, click that panel
      * opener ONCE, wait, then retry the needle search on the
-     * changed DOM. The opener is navigation only (it opens the
+     * changed DOM. v1.5.12: the panel content is still loading
+     * when the next search runs (live 12:11 list still shows
+     * "Memuat..." entries), so that wait is 3 s on this step
+     * only; the regular retry pause stays 1.5 s. The opener is
+     * navigation only (it opens the
      * list), never a typing target — and "buka obrolan" is NOT
      * a new-chat needle: it is only ever clicked as this opener
      * step. The muse.ai DOM was never verified live — if none of
@@ -728,8 +733,14 @@ class RoomRelay(
                 if (!panelOpened) {
                     panelOpened = true
                     evalJs(webView, openerScript)
+                    // v1.5.12: the panel content is still loading
+                    // when the next search runs (live 12:11 list
+                    // still shows "Memuat..." entries) — wait
+                    // longer on this step only.
+                    delay(PANEL_LOAD_WAIT_MS)
+                } else {
+                    delay(NEW_CHAT_RETRY_DELAY_MS)
                 }
-                delay(NEW_CHAT_RETRY_DELAY_MS)
             }
         }
         return false
@@ -773,6 +784,57 @@ class RoomRelay(
             val labels = (0 until (arr?.length() ?: 0)).mapNotNull { arr?.optString(it) }
             "New-chat diagnostics — page: $url | buttons on page (${labels.size}): " +
                 labels.joinToString(" | ")
+        }.getOrNull() ?: return
+        logRoom(roomId, dump, RoomLogLevel.WARN, onEvent)
+    }
+
+    /**
+     * v1.5.12 diagnostics v4: the v1.5.11 panel opener works (the
+     * live 12:11 DOM changed — new "Memuat..." entries, chat
+     * links gone) but the button list still has no needle match
+     * and no "(ikon …)" entry. The button may be a plain
+     * clickable div/span in the header/sidebar, which no
+     * selector so far covers (button, a, [role="button"],
+     * [aria-label], [title]). So dump the STRUCTURE of the
+     * header/sidebar regions: for each descendant, one
+     * "tag[role]:label" item, label from aria-label, title, or
+     * data-testid (first non-empty). An element is recorded only
+     * if it has a label, is a BUTTON/A, or is a clickable
+     * DIV/SPAN (pointer cursor or onclick) — recorded as
+     * "(klik)" when it has no label. NEVER uses textContent:
+     * the user's private chat titles must never enter the Log.
+     * Up to 40 items, 60 chars each, one WARN line. Never
+     * throws — a failed dump just logs nothing.
+     */
+    private suspend fun logNewChatStructure(
+        webView: WebView,
+        roomId: String,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val script = "(function(){try{" +
+            "var roots=document.querySelectorAll('header, nav, [role=\"navigation\"], aside');" +
+            "var out=[];" +
+            "for(var r=0;r<roots.length&&out.length<$NEW_CHAT_DIAG_MAX_ITEMS;r++){" +
+            "var els=roots[r].querySelectorAll('*');" +
+            "for(var i=0;i<els.length&&out.length<$NEW_CHAT_DIAG_MAX_ITEMS;i++){" +
+            "var el=els[i];var tag=el.tagName.toLowerCase();" +
+            "var label=((el.getAttribute('aria-label')||el.getAttribute('title')||el.getAttribute('data-testid')||'').trim().replace(/\\s+/g,' '));" +
+            "var role=el.getAttribute('role')||'';" +
+            "var isBtn=(tag==='button'||tag==='a');" +
+            "var isClickDiv=(tag==='div'||tag==='span')&&(el.hasAttribute('onclick')||getComputedStyle(el).cursor==='pointer');" +
+            "if(!label&&!isBtn&&!isClickDiv)continue;" +
+            "var shown=label||(isClickDiv?'(klik)':'(ikon '+tag+')');" +
+            "out.push((tag+(role?'['+role+']':'')+':'+shown).slice(0,$NEW_CHAT_STRUCT_LABEL_CHARS));}}" +
+            "return JSON.stringify(out);" +
+            "}catch(e){return '';}})()"
+        val raw = runCatching { decodeJsString(evalJs(webView, script)) }.getOrNull()
+        if (raw.isNullOrBlank()) return
+        val dump = runCatching {
+            val arr = org.json.JSONArray(raw)
+            val items = (0 until arr.length()).mapNotNull { arr.optString(it) }
+                .filter { it.isNotBlank() }
+            if (items.isEmpty()) return
+            "New-chat structure — " + items.joinToString(" | ")
         }.getOrNull() ?: return
         logRoom(roomId, dump, RoomLogLevel.WARN, onEvent)
     }
@@ -912,6 +974,13 @@ class RoomRelay(
         // needle — it only opens the panel; the needle search
         // still has to find the real new-chat button afterwards.
         private const val PANEL_OPENER_NEEDLE = "buka obrolan"
+        // v1.5.12: after the panel opener is clicked, its content
+        // is still loading when the next needle search runs (live
+        // 12:11 diagnostics still show "Memuat..." entries) — wait
+        // 3 s on that step only, before retrying the needle search.
+        private const val PANEL_LOAD_WAIT_MS = 3_000L
+        // v1.5.12: structure diagnostics (v4) — max item length.
+        private const val NEW_CHAT_STRUCT_LABEL_CHARS = 60
         private const val NEW_CHAT_DIAG_MAX_ITEMS = 40
         private const val NEW_CHAT_DIAG_LABEL_CHARS = 40
         private const val QUOTA_STOP_PERCENT = 90

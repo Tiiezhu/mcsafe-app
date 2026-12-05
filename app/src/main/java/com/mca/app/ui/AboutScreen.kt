@@ -92,7 +92,15 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.11 (baru): Ruang kini membuka panel daftar " +
+                    "1.5.12 (baru): Setelah membuka panel daftar " +
+                        "obrolan, Ruang kini menunggu 3 detik supaya " +
+                        "isi panel selesai dimuat sebelum mencari " +
+                        "tombol obrolan baru — daftar sebelumnya masih " +
+                        "menunjukkan 'Memuat...' saat dicari. Bila " +
+                        "tetap tidak ketemu, Log kini mencatat dua " +
+                        "baris: daftar tombol plus struktur " +
+                        "header/sidebar (tanpa isi chat pribadi).\\n\\n" +
+                        "1.5.11: Ruang kini membuka panel daftar " +
                         "obrolan dulu sebelum mencari tombol obrolan " +
                         "baru — daftar lengkap 32 tombol tidak memuat " +
                         "tombol itu, jadi kemungkinan besar ia berada " +
