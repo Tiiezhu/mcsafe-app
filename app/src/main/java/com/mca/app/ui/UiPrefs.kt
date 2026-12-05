@@ -12,6 +12,7 @@ object UiPrefs {
     private const val PREFS_NAME = "muse_multi_safe_accounts"
     private const val KEY_FONT_SCALE = "font_scale"
     private const val KEY_THEME_STYLE = "theme_style"
+    private const val KEY_THEME_BRIGHT_MIGRATED = "theme_bright_migrated"
     private const val KEY_DATA_SAVER = "data_saver"
     private const val KEY_FORCE_DARK_PAGE = "force_dark_page"
     private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
@@ -40,6 +41,18 @@ object UiPrefs {
 
     fun setThemeStyle(context: Context, id: String) {
         prefs(context).edit().putString(KEY_THEME_STYLE, id).apply()
+    }
+
+    // v1.5.8: one-time migration flag — see MainActivity seed.
+    // A stored "midnight" may be the old v1.5.6 default saved
+    // implicitly, never an explicit choice; the first v1.5.8
+    // start moves it to Terang once and sets this flag, so a
+    // Midnight picked explicitly afterwards is never touched.
+    fun isThemeBrightMigrated(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_THEME_BRIGHT_MIGRATED, false)
+
+    fun setThemeBrightMigrated(context: Context, migrated: Boolean) {
+        prefs(context).edit().putBoolean(KEY_THEME_BRIGHT_MIGRATED, migrated).apply()
     }
 
     fun isDataSaver(context: Context): Boolean =

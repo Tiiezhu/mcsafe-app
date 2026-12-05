@@ -901,9 +901,20 @@ private fun RoomLogTab(room: Room) {
     // same text would share a key and crash LazyColumn.
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         itemsIndexed(room.log, key = { index, _ -> index }) { _, entry ->
+            // v1.5.8: WARN was colorScheme.secondary — a muted
+            // steel blue (#7E9CCB, ~6.0:1 on the dark log surface)
+            // that washes out in practice and reads as "info"
+            // next to the blue-grey timestamp. tertiary is the
+            // paired bright/dark token in both schemes: #86EFAC on
+            // dark (~11.9:1) and #1B6B3A on light (~6.4:1) — both
+            // clear the 4.5:1 gate, and the level stays distinct
+            // from ERROR (red) and INFO (onSurface). A single fixed
+            // amber cannot pass both: bright amber is ~2.1:1 on
+            // light, dark amber ~2.4:1 on dark. No raw hex here —
+            // the component keeps reading the semantic token.
             val color = when (entry.level) {
                 RoomLogLevel.ERROR -> MaterialTheme.colorScheme.error
-                RoomLogLevel.WARN -> MaterialTheme.colorScheme.secondary
+                RoomLogLevel.WARN -> MaterialTheme.colorScheme.tertiary
                 RoomLogLevel.INFO -> MaterialTheme.colorScheme.onSurface
             }
             Row {

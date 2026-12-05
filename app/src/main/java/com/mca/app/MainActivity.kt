@@ -244,12 +244,37 @@ class MainActivity : FragmentActivity() {
             return
         }
         accountRepository = AccountRepository(this)
+        // v1.5.8: one-time migration Midnight -> Terang. v1.5.7
+        // only changed the DEFAULT, so a phone that already stored
+        // "midnight" (the v1.5.6 default, saved implicitly whenever
+        // any other setting changed — never an explicit choice)
+        // stayed dark. On the first v1.5.8 start, mark the flag
+        // set and move a stored "midnight" to Terang. Marking the
+        // flag even when nothing is migrated is what keeps the
+        // invariant: a Midnight picked explicitly in Kostumisasi
+        // AFTER v1.5.8 is never touched again, because the flag is
+        // already set by then (seed -> applyUiSettings -> restart
+        // -> seed again keeps the explicit choice).
+        val storedThemeStyleId = UiPrefs.getThemeStyle(this)
+        val themeStyle = if (!UiPrefs.isThemeBrightMigrated(this)) {
+            UiPrefs.setThemeBrightMigrated(this, true)
+            if (storedThemeStyleId == AppThemeStyle.MIDNIGHT.id) {
+                UiPrefs.setThemeStyle(this, AppThemeStyle.TERANG.id)
+                AppThemeStyle.TERANG
+            } else {
+                AppThemeStyle.fromId(storedThemeStyleId)
+            }
+        } else {
+            AppThemeStyle.fromId(storedThemeStyleId)
+        }
         uiSettings = UiSettings(
             themeMode = ThemeMode.fromCode(accountRepository.getThemeMode()),
             language = AppLanguage.fromCode(accountRepository.getLanguageCode()),
             accent = AppAccent.fromId(accountRepository.getAppAccentId()),
             // v1.5.6: color style, same UiPrefs pattern as fontScale.
-            themeStyle = AppThemeStyle.fromId(UiPrefs.getThemeStyle(this)),
+            // v1.5.8: the value above already went through the
+            // one-time Midnight -> Terang migration.
+            themeStyle = themeStyle,
             compact = accountRepository.isCompactDensity(),
             mascotAnimation = accountRepository.isMascotAnimationEnabled(),
             // v1.5.1 fix (Bug 3): seed the state from the pref so the

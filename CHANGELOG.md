@@ -3,6 +3,23 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.8] - 2026-12-05
+
+### Fixed
+
+- One-time migration Midnight -> Terang for existing users:
+  v1.5.7 only changed the default, so phones that already stored
+  "midnight" (the v1.5.6 default, saved implicitly — never an
+  explicit choice) stayed dark. On the first v1.5.8 start a stored
+  "midnight" moves to Terang once and a migration flag is set, so
+  a Midnight picked explicitly in Kostumisasi afterwards sticks
+  across restarts. New users are unaffected (default is Terang).
+- Room log readability in the dark theme: WARN lines now use the
+  tertiary token instead of the muted secondary blue — about
+  twice the contrast on dark (~11.9:1 vs ~6.0:1) and still
+  ~6.4:1 on light, so error and diagnostic lines stay legible.
+  ERROR, INFO, and timestamps are unchanged.
+
 ## [1.5.7] - 2026-12-05
 
 ### Fixed

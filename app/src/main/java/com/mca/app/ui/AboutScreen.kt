@@ -92,7 +92,15 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.7 (baru): Deteksi tombol new-chat dicoba 3x " +
+                    "1.5.8 (baru): Pengguna lama yang masih tersimpan " +
+                        "Midnight (default lama v1.5.6, bukan pilihanmu) " +
+                        "otomatis pindah ke Terang sekali saja saat " +
+                        "pertama buka — kalau kamu memang memilih " +
+                        "Midnight di Kostumisasi setelah ini, pilihanmu " +
+                        "tetap bertahan. Teks Log juga lebih terbaca di " +
+                        "mode gelap: baris peringatan kini hijau terang " +
+                        "yang kontras, bukan biru redup.\\n\\n" +
+                        "1.5.7 (baru): Deteksi tombol new-chat dicoba 3x " +
                         "dengan label yang lebih luas, dan bila tetap " +
                         "tidak ketemu, run mencatat tombol apa saja yang " +
                         "ada di halaman sebelum berhenti — supaya " +
