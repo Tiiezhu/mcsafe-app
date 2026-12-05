@@ -330,7 +330,10 @@ class RoomRepository(context: Context) {
                     put(
                         JSONObject().apply {
                             put("timestampEpochMs", entry.timestampEpochMs)
-                            put("text", entry.text.take(500))
+                            // v1.5.10: batas lama 500 memotong baris diagnostik
+                            // new-chat (32 butir, ~700+ karakter); 2000 cukup
+                            // untuk 40 butir, ukuran total tetap dijaga (maks 300 entri).
+                            put("text", entry.text.take(2000))
                             put("level", entry.level.name)
                         }
                     )

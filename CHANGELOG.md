@@ -3,6 +3,18 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.10] - 2026-12-05
+
+### Fixed
+
+- Room log entries are no longer cut off at 500 characters when
+  saved: the "New-chat diagnostics" line (32 buttons, ~700+
+  characters) was truncated mid-list at "Kabar |", so its last
+  8 buttons were never visible and the new-chat button could
+  not be identified. The per-entry cap is now 2000 characters
+  (enough for 40 items x 40 chars + header); the total size
+  guard is unchanged (max 300 entries per room).
+
 ## [1.5.9] - 2026-12-05
 
 ### Fixed

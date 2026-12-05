@@ -92,7 +92,14 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.9 (baru): Latar layar kini dicat dari tema " +
+                    "1.5.10 (baru): Baris diagnostik di tab Log tidak " +
+                        "lagi terpotong di tengah — sebelumnya teks tiap " +
+                        "entri dipangkas 500 karakter saat disimpan, jadi " +
+                        "daftar tombol yang panjang berhenti di 'Kabar |' " +
+                        "dan 8 tombol terakhir tidak pernah terlihat. " +
+                        "Kini batasnya 2000 karakter, cukup untuk seluruh " +
+                        "daftar tombol.\\n\\n" +
+                        "1.5.9: Latar layar kini dicat dari tema " +
                         "yang aktif — sebelumnya tidak ada yang mengecat " +
                         "latar, jadi yang terlihat adalah latar gelap " +
                         "bawaan dan Terang terasa 'masih gelap' walau " +
