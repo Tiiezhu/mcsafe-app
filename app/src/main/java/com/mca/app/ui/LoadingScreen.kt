@@ -14,16 +14,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Loading screen (v1.5.3): dark stage with the same AnimatedBanner
- * as home plus a 48dp progress ring in the theme primary. No glow,
- * no orbit dots. The screen can never trap the user: MainActivity
- * hides it after a short fixed delay (the accounts are already
- * loaded by then), so there is no wait on any network or WebView
- * work.
+ * Loading screen (v1.5.3): the same AnimatedBanner as home plus
+ * a 48dp progress ring in the theme primary. v1.5.9: the stage
+ * follows the active scheme instead of a hardcoded near-black,
+ * so a bright scheme does not flash dark at startup. The screen
+ * can never trap the user: MainActivity hides it after a short
+ * fixed delay (the accounts are already loaded by then), so
+ * there is no wait on any network or WebView work.
  */
 @Composable
 fun LoadingScreen(mascotAnimation: Boolean = true) {
@@ -31,7 +31,7 @@ fun LoadingScreen(mascotAnimation: Boolean = true) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF05090F)),
+            .background(MaterialTheme.colorScheme.background),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.weight(1f))
@@ -51,7 +51,7 @@ fun LoadingScreen(mascotAnimation: Boolean = true) {
         Text(
             text = s.misc.loadingStatus,
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFE9EEF6)
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.weight(1f))
     }

@@ -126,6 +126,19 @@ private fun styleNeutrals(style: AppThemeStyle, dark: Boolean): StyleNeutrals =
         )
     }
 
+/**
+ * v1.5.9: the scheme background for non-composable callers
+ * (MainActivity.configureSystemBars). Reuses styleNeutrals —
+ * no palette or logic is duplicated or changed here. Note the
+ * Material You case: styleNeutrals has no dynamic branch, so
+ * DYNAMIC falls back to the Midnight neutrals (the same fallback
+ * the dynamic scheme itself uses below Android 12); on 12+ the
+ * real dynamic background is a close tonal variant, so the bars
+ * may differ from it slightly in hue.
+ */
+fun schemeBackground(style: AppThemeStyle, dark: Boolean): Color =
+    styleNeutrals(style, dark).background
+
 enum class AppAccent(
     val id: String,
     val label: String,

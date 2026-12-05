@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -25,8 +26,10 @@ import androidx.compose.animation.togetherWith
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +64,7 @@ import com.mca.app.ui.LockScreen
 import com.mca.app.ui.MonitorPage
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseSafeTheme
+import com.mca.app.ui.schemeBackground
 import com.mca.app.ui.OfficeScreen
 import com.mca.app.ui.MuseUsageQuota
 import com.mca.app.ui.ProfileScreen
@@ -282,7 +286,7 @@ class MainActivity : FragmentActivity() {
             fontScale = UiPrefs.getFontScale(this)
         )
         enableHighRefreshRate()
-        configureSystemBars(isHome = true)
+        configureSystemBars()
         telemetryCollector = TelemetryCollector(this)
         accounts = accountRepository.loadAccounts()
         accountStats = buildAccountStats()
@@ -354,8 +358,13 @@ class MainActivity : FragmentActivity() {
                     return@MuseSafeTheme
                 }
                 val activeAccount = accounts.firstOrNull { it.id == activeAccountId }
-                LaunchedEffect(activeAccountId, currentScreen) {
-                    configureSystemBars(isHome = activeAccountId == null)
+                LaunchedEffect(
+                    activeAccountId,
+                    currentScreen,
+                    uiSettings.themeStyle,
+                    uiSettings.themeMode
+                ) {
+                    configureSystemBars()
                     if (activeAccountId == null) {
                         refreshTelemetry(probeNetwork = telemetry.museOnline == null, checkCookies = true)
                         // Layar selain beranda (Monitor/Sesi/Aktivitas/
@@ -378,7 +387,18 @@ class MainActivity : FragmentActivity() {
                 // Banner mode Ruang (v1.5.0, Agent B): terlihat hanya
                 // saat sebuah ruang sedang berjalan. Column membungkus
                 // semua layar supaya banner tidak menumpuk konten.
-                Column(modifier = Modifier.fillMaxSize()) {
+                // v1.5.9: paint the full-screen background from the
+                // scheme. Nothing above painted it — this root Column
+                // had no background, so the dark window background
+                // showed through and Terang looked "still dark" even
+                // though buttons, cards and text already followed
+                // the light scheme. LoadingScreen/LockScreen paint
+                // their own scheme backgrounds (they return early,
+                // before this Column).
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                ) {
                     RoomModeBanner(relay = roomRelay)
                     if (activeAccount == null) {
                         // Ruang (v1.5.0, Agent B): editor peran didahulukan
@@ -1011,23 +1031,34 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // v1.5.9: whether the active color scheme is dark. Mirrors
+    // MuseSafeTheme's effectiveDark (Theme.kt): the system night
+    // flag resolves SYSTEM mode, and Terang is always light.
+    private fun isSchemeDark(): Boolean {
+        val systemDark = (resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val darkTheme = when (uiSettings.themeMode) {
+            ThemeMode.SYSTEM -> systemDark
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
+        return darkTheme && uiSettings.themeStyle != AppThemeStyle.TERANG
+    }
+
+    // v1.5.9: system bars follow the active color scheme — both
+    // bars take the scheme background, with dark icons on a light
+    // scheme and light icons on a dark one. (The old code painted
+    // the home status bar in the accent color and every other
+    // screen navy, so the bars never matched a bright scheme.)
     @Suppress("DEPRECATION")
-    private fun configureSystemBars(isHome: Boolean) {
-        if (isHome) {
-            window.statusBarColor = uiSettings.accent.lightPrimary.toArgb()
-            window.navigationBarColor = 0xFFF7F8FA.toInt()
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = true
-            }
-        } else {
-            val navy = 0xFF0A1424.toInt()
-            window.statusBarColor = navy
-            window.navigationBarColor = navy
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
-            }
+    private fun configureSystemBars() {
+        val dark = isSchemeDark()
+        val barColor = schemeBackground(uiSettings.themeStyle, dark).toArgb()
+        window.statusBarColor = barColor
+        window.navigationBarColor = barColor
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
         }
     }
 

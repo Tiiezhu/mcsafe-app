@@ -709,12 +709,17 @@ class RoomRelay(
     }
 
     /**
-     * v1.5.7 diagnostics: the new-chat button was never found on
-     * the live page, so when it still isn't found, dump what
-     * buttons ARE on the page (up to 30 labels, 40 chars each)
-     * plus the WebView URL into the Room log. The next live test
-     * then reveals the button's real label. Never throws — a
-     * failed dump just logs nothing.
+     * v1.5.7 diagnostics (v2 in v1.5.9): the new-chat button was
+     * never found on the live page, so when it still isn't found,
+     * dump what controls ARE on the page (up to 40 items, 40
+     * chars each) plus the WebView URL into the Room log. The
+     * next live test then reveals the button's real label. v2:
+     * the query also covers ANY element with an aria-label (the
+     * button may be a plain div), and a control with no label at
+     * all is recorded as "(ikon <tag>)" instead of being skipped
+     * — the new-chat button may be an icon with no name. One
+     * combined query keeps each element once, in document order.
+     * Never throws — a failed dump just logs nothing.
      */
     private suspend fun logNewChatDiagnostics(
         webView: WebView,
@@ -722,11 +727,12 @@ class RoomRelay(
         onEvent: (RoomEvent) -> Unit
     ) {
         val script = "(function(){try{" +
-            "var els=document.querySelectorAll('button, a, [role=\"button\"]');" +
+            "var els=document.querySelectorAll('button, a, [role=\"button\"], [aria-label]');" +
             "var out=[];" +
-            "for(var i=0;i<els.length&&out.length<$NEW_CHAT_DIAG_MAX_BUTTONS;i++){" +
+            "for(var i=0;i<els.length&&out.length<$NEW_CHAT_DIAG_MAX_ITEMS;i++){" +
             "var s=((els[i].getAttribute('aria-label')||els[i].getAttribute('title')||els[i].textContent||'').trim().replace(/\\s+/g,' '));" +
-            "if(s)out.push(s.slice(0,$NEW_CHAT_DIAG_LABEL_CHARS));}" +
+            "if(s)out.push(s.slice(0,$NEW_CHAT_DIAG_LABEL_CHARS));" +
+            "else out.push('(ikon '+els[i].tagName.toLowerCase()+')');}" +
             "return JSON.stringify({url:window.location.href,buttons:out});" +
             "}catch(e){return '';}})()"
         val raw = runCatching { decodeJsString(evalJs(webView, script)) }.getOrNull()
@@ -870,7 +876,7 @@ class RoomRelay(
         // giving up and logging what buttons ARE on the page.
         private const val NEW_CHAT_ATTEMPTS = 3
         private const val NEW_CHAT_RETRY_DELAY_MS = 1_500L
-        private const val NEW_CHAT_DIAG_MAX_BUTTONS = 30
+        private const val NEW_CHAT_DIAG_MAX_ITEMS = 40
         private const val NEW_CHAT_DIAG_LABEL_CHARS = 40
         private const val QUOTA_STOP_PERCENT = 90
         private const val MAX_TRANSCRIPT_CHARS = 6000

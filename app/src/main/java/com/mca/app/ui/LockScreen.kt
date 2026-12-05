@@ -1,5 +1,6 @@
 package com.mca.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +25,11 @@ fun LockScreen(onUnlockRequest: () -> Unit) {
     val s = LocalAppStrings.current
     LaunchedEffect(Unit) { onUnlockRequest() }
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        // v1.5.9: paint the scheme background — this screen had
+        // none, so the dark window background showed through.
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

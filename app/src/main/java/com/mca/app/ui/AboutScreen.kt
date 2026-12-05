@@ -92,7 +92,17 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.8 (baru): Pengguna lama yang masih tersimpan " +
+                    "1.5.9 (baru): Latar layar kini dicat dari tema " +
+                        "yang aktif — sebelumnya tidak ada yang mengecat " +
+                        "latar, jadi yang terlihat adalah latar gelap " +
+                        "bawaan dan Terang terasa 'masih gelap' walau " +
+                        "tombol dan teksnya sudah terang. Kini Terang " +
+                        "menampilkan kertas hangat di seluruh layar dan " +
+                        "bilah sistem mengikuti tema. Diagnostik new-chat " +
+                        "juga ditingkatkan: tombol tanpa nama kini " +
+                        "tercatat sebagai tombol ikon, dan elemen apa " +
+                        "pun yang punya aria-label ikut terdaftar.\\n\\n" +
+                        "1.5.8: Pengguna lama yang masih tersimpan " +
                         "Midnight (default lama v1.5.6, bukan pilihanmu) " +
                         "otomatis pindah ke Terang sekali saja saat " +
                         "pertama buka — kalau kamu memang memilih " +

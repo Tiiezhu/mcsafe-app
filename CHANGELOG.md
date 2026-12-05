@@ -3,6 +3,34 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.9] - 2026-12-05
+
+### Fixed
+
+- Full-screen background now painted from the active color
+  scheme (root Cause of "still dark"): no composable painted
+  the background, so the dark window background showed through
+  and Terang looked dark even though buttons, cards and text
+  already followed the light scheme (v1.5.8 migration and the
+  Kostumisasi radio were working — the proof was the royal-blue
+  "Mulai" button and white tab strip on the user's screenshot).
+  The root Column in MainActivity plus LoadingScreen and
+  LockScreen now paint `colorScheme.background`; system bars
+  follow the scheme too (light scheme = light bars with dark
+  icons, dark scheme = dark bars with light icons) instead of
+  the hardcoded accent/navy. Palettes and the v1.5.8 migration
+  are untouched: Terang shows warm paper #FBF9F4 everywhere,
+  Midnight stays navy #0A1424.
+- New-chat diagnostics v2: the 23-button dump from the user's
+  live test contained no "new chat" label, so the button may be
+  an unlabeled icon or a plain div. The dump now also covers
+  any element with an aria-label (any tag) and records a
+  label-less control as "(ikon <tag>)" instead of skipping it
+  (max 40 items, 40 chars each). No new matching needle was
+  added — "Buka obrolan" is deliberately NOT a needle, since
+  it most likely opens the chat list and typing into it could
+  pollute an existing chat. Fail-hard behaviour is unchanged.
+
 ## [1.5.8] - 2026-12-05
 
 ### Fixed
