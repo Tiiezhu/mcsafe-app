@@ -326,6 +326,7 @@ class RoomRelay(
                 if (!tryOpenNewChat(webView)) {
                     logNewChatDiagnostics(webView, room.id, onEvent)
                     logNewChatStructure(webView, room.id, onEvent)
+                    logNewChatMainStructure(webView, room.id, onEvent)
                     throw RoomFailure(
                         "Could not open a new chat for ${role.name} — the " +
                             "new-chat button was not found, so the run stopped " +
@@ -704,6 +705,16 @@ class RoomRelay(
      * these match, the caller fails hard instead of using the
      * active chat (v1.5.5) and logs what buttons ARE on the page
      * (v1.5.7) so the next fix can aim at the real label.
+     * v1.5.13: the live 13:02 v4 dump shows the header/sidebar
+     * holds navigation only — the button must be in the main
+     * content area, possibly a plain clickable div/span. So
+     * after the button search (and the [data-testid] fallback)
+     * finds nothing, a second pass checks clickable div/span
+     * elements (pointer cursor or onclick) whose trimmed text,
+     * aria-label, or title (at most 60 chars) contains one of
+     * the same 7 needles. The short-text guard is what separates
+     * a real control from an ordinary message bubble (default
+     * cursor, long text).
      */
     private suspend fun tryOpenNewChat(webView: WebView): Boolean {
         val script = "(function(){" +
@@ -714,7 +725,20 @@ class RoomRelay(
             "for(var i=0;i<els.length;i++){" +
             "if(hasNeedle(els[i].textContent)||hasNeedle(els[i].getAttribute('aria-label'))||hasNeedle(els[i].getAttribute('title'))){els[i].click();return 1;}}" +
             "var nc=document.querySelector('[data-testid*=\"new-chat\" i]');" +
-            "if(nc){nc.click();return 1;}return 0;})()"
+            "if(nc){nc.click();return 1;}" +
+            // v1.5.13: second pass — a clickable div/span with a
+            // short needle label (a plain control, not a button).
+            // Only runs when the button search found nothing.
+            // The pointer-cursor/onclick test plus the 60-char
+            // trimmed-text guard keep ordinary message bubbles
+            // (default cursor, long text) out of the match.
+            "function shortHasNeedle(s){s=(s||'').trim();return s.length<=60&&hasNeedle(s);}" +
+            "var divs=document.querySelectorAll('div, span');" +
+            "for(var k=0;k<divs.length;k++){" +
+            "var d=divs[k];" +
+            "if(!(d.hasAttribute('onclick')||getComputedStyle(d).cursor==='pointer'))continue;" +
+            "if(shortHasNeedle(d.textContent)||shortHasNeedle(d.getAttribute('aria-label'))||shortHasNeedle(d.getAttribute('title'))){d.click();return 1;}}" +
+            "return 0;})()"
         // v1.5.11: open the chat-list panel once (see KDoc above).
         // Same element set as the diagnostics query; the match is
         // CONTAINS "buka obrolan" (the full phrase, never bare
@@ -759,7 +783,11 @@ class RoomRelay(
      * v1.5.11: the query also covers [title] (a control may be
      * a div/span with only a tooltip). One combined query keeps
      * each element once, in document order. Never throws — a
-     * failed dump just logs nothing.
+     * failed dump just logs nothing. v1.5.13: the cap is now 80
+     * items (the live 13:02 list hit 40 and hid the composer
+     * tail). The 2000-char per-entry log cap in RoomRepository
+     * is NOT raised — a full 80-item line may be cut when saved;
+     * accepted for this version.
      */
     private suspend fun logNewChatDiagnostics(
         webView: WebView,
@@ -835,6 +863,51 @@ class RoomRelay(
                 .filter { it.isNotBlank() }
             if (items.isEmpty()) return
             "New-chat structure — " + items.joinToString(" | ")
+        }.getOrNull() ?: return
+        logRoom(roomId, dump, RoomLogLevel.WARN, onEvent)
+    }
+
+    /**
+     * v1.5.13 diagnostics v4-main: the live 13:02 v4 dump shows
+     * the header/sidebar holds navigation only ("Lainnya" is the
+     * last control) — the new-chat button is NOT there. It must
+     * live in the main content area (e.g. a floating "+" or
+     * pencil action, or above the chat list), which no structure
+     * dump has covered. Same filter as v4, roots are
+     * `main, [role="main"]`. NEVER uses textContent: the user's
+     * private chat titles and message text must never enter the
+     * Log. Up to 40 items, 60 chars each, one WARN line. Never
+     * throws — a failed dump just logs nothing.
+     */
+    private suspend fun logNewChatMainStructure(
+        webView: WebView,
+        roomId: String,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val script = "(function(){try{" +
+            "var roots=document.querySelectorAll('main, [role=\"main\"]');" +
+            "var out=[];" +
+            "for(var r=0;r<roots.length&&out.length<$NEW_CHAT_STRUCT_MAX_ITEMS;r++){" +
+            "var els=roots[r].querySelectorAll('*');" +
+            "for(var i=0;i<els.length&&out.length<$NEW_CHAT_STRUCT_MAX_ITEMS;i++){" +
+            "var el=els[i];var tag=el.tagName.toLowerCase();" +
+            "var label=((el.getAttribute('aria-label')||el.getAttribute('title')||el.getAttribute('data-testid')||'').trim().replace(/\\s+/g,' '));" +
+            "var role=el.getAttribute('role')||'';" +
+            "var isBtn=(tag==='button'||tag==='a');" +
+            "var isClickDiv=(tag==='div'||tag==='span')&&(el.hasAttribute('onclick')||getComputedStyle(el).cursor==='pointer');" +
+            "if(!label&&!isBtn&&!isClickDiv)continue;" +
+            "var shown=label||(isClickDiv?'(klik)':'(ikon '+tag+')');" +
+            "out.push((tag+(role?'['+role+']':'')+':'+shown).slice(0,$NEW_CHAT_STRUCT_LABEL_CHARS));}}" +
+            "return JSON.stringify(out);" +
+            "}catch(e){return '';}})()"
+        val raw = runCatching { decodeJsString(evalJs(webView, script)) }.getOrNull()
+        if (raw.isNullOrBlank()) return
+        val dump = runCatching {
+            val arr = org.json.JSONArray(raw)
+            val items = (0 until arr.length()).mapNotNull { arr.optString(it) }
+                .filter { it.isNotBlank() }
+            if (items.isEmpty()) return
+            "New-chat main — " + items.joinToString(" | ")
         }.getOrNull() ?: return
         logRoom(roomId, dump, RoomLogLevel.WARN, onEvent)
     }
@@ -981,7 +1054,16 @@ class RoomRelay(
         private const val PANEL_LOAD_WAIT_MS = 3_000L
         // v1.5.12: structure diagnostics (v4) — max item length.
         private const val NEW_CHAT_STRUCT_LABEL_CHARS = 60
-        private const val NEW_CHAT_DIAG_MAX_ITEMS = 40
+        // v1.5.13: structure diagnostics cap — the header/sidebar
+        // and main-area dumps record at most 40 items each.
+        private const val NEW_CHAT_STRUCT_MAX_ITEMS = 40
+        // v1.5.13: the live 13:02 v3 list hit the 40-item cap and
+        // hid its tail (the composer area). 80 covers the whole
+        // page; the constant governs v3 and v4 as before. The
+        // 2000-char per-entry log cap in RoomRepository is NOT
+        // raised here — a full 80-item v3 line may be cut when
+        // saved; that is accepted for this version.
+        private const val NEW_CHAT_DIAG_MAX_ITEMS = 80
         private const val NEW_CHAT_DIAG_LABEL_CHARS = 40
         private const val QUOTA_STOP_PERCENT = 90
         private const val MAX_TRANSCRIPT_CHARS = 6000

@@ -3,6 +3,28 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.13] - 2026-12-05
+
+### Fixed
+
+- Diagnostics cap raised from 40 to 80 items: the live 13:02
+  button list hit the cap and hid its tail (the composer area).
+  The 2000-character per-entry log cap is unchanged — a full
+  80-item line may be cut when saved; accepted for this version.
+- New diagnostics line (v4-main): when the new-chat button
+  still isn't found, the Room log now also records the
+  structure of the main content area (`main, [role="main"]`,
+  same filter as the header/sidebar dump — never textContent,
+  so private chat content never enters the log). The 13:02
+  header/sidebar dump holds navigation only, so the button
+  must live in the main area.
+- New-chat search now also checks clickable div/span elements
+  (pointer cursor or onclick) whose trimmed text, aria-label,
+  or title (at most 60 characters) contains one of the same 7
+  needles — only after the button/link search finds nothing.
+  Needles (7), retry 3x, the 3 s panel wait, and the fail-hard
+  stay unchanged.
+
 ## [1.5.12] - 2026-12-05
 
 ### Fixed

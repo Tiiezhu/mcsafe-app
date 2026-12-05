@@ -92,7 +92,17 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.12 (baru): Setelah membuka panel daftar " +
+                    "1.5.13 (baru): Batas daftar diagnostik naik " +
+                        "dari 40 jadi 80 butir — daftar sebelumnya " +
+                        "terpotong di tengah dan menyembunyikan " +
+                        "ujungnya. Log kini mencatat tiga baris bila " +
+                        "tombol tetap tidak ketemu: daftar tombol, " +
+                        "struktur header/sidebar, plus struktur area " +
+                        "konten utama (tanpa isi chat pribadi). " +
+                        "Pencarian tombol juga kini memeriksa kotak " +
+                        "div/span yang bisa diklik dan berlabel " +
+                        "pendek.\\n\\n" +
+                        "1.5.12: Setelah membuka panel daftar " +
                         "obrolan, Ruang kini menunggu 3 detik supaya " +
                         "isi panel selesai dimuat sebelum mencari " +
                         "tombol obrolan baru — daftar sebelumnya masih " +

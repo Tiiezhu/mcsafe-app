@@ -21,8 +21,8 @@ android {
         applicationId = "com.mca.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "1.5.12-safe"
+        versionCode = 21
+        versionName = "1.5.13-safe"
     }
 
     signingConfigs {
