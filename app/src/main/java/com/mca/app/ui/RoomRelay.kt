@@ -327,6 +327,7 @@ class RoomRelay(
                     logNewChatDiagnostics(webView, room.id, onEvent)
                     logNewChatStructure(webView, room.id, onEvent)
                     logNewChatMainStructure(webView, room.id, onEvent)
+                    logNewChatHidden(webView, room.id, onEvent)
                     throw RoomFailure(
                         "Could not open a new chat for ${role.name} — the " +
                             "new-chat button was not found, so the run stopped " +
@@ -715,6 +716,19 @@ class RoomRelay(
      * the same 7 needles. The short-text guard is what separates
      * a real control from an ordinary message bubble (default
      * cursor, long text).
+     * v1.5.14: the live 13:22 run still failed — the v3 list
+     * is now complete (48 items, cap not hit) with no needle
+     * label anywhere, the clickable-div/span pass found
+     * nothing, and the v4-main line never appeared (the page
+     * has no <main> or [role="main"]). The button is not in
+     * the reachable light DOM at all. Two hiding places
+     * remain that plain querySelectorAll cannot see: shadow
+     * DOM and iframes. So a fourth pass, only after the three
+     * light-DOM passes fail, walks every shadow host and
+     * repeats the same needle matching inside each shadow
+     * root (buttons/links first, then the [data-testid]
+     * fallback, then clickable div/span with the same 60-char
+     * guard). shadowRoot access is same-origin by nature.
      */
     private suspend fun tryOpenNewChat(webView: WebView): Boolean {
         val script = "(function(){" +
@@ -738,6 +752,25 @@ class RoomRelay(
             "var d=divs[k];" +
             "if(!(d.hasAttribute('onclick')||getComputedStyle(d).cursor==='pointer'))continue;" +
             "if(shortHasNeedle(d.textContent)||shortHasNeedle(d.getAttribute('aria-label'))||shortHasNeedle(d.getAttribute('title'))){d.click();return 1;}}" +
+            // v1.5.14: fourth pass — the button may live inside
+            // a shadow root, which querySelectorAll cannot see.
+            // Same 7 needles, same clickable-div/span guard.
+            // Only runs when the three light-DOM passes found
+            // nothing. shadowRoot access is same-origin by
+            // nature — no cross-origin risk.
+            "var hosts=document.querySelectorAll('*');" +
+            "for(var h=0;h<hosts.length;h++){" +
+            "var sr=hosts[h].shadowRoot;if(!sr)continue;" +
+            "var sels=sr.querySelectorAll('button, a, [role=\"button\"]');" +
+            "for(var i=0;i<sels.length;i++){" +
+            "if(hasNeedle(sels[i].textContent)||hasNeedle(sels[i].getAttribute('aria-label'))||hasNeedle(sels[i].getAttribute('title'))){sels[i].click();return 1;}}" +
+            "var snc=sr.querySelector('[data-testid*=\"new-chat\" i]');" +
+            "if(snc){snc.click();return 1;}" +
+            "var sdivs=sr.querySelectorAll('div, span');" +
+            "for(var k=0;k<sdivs.length;k++){" +
+            "var d=sdivs[k];" +
+            "if(!(d.hasAttribute('onclick')||getComputedStyle(d).cursor==='pointer'))continue;" +
+            "if(shortHasNeedle(d.textContent)||shortHasNeedle(d.getAttribute('aria-label'))||shortHasNeedle(d.getAttribute('title'))){d.click();return 1;}}}" +
             "return 0;})()"
         // v1.5.11: open the chat-list panel once (see KDoc above).
         // Same element set as the diagnostics query; the match is
@@ -912,6 +945,57 @@ class RoomRelay(
         logRoom(roomId, dump, RoomLogLevel.WARN, onEvent)
     }
 
+    /**
+     * v1.5.14 diagnostics (hidden): the live 13:22 run still
+     * failed — the v3 list is complete (48 items) with no
+     * needle label, and the v4-main line never appeared (no
+     * <main> or [role="main"] on the page). The button is not
+     * in the reachable light DOM. Two hiding places remain
+     * that plain querySelectorAll cannot see: shadow DOM and
+     * iframes. So when the button still isn't found, record
+     * what hides there: up to 20 shadow hosts (tag + aria-label
+     * / title / data-testid, or "(shadow)" when all are empty)
+     * and up to 10 iframes (tag + src cut to 60 chars, or
+     * "(tanpa src)", plus title/name when present). NEVER uses
+     * textContent: the user's private chat content must never
+     * enter the Log. One WARN line, "New-chat hidden — ...".
+     * Never throws — a failed dump just logs nothing; when
+     * both lists are empty, nothing is logged at all.
+     */
+    private suspend fun logNewChatHidden(
+        webView: WebView,
+        roomId: String,
+        onEvent: (RoomEvent) -> Unit
+    ) {
+        val script = "(function(){try{" +
+            "var out=[];" +
+            "var hosts=document.querySelectorAll('*');" +
+            "for(var h=0;h<hosts.length&&out.length<$NEW_CHAT_HIDDEN_HOSTS_MAX;h++){" +
+            "var sr=hosts[h].shadowRoot;if(!sr)continue;" +
+            "var tag=hosts[h].tagName.toLowerCase();" +
+            "var label=((hosts[h].getAttribute('aria-label')||hosts[h].getAttribute('title')||hosts[h].getAttribute('data-testid')||'').trim().replace(/\\s+/g,' '));" +
+            "out.push((tag+':'+(label||'(shadow)')).slice(0,$NEW_CHAT_STRUCT_LABEL_CHARS));}" +
+            "var frs=document.querySelectorAll('iframe');" +
+            "for(var f=0;f<frs.length&&f<$NEW_CHAT_HIDDEN_FRAMES_MAX;f++){" +
+            "var src=(frs[f].getAttribute('src')||'').trim();" +
+            "var nm=((frs[f].getAttribute('title')||frs[f].getAttribute('name')||'').trim().replace(/\\s+/g,' '));" +
+            "var item='iframe:'+(src?src.slice(0,$NEW_CHAT_STRUCT_LABEL_CHARS):'(tanpa src)');" +
+            "if(nm)item+=' ['+nm.slice(0,$NEW_CHAT_DIAG_LABEL_CHARS)+']';" +
+            "out.push(item);}" +
+            "return JSON.stringify(out);" +
+            "}catch(e){return '';}})()"
+        val raw = runCatching { decodeJsString(evalJs(webView, script)) }.getOrNull()
+        if (raw.isNullOrBlank()) return
+        val dump = runCatching {
+            val arr = org.json.JSONArray(raw)
+            val items = (0 until arr.length()).mapNotNull { arr.optString(it) }
+                .filter { it.isNotBlank() }
+            if (items.isEmpty()) return
+            "New-chat hidden — " + items.joinToString(" | ")
+        }.getOrNull() ?: return
+        logRoom(roomId, dump, RoomLogLevel.WARN, onEvent)
+    }
+
     private suspend fun sendViaComposer(webView: WebView, text: String): Boolean {
         val index = findComposerIndex(webView)
         if (index < 0) return false
@@ -1063,6 +1147,10 @@ class RoomRelay(
         // 2000-char per-entry log cap in RoomRepository is NOT
         // raised here — a full 80-item v3 line may be cut when
         // saved; that is accepted for this version.
+        // v1.5.14: hidden diagnostics — how many shadow hosts
+        // and iframes the "New-chat hidden" line records.
+        private const val NEW_CHAT_HIDDEN_HOSTS_MAX = 20
+        private const val NEW_CHAT_HIDDEN_FRAMES_MAX = 10
         private const val NEW_CHAT_DIAG_MAX_ITEMS = 80
         private const val NEW_CHAT_DIAG_LABEL_CHARS = 40
         private const val QUOTA_STOP_PERCENT = 90

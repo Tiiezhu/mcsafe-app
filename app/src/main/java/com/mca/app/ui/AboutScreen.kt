@@ -92,7 +92,16 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.13 (baru): Batas daftar diagnostik naik " +
+                    "1.5.14 (baru): Pencarian tombol obrolan " +
+                        "baru kini juga mengintip ke dalam shadow " +
+                        "root — tempat yang tidak bisa dilihat " +
+                        "pencarian biasa. Bila tombol tetap tidak " +
+                        "ketemu, Log kini mencatat empat baris: " +
+                        "daftar tombol, struktur header/sidebar, " +
+                        "struktur area konten utama, plus daftar " +
+                        "shadow host dan iframe di halaman (tanpa " +
+                        "isi chat pribadi).\\n\\n" +
+                        "1.5.13: Batas daftar diagnostik naik " +
                         "dari 40 jadi 80 butir — daftar sebelumnya " +
                         "terpotong di tengah dan menyembunyikan " +
                         "ujungnya. Log kini mencatat tiga baris bila " +

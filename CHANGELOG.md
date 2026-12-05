@@ -3,6 +3,26 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.14] - 2026-12-05
+
+### Fixed
+
+- New-chat search now also looks inside shadow roots: after
+  the button/link, [data-testid], and clickable div/span
+  passes find nothing, a fourth pass repeats the same 7
+  needles inside every shadow root (plain querySelectorAll
+  cannot see into shadow DOM). The live 13:22 button list is
+  complete (48 items) with no needle label anywhere, and the
+  page has no <main> element — so the button must hide in a
+  shadow root or an iframe. Retry 3x, the 3 s panel wait, and
+  the fail-hard stay unchanged.
+- New diagnostics line (hidden): when the new-chat button
+  still isn't found, the Room log now also records up to 20
+  shadow hosts and up to 10 iframes on the page (tag plus
+  label/src only — never textContent, so private chat
+  content never enters the log). The Room log now records
+  four lines per failure.
+
 ## [1.5.13] - 2026-12-05
 
 ### Fixed
