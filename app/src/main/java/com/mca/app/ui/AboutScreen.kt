@@ -92,7 +92,14 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.10 (baru): Baris diagnostik di tab Log tidak " +
+                    "1.5.11 (baru): Ruang kini membuka panel daftar " +
+                        "obrolan dulu sebelum mencari tombol obrolan " +
+                        "baru — daftar lengkap 32 tombol tidak memuat " +
+                        "tombol itu, jadi kemungkinan besar ia berada " +
+                        "di dalam panel yang masih tertutup. Diagnostik " +
+                        "juga kini mencatat elemen yang hanya punya " +
+                        "tooltip.\\n\\n" +
+                        "1.5.10: Baris diagnostik di tab Log tidak " +
                         "lagi terpotong di tengah — sebelumnya teks tiap " +
                         "entri dipangkas 500 karakter saat disimpan, jadi " +
                         "daftar tombol yang panjang berhenti di 'Kabar |' " +

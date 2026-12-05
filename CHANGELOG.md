@@ -3,6 +3,24 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.11] - 2026-12-05
+
+### Fixed
+
+- Room new-chat opening is now two steps: the complete live
+  diagnostics list (32 buttons, 11:47 WIB) has no "(ikon …)"
+  entry and no "obrolan baru" label, so the new-chat button is
+  most likely inside the chat-list panel, which is currently
+  closed. On the first failed needle attempt, the relay clicks
+  the panel opener ("Buka obrolan dan obrolan selingan") ONCE,
+  waits 1.5 s, then retries the needle search on the changed
+  DOM. "Buka obrolan" is NOT a new-chat needle — it only opens
+  the panel; "Pesan obrolan" is not a needle either. Needles
+  (7), retry 3x, and the fail-hard stay unchanged.
+- Diagnostics v3: the button dump now also covers `[title]`,
+  so div/span controls that only have a tooltip are recorded
+  too.
+
 ## [1.5.10] - 2026-12-05
 
 ### Fixed

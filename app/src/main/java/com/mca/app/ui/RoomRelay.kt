@@ -685,11 +685,20 @@ class RoomRelay(
      * needles ("new chat" / "chat baru" plus generic variants),
      * or the [data-testid*="new-chat"] control. Retries 3 times
      * with a pause — the sidebar may still be loading on the
-     * first attempt. The muse.ai DOM was never verified live —
-     * if none of these match, the caller fails hard instead of
-     * using the active chat (v1.5.5) and logs what buttons ARE
-     * on the page (v1.5.7) so the next fix can aim at the real
-     * label.
+     * first attempt. v1.5.11: the live 11:47 diagnostics list
+     * (32 buttons, complete) has NO "(ikon …)" entry and NO
+     * "obrolan baru" label — the new-chat button is most likely
+     * inside the chat-list panel, which is currently CLOSED
+     * (the "Buka obrolan dan obrolan selingan" control opens
+     * it). So on the first failed attempt, click that panel
+     * opener ONCE, wait, then retry the needle search on the
+     * changed DOM. The opener is navigation only (it opens the
+     * list), never a typing target — and "buka obrolan" is NOT
+     * a new-chat needle: it is only ever clicked as this opener
+     * step. The muse.ai DOM was never verified live — if none of
+     * these match, the caller fails hard instead of using the
+     * active chat (v1.5.5) and logs what buttons ARE on the page
+     * (v1.5.7) so the next fix can aim at the real label.
      */
     private suspend fun tryOpenNewChat(webView: WebView): Boolean {
         val script = "(function(){" +
@@ -701,9 +710,27 @@ class RoomRelay(
             "if(hasNeedle(els[i].textContent)||hasNeedle(els[i].getAttribute('aria-label'))||hasNeedle(els[i].getAttribute('title'))){els[i].click();return 1;}}" +
             "var nc=document.querySelector('[data-testid*=\"new-chat\" i]');" +
             "if(nc){nc.click();return 1;}return 0;})()"
+        // v1.5.11: open the chat-list panel once (see KDoc above).
+        // Same element set as the diagnostics query; the match is
+        // CONTAINS "buka obrolan" (the full phrase, never bare
+        // "obrolan") on text, aria-label, or title.
+        val openerScript = "(function(){" +
+            "var needle=" + JSONObject.quote(PANEL_OPENER_NEEDLE) + ";" +
+            "function hasOpener(s){return (s||'').toLowerCase().indexOf(needle)>=0;}" +
+            "var els=document.querySelectorAll('button, a, [role=\"button\"], [aria-label], [title]');" +
+            "for(var i=0;i<els.length;i++){" +
+            "if(hasOpener(els[i].textContent)||hasOpener(els[i].getAttribute('aria-label'))||hasOpener(els[i].getAttribute('title'))){els[i].click();return 1;}}" +
+            "return 0;})()"
+        var panelOpened = false
         repeat(NEW_CHAT_ATTEMPTS) { attempt ->
             if (evalJs(webView, script)?.trim() == "1") return true
-            if (attempt < NEW_CHAT_ATTEMPTS - 1) delay(NEW_CHAT_RETRY_DELAY_MS)
+            if (attempt < NEW_CHAT_ATTEMPTS - 1) {
+                if (!panelOpened) {
+                    panelOpened = true
+                    evalJs(webView, openerScript)
+                }
+                delay(NEW_CHAT_RETRY_DELAY_MS)
+            }
         }
         return false
     }
@@ -717,9 +744,11 @@ class RoomRelay(
      * the query also covers ANY element with an aria-label (the
      * button may be a plain div), and a control with no label at
      * all is recorded as "(ikon <tag>)" instead of being skipped
-     * — the new-chat button may be an icon with no name. One
-     * combined query keeps each element once, in document order.
-     * Never throws — a failed dump just logs nothing.
+     * — the new-chat button may be an icon with no name. v3 in
+     * v1.5.11: the query also covers [title] (a control may be
+     * a div/span with only a tooltip). One combined query keeps
+     * each element once, in document order. Never throws — a
+     * failed dump just logs nothing.
      */
     private suspend fun logNewChatDiagnostics(
         webView: WebView,
@@ -727,7 +756,7 @@ class RoomRelay(
         onEvent: (RoomEvent) -> Unit
     ) {
         val script = "(function(){try{" +
-            "var els=document.querySelectorAll('button, a, [role=\"button\"], [aria-label]');" +
+            "var els=document.querySelectorAll('button, a, [role=\"button\"], [aria-label], [title]');" +
             "var out=[];" +
             "for(var i=0;i<els.length&&out.length<$NEW_CHAT_DIAG_MAX_ITEMS;i++){" +
             "var s=((els[i].getAttribute('aria-label')||els[i].getAttribute('title')||els[i].textContent||'').trim().replace(/\\s+/g,' '));" +
@@ -876,6 +905,13 @@ class RoomRelay(
         // giving up and logging what buttons ARE on the page.
         private const val NEW_CHAT_ATTEMPTS = 3
         private const val NEW_CHAT_RETRY_DELAY_MS = 1_500L
+        // v1.5.11: panel opener — the chat-list panel is closed on
+        // the live page, so the new-chat button is not in the DOM
+        // until this control is clicked once. Full phrase only:
+        // "buka obrolan" (never bare "obrolan"). NOT a new-chat
+        // needle — it only opens the panel; the needle search
+        // still has to find the real new-chat button afterwards.
+        private const val PANEL_OPENER_NEEDLE = "buka obrolan"
         private const val NEW_CHAT_DIAG_MAX_ITEMS = 40
         private const val NEW_CHAT_DIAG_LABEL_CHARS = 40
         private const val QUOTA_STOP_PERCENT = 90
