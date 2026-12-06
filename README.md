@@ -3,7 +3,7 @@
 MCSafe App (`com.mca.app`) is a multi-account WebView container for
 [muse.ai](https://muse.ai), written in Kotlin + Jetpack Compose.
 
-> **Version:** `1.6.0-safe` (`versionCode 24`)
+> **Version:** `1.6.1-safe` (`versionCode 25`)
 >
 > **No 100% safety guarantee.** What this repo guarantees is
 > **transparency**: the full source is auditable, builds are

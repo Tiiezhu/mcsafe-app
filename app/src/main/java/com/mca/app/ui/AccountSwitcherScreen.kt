@@ -117,7 +117,9 @@ fun AccountSwitcherScreen(
     // v1.6.0 ala Musang: status hangat untuk pill + wallpaper/layout.
     warmAccountIds: Set<String>,
     uiSettings: UiSettings,
-    onUiSettingsChange: (UiSettings) -> Unit
+    onUiSettingsChange: (UiSettings) -> Unit,
+    // v1.6.1: ketuk foto profil banner untuk menggantinya.
+    onPickProfile: () -> Unit = {}
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -172,7 +174,8 @@ fun AccountSwitcherScreen(
                     onOpenRooms = onOpenRooms,
                     warmAccountIds = warmAccountIds,
                     uiSettings = uiSettings,
-                    onUiSettingsChange = onUiSettingsChange
+                    onUiSettingsChange = onUiSettingsChange,
+                    onPickProfile = onPickProfile
                 )
             }
             FloatingNavPill(
@@ -204,7 +207,8 @@ private fun AccountsGridHome(
     onOpenRooms: () -> Unit,
     warmAccountIds: Set<String>,
     uiSettings: UiSettings,
-    onUiSettingsChange: (UiSettings) -> Unit
+    onUiSettingsChange: (UiSettings) -> Unit,
+    onPickProfile: () -> Unit
 ) {
     val s = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
@@ -227,6 +231,7 @@ private fun AccountsGridHome(
         // Grid = grid 1:1 seperti sebelumnya.
         if (uiSettings.homeLayout == HomeLayout.LIST) {
             AccountsListHome(
+                accounts = accounts,
                 visibleAccounts = visible,
                 activeCount = activeCount,
                 sleepCount = sleepCount,
@@ -242,7 +247,8 @@ private fun AccountsGridHome(
                 onSleepToggle = onSleepToggle,
                 onLongPress = { manageTarget = it },
                 onOpenRooms = onOpenRooms,
-                onUiSettingsChange = onUiSettingsChange
+                onUiSettingsChange = onUiSettingsChange,
+                onPickProfile = onPickProfile
             )
         } else {
         // 1:1 cells (brief §6): 3 columns on a 360dp phone, a cell
@@ -258,7 +264,18 @@ private fun AccountsGridHome(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 AnimatedBanner(
                     scrollOffsetPx = gridState.firstVisibleItemScrollOffset,
-                    mascotAnimation = mascotAnimation
+                    mascotAnimation = mascotAnimation,
+                    showInfo = true,
+                    accounts = accounts,
+                    warmAccountIds = warmAccountIds,
+                    textFont = uiSettings.textFont,
+                    bannerTextColor = uiSettings.bannerTextColor,
+                    accentColor = uiSettings.accent.lightPrimary,
+                    profileKind = uiSettings.profileKind,
+                    profileFile = uiSettings.profileFile,
+                    bannerBgKind = uiSettings.bannerBgKind,
+                    bannerBgFile = uiSettings.bannerBgFile,
+                    onPickProfile = onPickProfile
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -272,7 +289,8 @@ private fun AccountsGridHome(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 HomeFilterRow(
                     selectedFilter = selectedFilter,
-                    onFilterSelected = onFilterSelected
+                    onFilterSelected = onFilterSelected,
+                    uiSettings = uiSettings
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -453,7 +471,8 @@ private fun HomeCountRow(
 @Composable
 private fun HomeFilterRow(
     selectedFilter: AccountFilter,
-    onFilterSelected: (AccountFilter) -> Unit
+    onFilterSelected: (AccountFilter) -> Unit,
+    uiSettings: UiSettings
 ) {
     val s = LocalAppStrings.current
     Row(
@@ -461,7 +480,11 @@ private fun HomeFilterRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SectionHeader(title = s.accounts.accountsTitle)
+        // v1.6.1: judul seksi memakai font pilihan user.
+        SectionHeader(
+            title = s.accounts.accountsTitle,
+            fontFamily = uiSettings.textFont.family
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AccountFilter.entries.forEach { filter ->
                 FilterChip(
@@ -489,6 +512,7 @@ private fun HomeFilterRow(
  */
 @Composable
 private fun AccountsListHome(
+    accounts: List<MuseAccount>,
     visibleAccounts: List<MuseAccount>,
     activeCount: Int,
     sleepCount: Int,
@@ -504,7 +528,8 @@ private fun AccountsListHome(
     onSleepToggle: (MuseAccount) -> Unit,
     onLongPress: (MuseAccount) -> Unit,
     onOpenRooms: () -> Unit,
-    onUiSettingsChange: (UiSettings) -> Unit
+    onUiSettingsChange: (UiSettings) -> Unit,
+    onPickProfile: () -> Unit
 ) {
     val s = LocalAppStrings.current
     val listState = rememberLazyListState()
@@ -516,7 +541,18 @@ private fun AccountsListHome(
         item {
             AnimatedBanner(
                 scrollOffsetPx = 0,
-                mascotAnimation = mascotAnimation
+                mascotAnimation = mascotAnimation,
+                showInfo = true,
+                accounts = accounts,
+                warmAccountIds = warmAccountIds,
+                textFont = uiSettings.textFont,
+                bannerTextColor = uiSettings.bannerTextColor,
+                accentColor = uiSettings.accent.lightPrimary,
+                profileKind = uiSettings.profileKind,
+                profileFile = uiSettings.profileFile,
+                bannerBgKind = uiSettings.bannerBgKind,
+                bannerBgFile = uiSettings.bannerBgFile,
+                onPickProfile = onPickProfile
             )
         }
         item {
@@ -530,7 +566,8 @@ private fun AccountsListHome(
         item {
             HomeFilterRow(
                 selectedFilter = selectedFilter,
-                onFilterSelected = onFilterSelected
+                onFilterSelected = onFilterSelected,
+                uiSettings = uiSettings
             )
         }
         item {

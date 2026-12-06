@@ -71,6 +71,10 @@ data class CustomWallpaper(val kind: String, val fileName: String)
 object WallpaperStore {
     const val MAX_WALLPAPER_BYTES = 50L * 1024L * 1024L
     private const val FILE_PREFIX = "wallpaper_custom"
+    // v1.6.1: prefix media lain — foto profil banner, latar
+    // banner, dan foto per anggota Kantor ("office_avatar_<id>").
+    const val BANNER_PROFILE_PREFIX = "banner_profile"
+    const val BANNER_BG_PREFIX = "banner_bg"
 
     class TooBig : Exception("wallpaper too big")
     class Unsupported : Exception("wallpaper type unsupported")
@@ -78,14 +82,23 @@ object WallpaperStore {
     fun customFile(context: Context, fileName: String): File =
         File(context.filesDir, fileName)
 
+    /** Prefix file avatar Kantor untuk satu akun (id dibersihkan). */
+    fun officeAvatarPrefix(accountId: String): String =
+        "office_avatar_" + accountId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+
     /**
      * Salin pilihan user ke internal storage. Blokir (panggil dari
      * Dispatchers.IO): baca dengan batas seperti impor akun — file
      * raksasa ditolak sebelum memenuhi memori. Hanya gambar dan
      * video; GIF dikenali dari mime image/gif. File lama dihapus
-     * hanya bila salinan baru berhasil.
+     * hanya bila salinan baru berhasil. [filePrefix] memilih
+     * keluarga media (default wallpaper beranda).
      */
-    fun saveCustom(context: Context, uri: Uri): Result<CustomWallpaper> {
+    fun saveCustom(
+        context: Context,
+        uri: Uri,
+        filePrefix: String = FILE_PREFIX
+    ): Result<CustomWallpaper> {
         val mime = context.contentResolver.getType(uri) ?: return Result.failure(Unsupported())
         val (kind, ext) = when {
             mime == "image/gif" -> "gif" to "gif"
@@ -99,8 +112,8 @@ object WallpaperStore {
             mime == "video/x-matroska" -> "video" to "mkv"
             else -> return Result.failure(Unsupported())
         }
-        val fileName = "$FILE_PREFIX.$ext"
-        val tmp = File(context.filesDir, "$FILE_PREFIX.tmp")
+        val fileName = "$filePrefix.$ext"
+        val tmp = File(context.filesDir, "$filePrefix.tmp")
         return runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 tmp.outputStream().use { out ->
@@ -116,7 +129,7 @@ object WallpaperStore {
                 }
             } ?: throw Unsupported()
             // Salinan baru utuh: hapus file lama, lalu pakai nama final.
-            deleteCustom(context)
+            deleteCustom(context, filePrefix)
             if (!tmp.renameTo(File(context.filesDir, fileName))) throw Unsupported()
             // Izin baca persisten tidak diperlukan lagi (sudah salinan),
             // tapi lepaskan bila ada supaya tidak menumpuk.
@@ -132,9 +145,9 @@ object WallpaperStore {
         }
     }
 
-    fun deleteCustom(context: Context) {
+    fun deleteCustom(context: Context, filePrefix: String = FILE_PREFIX) {
         context.filesDir.listFiles()
-            ?.filter { it.name.startsWith(FILE_PREFIX) }
+            ?.filter { it.name.startsWith(filePrefix) }
             ?.forEach { it.delete() }
     }
 
@@ -246,5 +259,83 @@ fun HomeWallpaperBackground(
             modifier = Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.25f))
         )
+    }
+}
+
+/**
+ * Satu media kustom (foto / GIF / video) mengisi batas yang
+ * diberikan, center-crop (v1.6.1 — dipakai foto profil banner
+ * 1:1 dan avatar anggota Kantor). Foto/GIF lewat ImageDecoder +
+ * BitmapFactory, video lewat VideoView framework (loop + bisu,
+ * berhenti saat komposisi dilepas). File rusak: tidak menggambar
+ * apa-apa, pemanggil menampilkan fallback-nya sendiri.
+ */
+@Composable
+fun CustomMediaBox(
+    kind: String?,
+    fileName: String?,
+    modifier: Modifier = Modifier
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val file = remember(fileName) {
+        fileName?.let { WallpaperStore.customFile(context, it) }?.takeIf { it.exists() }
+    }
+    if (file == null) return
+    when (kind) {
+        "video" -> {
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setVideoPath(file.absolutePath)
+                        setOnPreparedListener { mp ->
+                            mp.isLooping = true
+                            mp.setVolume(0f, 0f)
+                            start()
+                        }
+                        setOnErrorListener { _, _, _ -> true }
+                    }
+                },
+                modifier = modifier,
+                onRelease = { it.stopPlayback() }
+            )
+        }
+        "gif" -> {
+            AndroidView(
+                factory = { ctx ->
+                    ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        val drawable = runCatching {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                ImageDecoder.decodeDrawable(
+                                    ImageDecoder.createSource(file)
+                                ).also {
+                                    (it as? AnimatedImageDrawable)?.start()
+                                }
+                            } else null
+                        }.getOrNull()
+                        if (drawable != null) setImageDrawable(drawable)
+                        else setImageBitmap(WallpaperStore.decodeBitmap(file))
+                    }
+                },
+                modifier = modifier,
+                onRelease = { (it.drawable as? AnimatedImageDrawable)?.stop() }
+            )
+        }
+        else -> {
+            var bitmap by remember(fileName) { mutableStateOf<Bitmap?>(null) }
+            LaunchedEffect(fileName) {
+                bitmap = withContext(Dispatchers.IO) {
+                    WallpaperStore.decodeBitmap(file)
+                }
+            }
+            bitmap?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = modifier
+                )
+            }
+        }
     }
 }

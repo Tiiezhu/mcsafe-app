@@ -2,7 +2,10 @@ package com.mca.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -16,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mca.app.BuildConfig
 
 const val MCSAFE_GITHUB_URL = "https://github.com/Tiiezhu/mcsafe-app"
@@ -91,12 +95,33 @@ fun AboutScreen(
             onDismissRequest = { showChangelog = false },
             title = { Text(s.settings.changelogTitle) },
             text = {
-                Text(
-                    "1.6.0 (baru): Beranda ala Musang — wallpaper " +
+                // v1.6.1: dialog bisa di-scroll (dulu teks panjang
+                // terpotong) + spasi paragraf rapi via lineHeight.
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                        .heightIn(max = 480.dp)
+                ) {
+                    Text(
+                        "1.6.1 (baru): Banner beranda kini beberapa " +
+                            "bagian — foto/video profil 1:1 yang bisa " +
+                            "diganti dari perangkat (default maskot), " +
+                            "jam + tanggal live zona waktu perangkat, " +
+                            "info versi aplikasi, latar banner bisa " +
+                            "diganti foto/video, dan baris status " +
+                            "Aktif/Idle/Sleep dengan dot berdenyut. " +
+                            "Catatan Perubahan kini tampil rapi " +
+                            "(paragraf terpisah dan bisa di-scroll). " +
+                            "Kostumisasi kini punya Gaya teks — font " +
+                            "sistem (Sans/Serif/Monospace) dan warna " +
+                            "teks banner. Kantor kini punya figur " +
+                            "pseudo-3D yang bisa dipilih " +
+                            "(Robot/Maskot/Foto) plus foto/video per " +
+                            "anggota.\n\n" +
+                            "1.6.0: Beranda ala Musang — wallpaper " +
                         "(4 preset gradasi atau foto/GIF/video dari " +
                         "perangkat), toggle Grid/Daftar, pill status " +
                         "akun dari data nyata (Aktif/Idle/Sleep/Sesi " +
-                        "habis), dan layar Jadwal Agentic di Profil.\\n\\n" +
+                        "habis), dan layar Jadwal Agentic di Profil.\n\n" +
                         "1.5.15: Bila tombol obrolan baru " +
                         "tetap tidak ketemu, Room kini mencoba " +
                         "pindah ke halaman thread baru (/thread/new) " +
@@ -107,7 +132,7 @@ fun AboutScreen(
                         "tidak, Room tetap berhenti dengan aman " +
                         "tanpa mengetik ke chat lamamu. Log mencatat " +
                         "\"New-chat navigate — /thread/new\" bila " +
-                        "jalur ini berhasil.\\n\\n" +
+                        "jalur ini berhasil.\n\n" +
                         "1.5.14: Pencarian tombol obrolan " +
                         "baru kini juga mengintip ke dalam shadow " +
                         "root — tempat yang tidak bisa dilihat " +
@@ -116,7 +141,7 @@ fun AboutScreen(
                         "daftar tombol, struktur header/sidebar, " +
                         "struktur area konten utama, plus daftar " +
                         "shadow host dan iframe di halaman (tanpa " +
-                        "isi chat pribadi).\\n\\n" +
+                        "isi chat pribadi).\n\n" +
                         "1.5.13: Batas daftar diagnostik naik " +
                         "dari 40 jadi 80 butir — daftar sebelumnya " +
                         "terpotong di tengah dan menyembunyikan " +
@@ -126,7 +151,7 @@ fun AboutScreen(
                         "konten utama (tanpa isi chat pribadi). " +
                         "Pencarian tombol juga kini memeriksa kotak " +
                         "div/span yang bisa diklik dan berlabel " +
-                        "pendek.\\n\\n" +
+                        "pendek.\n\n" +
                         "1.5.12: Setelah membuka panel daftar " +
                         "obrolan, Ruang kini menunggu 3 detik supaya " +
                         "isi panel selesai dimuat sebelum mencari " +
@@ -134,21 +159,21 @@ fun AboutScreen(
                         "menunjukkan 'Memuat...' saat dicari. Bila " +
                         "tetap tidak ketemu, Log kini mencatat dua " +
                         "baris: daftar tombol plus struktur " +
-                        "header/sidebar (tanpa isi chat pribadi).\\n\\n" +
+                        "header/sidebar (tanpa isi chat pribadi).\n\n" +
                         "1.5.11: Ruang kini membuka panel daftar " +
                         "obrolan dulu sebelum mencari tombol obrolan " +
                         "baru — daftar lengkap 32 tombol tidak memuat " +
                         "tombol itu, jadi kemungkinan besar ia berada " +
                         "di dalam panel yang masih tertutup. Diagnostik " +
                         "juga kini mencatat elemen yang hanya punya " +
-                        "tooltip.\\n\\n" +
+                        "tooltip.\n\n" +
                         "1.5.10: Baris diagnostik di tab Log tidak " +
                         "lagi terpotong di tengah — sebelumnya teks tiap " +
                         "entri dipangkas 500 karakter saat disimpan, jadi " +
                         "daftar tombol yang panjang berhenti di 'Kabar |' " +
                         "dan 8 tombol terakhir tidak pernah terlihat. " +
                         "Kini batasnya 2000 karakter, cukup untuk seluruh " +
-                        "daftar tombol.\\n\\n" +
+                        "daftar tombol.\n\n" +
                         "1.5.9: Latar layar kini dicat dari tema " +
                         "yang aktif — sebelumnya tidak ada yang mengecat " +
                         "latar, jadi yang terlihat adalah latar gelap " +
@@ -158,7 +183,7 @@ fun AboutScreen(
                         "bilah sistem mengikuti tema. Diagnostik new-chat " +
                         "juga ditingkatkan: tombol tanpa nama kini " +
                         "tercatat sebagai tombol ikon, dan elemen apa " +
-                        "pun yang punya aria-label ikut terdaftar.\\n\\n" +
+                        "pun yang punya aria-label ikut terdaftar.\n\n" +
                         "1.5.8: Pengguna lama yang masih tersimpan " +
                         "Midnight (default lama v1.5.6, bukan pilihanmu) " +
                         "otomatis pindah ke Terang sekali saja saat " +
@@ -166,7 +191,7 @@ fun AboutScreen(
                         "Midnight di Kostumisasi setelah ini, pilihanmu " +
                         "tetap bertahan. Teks Log juga lebih terbaca di " +
                         "mode gelap: baris peringatan kini hijau terang " +
-                        "yang kontras, bukan biru redup.\\n\\n" +
+                        "yang kontras, bukan biru redup.\n\n" +
                         "1.5.7 (baru): Deteksi tombol new-chat dicoba 3x " +
                         "dengan label yang lebih luas, dan bila tetap " +
                         "tidak ketemu, run mencatat tombol apa saja yang " +
@@ -174,7 +199,7 @@ fun AboutScreen(
                         "perbaikan berikutnya tepat sasaran. Terang kini " +
                         "jadi tema default (tetap terang walau HP mode " +
                         "gelap) dengan permukaan kertas hangat yang lebih " +
-                        "lembut di mata.\\n\\n" +
+                        "lembut di mata.\n\n" +
                         "1.5.6 (baru): Ruang tidak lagi langsung selesai bila " +
                         "anggotanya menunjuk peran yang sudah dihapus — run " +
                         "berhenti dengan pesan yang jelas, dan menerapkan " +
@@ -184,7 +209,7 @@ fun AboutScreen(
                         "(warna mengikuti wallpaper, Android 12+), Terang, " +
                         "dan Grafit — Terang menjawab layout yang terlalu " +
                         "gelap, dan hijau dot Aktif dilunakkan. Form Ruang " +
-                        "lebih lega dan peran tiap anggota selalu terlihat.\\n\\n" +
+                        "lebih lega dan peran tiap anggota selalu terlihat.\n\n" +
                         "1.5.5 — Template peran kini MENGGANTI, bukan " +
                         "menggabung — peran lama dihapus dulu sebelum template " +
                         "diterapkan, dan \"Kosong\" berarti jangan terapkan " +
@@ -224,8 +249,10 @@ fun AboutScreen(
                         "screens, account shortcuts, auto quota sync, " +
                         "performance tools (clear cache, memory boost, " +
                         "sleep all), text size, experimental page darkening, " +
-                        "data saver."
+                        "data saver.",
+                    lineHeight = 20.sp
                 )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { showChangelog = false }) { Text("OK") }

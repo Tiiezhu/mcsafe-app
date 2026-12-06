@@ -79,13 +79,23 @@ fun AgentStatusPill(status: AgentStatus) {
 
 /** Judul seksi dengan hitungan di kanan. */
 @Composable
-fun SectionHeader(title: String, countText: String? = null) {
+fun SectionHeader(
+    title: String,
+    countText: String? = null,
+    // v1.6.1: font pilihan user (default = font tema).
+    fontFamily: androidx.compose.ui.text.font.FontFamily =
+        androidx.compose.ui.text.font.FontFamily.Default
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = fontFamily),
+            fontWeight = FontWeight.Bold
+        )
         if (countText != null) {
             Text(countText, style = MaterialTheme.typography.bodySmall)
         }

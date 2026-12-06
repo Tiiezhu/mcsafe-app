@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,15 +49,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.mca.app.R
 import com.mca.app.RoomRepository
 import java.util.Locale
 import kotlin.math.PI
@@ -144,6 +151,12 @@ fun OfficeScreen(
     currentTurnAccountId: String?,
     quotaUsedByAccount: Map<String, Int?>,
     mascotAnimation: Boolean,
+    // v1.6.1: gaya figur + foto per anggota (picker di MainActivity).
+    figureStyle: OfficeFigureStyle,
+    officeAvatars: Map<String, CustomWallpaper>,
+    onFigureStyleSelected: (OfficeFigureStyle) -> Unit,
+    onPickOfficeAvatar: (String) -> Unit,
+    onRemoveOfficeAvatar: (String) -> Unit,
     onSelectRoom: (Room) -> Unit,
     onOpenAccount: (MuseAccount) -> Unit,
     onOpenRooms: () -> Unit,
@@ -216,6 +229,11 @@ fun OfficeScreen(
             currentTurnAccountId = currentTurnAccountId,
             quotaUsedByAccount = quotaUsedByAccount,
             mascotAnimation = mascotAnimation,
+            figureStyle = figureStyle,
+            officeAvatars = officeAvatars,
+            onFigureStyleSelected = onFigureStyleSelected,
+            onPickOfficeAvatar = onPickOfficeAvatar,
+            onRemoveOfficeAvatar = onRemoveOfficeAvatar,
             onOpenAccount = onOpenAccount,
             onApproveReview = onApproveReview
         )
@@ -262,6 +280,11 @@ private fun OfficeRoomContent(
     currentTurnAccountId: String?,
     quotaUsedByAccount: Map<String, Int?>,
     mascotAnimation: Boolean,
+    figureStyle: OfficeFigureStyle,
+    officeAvatars: Map<String, CustomWallpaper>,
+    onFigureStyleSelected: (OfficeFigureStyle) -> Unit,
+    onPickOfficeAvatar: (String) -> Unit,
+    onRemoveOfficeAvatar: (String) -> Unit,
     onOpenAccount: (MuseAccount) -> Unit,
     onApproveReview: (Boolean) -> Unit
 ) {
@@ -423,6 +446,33 @@ private fun OfficeRoomContent(
         }
     }
 
+    // v1.6.1: pemilih gaya figur Kantor (Robot / Maskot / Foto).
+    Spacer(Modifier.height(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = s.rooms.officeFigureLabel,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OfficeFigureStyle.entries.forEach { style ->
+                FilterChip(
+                    selected = figureStyle == style,
+                    onClick = { onFigureStyleSelected(style) },
+                    label = {
+                        Text(
+                            when (style) {
+                                OfficeFigureStyle.ROBOT -> s.rooms.officeFigureRobot
+                                OfficeFigureStyle.MASCOT -> s.rooms.officeFigureMascot
+                                OfficeFigureStyle.PHOTO -> s.rooms.officeFigurePhoto
+                            }
+                        )
+                    }
+                )
+            }
+        }
+    }
+
     // Floor: solid surface card, carpet inside, desks on top.
     Spacer(Modifier.height(12.dp))
     SolidCard(modifier = Modifier.fillMaxWidth()) {
@@ -550,6 +600,8 @@ private fun OfficeRoomContent(
                                                 focused = focusedAccountId == member.accountId,
                                                 hasFocus = focusedAccountId != null,
                                                 index = rowIndex * DESKS_PER_ROW + colIndex,
+                                                figureStyle = figureStyle,
+                                                avatar = officeAvatars[member.accountId],
                                                 onFocus = { focusedAccountId = member.accountId },
                                                 modifier = Modifier.weight(1f)
                                             )
@@ -629,6 +681,25 @@ private fun OfficeRoomContent(
                         Text(s.rooms.officeShowAll)
                     }
                 }
+                // v1.6.1: foto/video anggota (gaya Foto) — dipilih
+                // dari perangkat, tersimpan per akun.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = { onPickOfficeAvatar(focusedMember.accountId) }
+                    ) {
+                        Text(s.rooms.officeAvatarPick)
+                    }
+                    if (officeAvatars[focusedMember.accountId] != null) {
+                        TextButton(
+                            onClick = { onRemoveOfficeAvatar(focusedMember.accountId) }
+                        ) {
+                            Text(
+                                s.rooms.officeAvatarRemove,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -688,6 +759,8 @@ private fun Desk(
     focused: Boolean,
     hasFocus: Boolean,
     index: Int,
+    figureStyle: OfficeFigureStyle,
+    avatar: CustomWallpaper?,
     onFocus: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -798,19 +871,23 @@ private fun Desk(
                             .border(2.dp, roleColor.copy(alpha = ringAlpha), CircleShape)
                     )
                 }
+                // Bayangan figur (pola yang sama dengan bayangan
+                // maskot di banner: elips gelap di bawah figur).
                 Box(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .offset(y = (-2).dp)
+                        .size(40.dp, 6.dp)
+                        .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                )
+                DeskFigure(
+                    style = figureStyle,
+                    account = account,
+                    avatar = avatar,
+                    accent = accent,
+                    phase = phase,
+                    motionOn = motionOn,
                     modifier = Modifier.size(48.dp)
-                        .clip(CircleShape)
-                        .background(accent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = account?.initials ?: "?",
-                        color = androidx.compose.ui.graphics.Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                )
                 if (activity == MemberActivity.THINKING) {
                     Box(
                         modifier = Modifier.align(Alignment.TopCenter)
@@ -912,6 +989,111 @@ private fun Desk(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+/**
+ * Figur anggota Kantor (v1.6.1): pseudo-3D Compose-native —
+ * depth dari rotationX/rotationY + bayangan, tanpa engine 3D.
+ * ROBOT = bentuk dasar (antena, kepala, badan); MASCOT = gambar
+ * maskot; PHOTO = foto/video anggota (fallback inisial bila
+ * anggota belum punya foto).
+ */
+@Composable
+private fun DeskFigure(
+    style: OfficeFigureStyle,
+    account: MuseAccount?,
+    avatar: CustomWallpaper?,
+    accent: Color,
+    phase: Float,
+    motionOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val twoPi = (2f * PI).toFloat()
+    val tiltY = if (motionOn) sin(phase * twoPi * 2.308f) * 8f else 0f
+    val tiltX = if (motionOn) sin(phase * twoPi * 1.967f) * 3f else 0f
+    Box(
+        modifier = modifier.graphicsLayer {
+            rotationY = tiltY
+            rotationX = tiltX
+            cameraDistance = 12f * density.density
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        when (style) {
+            OfficeFigureStyle.MASCOT -> {
+                Image(
+                    painter = painterResource(R.drawable.mcsafe_banner),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            }
+            OfficeFigureStyle.PHOTO -> {
+                if (avatar != null) {
+                    CustomMediaBox(
+                        kind = avatar.kind,
+                        fileName = avatar.fileName,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    )
+                } else {
+                    // Belum ada foto: inisial seperti sebelumnya.
+                    Box(
+                        modifier = Modifier.fillMaxSize()
+                            .clip(CircleShape).background(accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = account?.initials ?: "?",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            OfficeFigureStyle.ROBOT -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    // Antena + lampu.
+                    Box(
+                        modifier = Modifier.size(2.dp, 5.dp)
+                            .background(accent, RoundedCornerShape(1.dp))
+                    )
+                    Box(
+                        modifier = Modifier.size(5.dp)
+                            .background(accent, CircleShape)
+                    )
+                    // Kepala + mata.
+                    Box(
+                        modifier = Modifier.size(34.dp, 20.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Box(
+                                Modifier.size(5.dp)
+                                    .background(Color.White, CircleShape)
+                            )
+                            Box(
+                                Modifier.size(5.dp)
+                                    .background(Color.White, CircleShape)
+                            )
+                        }
+                    }
+                    // Badan.
+                    Box(
+                        modifier = Modifier.size(40.dp, 14.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(accent.copy(alpha = 0.85f))
+                    )
+                }
+            }
         }
     }
 }

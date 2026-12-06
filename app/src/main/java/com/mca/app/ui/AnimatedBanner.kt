@@ -3,22 +3,33 @@ package com.mca.app.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,10 +48,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.mca.app.BuildConfig
 import com.mca.app.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -71,14 +89,33 @@ private const val CLOCK_MS = 12000
  * [scrollOffsetPx] drives the parallax (mascot -0.25x, particles
  * fade over 120dp, blobs +0.1x). [mascotAnimation] is the user's
  * banner-animation setting; when off, the banner is a still image.
+ *
+ * v1.6.1: bila [showInfo] (hanya beranda, bukan loading screen),
+ * banner jadi beberapa bagian — foto/video profil 1:1 (ketuk
+ * untuk ganti, default maskot), jam + tanggal live zona waktu
+ * perangkat, info versi aplikasi, dan baris status Aktif/Idle/
+ * Sleep dari data nyata dengan dot berdenyut. [bannerBgFile]
+ * mengganti seluruh stage maskot dengan foto/GIF/video + scrim.
  */
 @Composable
 fun AnimatedBanner(
     scrollOffsetPx: Int = 0,
     mascotAnimation: Boolean = true,
     onMascotTap: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showInfo: Boolean = false,
+    accounts: List<MuseAccount> = emptyList(),
+    warmAccountIds: Set<String> = emptySet(),
+    textFont: BannerTextFont = BannerTextFont.SANS,
+    bannerTextColor: BannerTextColor = BannerTextColor.WHITE,
+    accentColor: Color = Color.White,
+    profileKind: String? = null,
+    profileFile: String? = null,
+    bannerBgKind: String? = null,
+    bannerBgFile: String? = null,
+    onPickProfile: (() -> Unit)? = null
 ) {
+    val s = LocalAppStrings.current
     val motionOn = rememberMotionEnabled(mascotAnimation)
     val density = LocalDensity.current
     val clock = remember { Animatable(0f) }
@@ -132,6 +169,48 @@ fun AnimatedBanner(
     // DrawScope's own Float scale, not the Density object.
     val densityScale = density.density
 
+    // v1.6.1 — jam live + hitungan status (hanya bila showInfo).
+    // SimpleDateFormat memakai zona waktu perangkat secara default.
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(showInfo) {
+        if (showInfo) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1000)
+            }
+        }
+    }
+    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat("EEEE, d MMM", Locale.getDefault()) }
+    val bannerText = when (bannerTextColor) {
+        BannerTextColor.ACCENT -> accentColor
+        BannerTextColor.WHITE -> Color.White
+        BannerTextColor.SURFACE -> MaterialTheme.colorScheme.onSurface
+    }
+    // Hitungan dari data nyata yang sama dengan pill kartu:
+    // hangat = Aktif; tidak hangat & tidak tidur = Idle (termasuk
+    // sesi kedaluwarsa yang memang tidak hangat); tidur = Sleep.
+    val activeCount = accounts.count {
+        it.id in warmAccountIds && !it.sleeping && !it.sessionExpired
+    }
+    val idleCount = accounts.count {
+        it.id !in warmAccountIds && !it.sleeping
+    }
+    val sleepCount = accounts.count { it.sleeping }
+    // Denyut dot status: infiniteTransition selalu dibuat (hook
+    // tidak boleh kondisional); nilainya statis bila motion off.
+    val pulse = rememberInfiniteTransition(label = "statusPulse")
+    val pulseScale by pulse.animateFloat(
+        1f, 1.7f,
+        infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "statusPulseScale"
+    )
+    val pulseAlpha by pulse.animateFloat(
+        0.85f, 0.25f,
+        infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "statusPulseAlpha"
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -148,6 +227,20 @@ fun AnimatedBanner(
                     translationY = enterOffsetPx
                 }
         ) {
+            // v1.6.1: latar banner kustom (foto/GIF/video) mengganti
+            // seluruh stage maskot; bila tidak ada, stage lama.
+            val hasCustomBg = bannerBgFile != null
+            if (hasCustomBg) {
+                CustomMediaBox(
+                    kind = bannerBgKind,
+                    fileName = bannerBgFile,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f))
+                )
+            } else {
             // Static navy wash (the only gradient in the banner).
             Box(
                 modifier = Modifier
@@ -284,6 +377,147 @@ fun AnimatedBanner(
                         }
                 )
             }
+            } // else: stage maskot
+            // v1.6.1 — info beranda di atas stage / latar kustom.
+            if (showInfo) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Foto/video profil 1:1 (ketuk untuk ganti);
+                        // default maskot, dipotong lingkaran.
+                        Box(
+                            modifier = Modifier.size(64.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .then(
+                                    if (onPickProfile != null) {
+                                        Modifier.clickable(onClick = onPickProfile)
+                                    } else Modifier
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (profileFile != null) {
+                                CustomMediaBox(
+                                    kind = profileKind,
+                                    fileName = profileFile,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(R.drawable.mcsafe_banner),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = timeFormat.format(Date(nowMs)),
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontFamily = textFont.family
+                                ),
+                                fontWeight = FontWeight.Bold,
+                                color = bannerText
+                            )
+                            Text(
+                                text = dateFormat.format(Date(nowMs)),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = textFont.family
+                                ),
+                                color = bannerText.copy(alpha = 0.85f)
+                            )
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME} " +
+                                    "(${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = textFont.family
+                                ),
+                                color = bannerText.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        BannerStatusItem(
+                            count = activeCount,
+                            label = s.accounts.statusActive,
+                            dotColor = MaterialTheme.colorScheme.tertiary,
+                            textColor = bannerText,
+                            fontFamily = textFont.family,
+                            motionOn = motionOn,
+                            pulseScale = pulseScale,
+                            pulseAlpha = pulseAlpha
+                        )
+                        BannerStatusItem(
+                            count = idleCount,
+                            label = s.accounts.statusIdle,
+                            dotColor = Color.White.copy(alpha = 0.7f),
+                            textColor = bannerText,
+                            fontFamily = textFont.family,
+                            motionOn = motionOn,
+                            pulseScale = pulseScale,
+                            pulseAlpha = pulseAlpha
+                        )
+                        BannerStatusItem(
+                            count = sleepCount,
+                            label = s.accounts.statusSleep,
+                            dotColor = MaterialTheme.colorScheme.primary,
+                            textColor = bannerText,
+                            fontFamily = textFont.family,
+                            motionOn = motionOn,
+                            pulseScale = pulseScale,
+                            pulseAlpha = pulseAlpha
+                        )
+                    }
+                }
+            }
         }
+    }
+}
+
+/** Satu hitungan status banner (v1.6.1): dot berdenyut + "n Label". */
+@Composable
+private fun BannerStatusItem(
+    count: Int,
+    label: String,
+    dotColor: Color,
+    textColor: Color,
+    fontFamily: FontFamily,
+    motionOn: Boolean,
+    pulseScale: Float,
+    pulseAlpha: Float
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.size(12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            // Cincin denyut (hanya bila motion on).
+            if (motionOn) {
+                Box(
+                    modifier = Modifier.size(12.dp)
+                        .graphicsLayer {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                            alpha = pulseAlpha
+                        }
+                        .background(dotColor, CircleShape)
+                )
+            }
+            Box(
+                modifier = Modifier.size(8.dp)
+                    .background(dotColor, CircleShape)
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = "$count $label",
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = fontFamily),
+            fontWeight = FontWeight.SemiBold,
+            color = textColor
+        )
     }
 }

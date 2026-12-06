@@ -3,6 +3,38 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.1] - 2026-12-06
+
+### Added
+
+- Banner beranda kini beberapa bagian: foto/video profil 1:1
+  yang bisa diganti dari perangkat (ketuk foto, default maskot),
+  jam + tanggal live zona waktu perangkat, info versi aplikasi,
+  latar banner bisa diganti foto/GIF/video dari perangkat, dan
+  baris status Aktif/Idle/Sleep dari data nyata dengan dot
+  berdenyut. Media kustom disalin ke internal storage (maks
+  50 MB, pola yang sama dengan wallpaper v1.6.0); tanpa
+  dependensi baru.
+- Gaya teks di Kostumisasi: font sistem Sans/Serif/Monospace
+  dan warna teks banner (Ikuti aksen / Putih / Tema), diterapkan
+  ke teks banner dan judul seksi beranda. WebView muse.ai tidak
+  diubah.
+- Kantor kini punya figur pseudo-3D yang bisa dipilih
+  (Robot/Maskot/Foto, Compose-native: rotationX/rotationY +
+  bayangan, tanpa engine 3D) plus foto/video per anggota dari
+  perangkat (fallback inisial bila belum ada foto). Status meja
+  tetap dari relay; pinch zoom + drag pan + ketuk meja tetap
+  jalan.
+
+### Fixed
+
+- Catatan Perubahan menampilkan "\n\n" mentah (bug dari
+  screenshot user): entri 1.6.0–1.5.6 memakai backslash-n
+  literal, sementara 1.5.5 ke bawah newline asli. Semua entri
+  kini memakai newline asli, dialog bisa di-scroll, dan ada
+  spasi antar paragraf yang rapi. Grep repo memastikan tidak
+  ada lagi backslash-n literal di string UI.
+
 ## [1.6.0] - 2026-12-06
 
 ### Added

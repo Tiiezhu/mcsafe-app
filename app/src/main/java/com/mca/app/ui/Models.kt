@@ -2,6 +2,48 @@ package com.mca.app.ui
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+
+/** Font sistem untuk teks banner (v1.6.1): tanpa font bundel baru. */
+enum class BannerTextFont(val id: String, val family: FontFamily) {
+    SANS("sans", FontFamily.SansSerif),
+    SERIF("serif", FontFamily.Serif),
+    MONO("mono", FontFamily.Monospace);
+
+    companion object {
+        fun fromId(id: String): BannerTextFont =
+            entries.firstOrNull { it.id == id } ?: SANS
+    }
+}
+
+/** Warna teks banner (v1.6.1): ikuti aksen / putih / warna tema. */
+enum class BannerTextColor(val id: String) {
+    ACCENT("accent"),
+    WHITE("white"),
+    SURFACE("surface");
+
+    companion object {
+        fun fromId(id: String): BannerTextColor =
+            entries.firstOrNull { it.id == id } ?: WHITE
+    }
+}
+
+/**
+ * Gaya figur anggota di Kantor (v1.6.1): pseudo-3D Compose-native,
+ * BUKAN engine 3D. ROBOT = figur robot dari bentuk dasar,
+ * MASCOT = maskot, PHOTO = foto/video per anggota (fallback
+ * inisial bila anggota belum punya foto).
+ */
+enum class OfficeFigureStyle(val id: String) {
+    ROBOT("robot"),
+    MASCOT("mascot"),
+    PHOTO("photo");
+
+    companion object {
+        fun fromId(id: String): OfficeFigureStyle =
+            entries.firstOrNull { it.id == id } ?: ROBOT
+    }
+}
 
 enum class AccountStatus(val label: String) {
     ACTIVE("Sesi Aktif"),
@@ -101,7 +143,19 @@ data class UiSettings(
     val homeLayout: HomeLayout = HomeLayout.GRID,
     val wallpaperPreset: HomeWallpaper = HomeWallpaper.NONE,
     val customWallpaperKind: String? = null,
-    val customWallpaperFile: String? = null
+    val customWallpaperFile: String? = null,
+    // v1.6.1: foto/video profil banner 1:1 + latar banner kustom
+    // (kind/file seperti wallpaper kustom), gaya + warna teks
+    // banner, gaya figur Kantor, dan foto/video per anggota Kantor
+    // (keyed account id -> kind|file, file di filesDir).
+    val profileKind: String? = null,
+    val profileFile: String? = null,
+    val bannerBgKind: String? = null,
+    val bannerBgFile: String? = null,
+    val textFont: BannerTextFont = BannerTextFont.SANS,
+    val bannerTextColor: BannerTextColor = BannerTextColor.WHITE,
+    val officeFigureStyle: OfficeFigureStyle = OfficeFigureStyle.ROBOT,
+    val officeAvatars: Map<String, CustomWallpaper> = emptyMap()
 )
 
 /** Result of the in-app update check (GitHub latest release). */

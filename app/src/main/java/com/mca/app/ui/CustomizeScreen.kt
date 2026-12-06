@@ -44,7 +44,12 @@ fun CustomizeScreen(
     // v1.6.0 ala Musang: pilih wallpaper kustom / hapus kustom.
     // Picker + hapus file tinggal di MainActivity.
     onPickWallpaper: () -> Unit,
-    onRemoveWallpaper: () -> Unit
+    onRemoveWallpaper: () -> Unit,
+    // v1.6.1: foto profil banner + latar banner (picker di MainActivity).
+    onPickProfile: () -> Unit,
+    onRemoveProfile: () -> Unit,
+    onPickBannerBg: () -> Unit,
+    onRemoveBannerBg: () -> Unit
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
@@ -212,6 +217,114 @@ fun CustomizeScreen(
                         onUiSettingsChange(uiSettings.copy(mascotAnimation = it))
                     }
                 )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle(s.settings.textStyleLabel)
+            SettingsCard {
+                // Font sistem saja (Sans/Serif/Monospace) — nama
+                // proper noun seperti nama gaya tema, tanpa string
+                // baru. Diterapkan ke teks banner + judul seksi
+                // home; WebView muse.ai tidak diubah.
+                BannerTextFont.entries.forEach { font ->
+                    RadioRow(
+                        label = when (font) {
+                            BannerTextFont.SANS -> "Sans"
+                            BannerTextFont.SERIF -> "Serif"
+                            BannerTextFont.MONO -> "Monospace"
+                        },
+                        selected = uiSettings.textFont == font,
+                        onClick = {
+                            onUiSettingsChange(uiSettings.copy(textFont = font))
+                        }
+                    )
+                }
+                Text(
+                    s.settings.textColorLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                )
+                BannerTextColor.entries.forEach { color ->
+                    RadioRow(
+                        label = when (color) {
+                            BannerTextColor.ACCENT -> s.settings.textColorAccent
+                            BannerTextColor.WHITE -> s.settings.textColorWhite
+                            BannerTextColor.SURFACE -> s.settings.textColorSurface
+                        },
+                        selected = uiSettings.bannerTextColor == color,
+                        onClick = {
+                            onUiSettingsChange(
+                                uiSettings.copy(bannerTextColor = color)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle(s.settings.bannerProfileLabel)
+            SettingsCard {
+                if (uiSettings.profileFile != null) {
+                    Text(
+                        uiSettings.profileFile,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 14.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PrimaryButton(
+                        text = s.settings.bannerProfileChange,
+                        onClick = onPickProfile,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (uiSettings.profileFile != null) {
+                        TextButton(onClick = onRemoveProfile) {
+                            Text(
+                                s.rooms.officeAvatarRemove,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle(s.settings.bannerBackgroundLabel)
+            SettingsCard {
+                if (uiSettings.bannerBgFile != null) {
+                    Text(
+                        uiSettings.bannerBgFile,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 14.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PrimaryButton(
+                        text = s.settings.bannerBackgroundChange,
+                        onClick = onPickBannerBg,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (uiSettings.bannerBgFile != null) {
+                        TextButton(onClick = onRemoveBannerBg) {
+                            Text(
+                                s.settings.bannerBackgroundRemove,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

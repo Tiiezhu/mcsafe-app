@@ -23,6 +23,15 @@ object UiPrefs {
     private const val KEY_HOME_LAYOUT = "home_layout"
     private const val KEY_WALLPAPER_PRESET = "wallpaper_preset"
     private const val KEY_WALLPAPER_CUSTOM = "wallpaper_custom"
+    // v1.6.1: foto profil + latar banner (pola kustom yang sama),
+    // gaya/warna teks banner, gaya figur Kantor, foto per anggota
+    // Kantor (satu string set "accountId|kind|fileName").
+    private const val KEY_BANNER_PROFILE = "banner_profile"
+    private const val KEY_BANNER_BG = "banner_bg"
+    private const val KEY_TEXT_FONT = "text_font"
+    private const val KEY_BANNER_TEXT_COLOR = "banner_text_color"
+    private const val KEY_OFFICE_FIGURE = "office_figure"
+    private const val KEY_OFFICE_AVATARS = "office_avatars"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -136,5 +145,82 @@ object UiPrefs {
             KEY_WALLPAPER_CUSTOM,
             custom?.let { "${it.kind}|${it.fileName}" } ?: ""
         ).apply()
+    }
+
+    // v1.6.1: foto profil banner + latar banner — string
+    // "kind|fileName" yang sama seperti wallpaper kustom.
+    private fun parseCustom(raw: String?): CustomWallpaper? {
+        if (raw.isNullOrBlank()) return null
+        val parts = raw.split("|")
+        if (parts.size != 2 || parts[0].isBlank() || parts[1].isBlank()) return null
+        return CustomWallpaper(parts[0], parts[1])
+    }
+
+    fun getBannerProfile(context: Context): CustomWallpaper? =
+        parseCustom(prefs(context).getString(KEY_BANNER_PROFILE, ""))
+
+    fun setBannerProfile(context: Context, custom: CustomWallpaper?) {
+        prefs(context).edit().putString(
+            KEY_BANNER_PROFILE,
+            custom?.let { "${it.kind}|${it.fileName}" } ?: ""
+        ).apply()
+    }
+
+    fun getBannerBg(context: Context): CustomWallpaper? =
+        parseCustom(prefs(context).getString(KEY_BANNER_BG, ""))
+
+    fun setBannerBg(context: Context, custom: CustomWallpaper?) {
+        prefs(context).edit().putString(
+            KEY_BANNER_BG,
+            custom?.let { "${it.kind}|${it.fileName}" } ?: ""
+        ).apply()
+    }
+
+    fun getTextFont(context: Context): String =
+        prefs(context).getString(KEY_TEXT_FONT, BannerTextFont.SANS.id)
+            ?: BannerTextFont.SANS.id
+
+    fun setTextFont(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_TEXT_FONT, id).apply()
+    }
+
+    fun getBannerTextColor(context: Context): String =
+        prefs(context).getString(KEY_BANNER_TEXT_COLOR, BannerTextColor.WHITE.id)
+            ?: BannerTextColor.WHITE.id
+
+    fun setBannerTextColor(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_BANNER_TEXT_COLOR, id).apply()
+    }
+
+    fun getOfficeFigure(context: Context): String =
+        prefs(context).getString(KEY_OFFICE_FIGURE, OfficeFigureStyle.ROBOT.id)
+            ?: OfficeFigureStyle.ROBOT.id
+
+    fun setOfficeFigure(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_OFFICE_FIGURE, id).apply()
+    }
+
+    // Foto per anggota Kantor: satu entri per akun, format
+    // "accountId|kind|fileName". Entri rusak dilewati diam-diam.
+    fun getOfficeAvatars(context: Context): Map<String, CustomWallpaper> {
+        val raw = prefs(context).getStringSet(KEY_OFFICE_AVATARS, emptySet())
+            ?: emptySet()
+        return raw.mapNotNull { entry ->
+            val parts = entry.split("|")
+            if (parts.size != 3 || parts[0].isBlank() ||
+                parts[1].isBlank() || parts[2].isBlank()
+            ) {
+                null
+            } else {
+                parts[0] to CustomWallpaper(parts[1], parts[2])
+            }
+        }.toMap()
+    }
+
+    fun setOfficeAvatars(context: Context, avatars: Map<String, CustomWallpaper>) {
+        val raw = avatars.map { (id, custom) ->
+            "$id|${custom.kind}|${custom.fileName}"
+        }.toSet()
+        prefs(context).edit().putStringSet(KEY_OFFICE_AVATARS, raw).apply()
     }
 }

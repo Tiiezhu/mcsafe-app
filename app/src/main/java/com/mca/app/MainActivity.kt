@@ -52,6 +52,8 @@ import com.mca.app.ui.ActivityScreen
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.AppThemeStyle
+import com.mca.app.ui.BannerTextColor
+import com.mca.app.ui.BannerTextFont
 import com.mca.app.ui.CustomizeScreen
 import com.mca.app.ui.CustomWallpaper
 import com.mca.app.ui.DailyActivityPoint
@@ -68,6 +70,7 @@ import com.mca.app.ui.MonitorPage
 import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.MuseSafeTheme
 import com.mca.app.ui.schemeBackground
+import com.mca.app.ui.OfficeFigureStyle
 import com.mca.app.ui.OfficeScreen
 import com.mca.app.ui.MuseUsageQuota
 import com.mca.app.ui.ProfileScreen
@@ -211,6 +214,79 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // v1.6.1: foto profil banner, latar banner, dan avatar
+    // anggota Kantor — tiga picker, satu jalur simpan (beda
+    // prefix file saja, pola WallpaperStore yang sama).
+    private var officeAvatarTargetId by mutableStateOf<String?>(null)
+
+    private fun savePickedMedia(
+        uri: Uri,
+        filePrefix: String,
+        onSaved: (CustomWallpaper) -> Unit
+    ) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = WallpaperStore.saveCustom(this@MainActivity, uri, filePrefix)
+            withContext(Dispatchers.Main) {
+                result.onSuccess { onSaved(it) }.onFailure { error ->
+                    val text = when (error) {
+                        is WallpaperStore.TooBig ->
+                            currentStrings().toasts.toastMediaTooBig
+                        else ->
+                            currentStrings().toasts.toastMediaUnsupported
+                    }
+                    Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun showMediaSavedToast() {
+        Toast.makeText(
+            this,
+            currentStrings().toasts.toastMediaSaved,
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private val profilePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        savePickedMedia(uri, WallpaperStore.BANNER_PROFILE_PREFIX) { custom ->
+            applyUiSettings(
+                uiSettings.copy(profileKind = custom.kind, profileFile = custom.fileName)
+            )
+            showMediaSavedToast()
+        }
+    }
+
+    private val bannerBgPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        savePickedMedia(uri, WallpaperStore.BANNER_BG_PREFIX) { custom ->
+            applyUiSettings(
+                uiSettings.copy(bannerBgKind = custom.kind, bannerBgFile = custom.fileName)
+            )
+            showMediaSavedToast()
+        }
+    }
+
+    private val officeAvatarPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val targetId = officeAvatarTargetId ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        savePickedMedia(uri, WallpaperStore.officeAvatarPrefix(targetId)) { custom ->
+            applyUiSettings(
+                uiSettings.copy(
+                    officeAvatars = uiSettings.officeAvatars + (targetId to custom)
+                )
+            )
+            showMediaSavedToast()
+        }
+    }
+
     // v1.5.3 (brief §5): screen-transition easing (kinetic amOut).
     private val amOut = CubicBezierEasing(0.42f, 0f, 0f, 1f)
 
@@ -314,6 +390,8 @@ class MainActivity : FragmentActivity() {
             AppThemeStyle.fromId(storedThemeStyleId)
         }
         val storedWallpaper = UiPrefs.getCustomWallpaper(this)
+        val storedProfile = UiPrefs.getBannerProfile(this)
+        val storedBannerBg = UiPrefs.getBannerBg(this)
         uiSettings = UiSettings(
             themeMode = ThemeMode.fromCode(accountRepository.getThemeMode()),
             language = AppLanguage.fromCode(accountRepository.getLanguageCode()),
@@ -331,7 +409,17 @@ class MainActivity : FragmentActivity() {
             homeLayout = HomeLayout.fromId(UiPrefs.getHomeLayout(this)),
             wallpaperPreset = HomeWallpaper.fromId(UiPrefs.getWallpaperPreset(this)),
             customWallpaperKind = storedWallpaper?.kind,
-            customWallpaperFile = storedWallpaper?.fileName
+            customWallpaperFile = storedWallpaper?.fileName,
+            // v1.6.1: profil + latar banner, gaya/warna teks,
+            // figur Kantor, foto per anggota — pola yang sama.
+            profileKind = storedProfile?.kind,
+            profileFile = storedProfile?.fileName,
+            bannerBgKind = storedBannerBg?.kind,
+            bannerBgFile = storedBannerBg?.fileName,
+            textFont = BannerTextFont.fromId(UiPrefs.getTextFont(this)),
+            bannerTextColor = BannerTextColor.fromId(UiPrefs.getBannerTextColor(this)),
+            officeFigureStyle = OfficeFigureStyle.fromId(UiPrefs.getOfficeFigure(this)),
+            officeAvatars = UiPrefs.getOfficeAvatars(this)
         )
         enableHighRefreshRate()
         configureSystemBars()
@@ -569,7 +657,12 @@ class MainActivity : FragmentActivity() {
                                             },
                                             warmAccountIds = warmAccountIds,
                                             uiSettings = uiSettings,
-                                            onUiSettingsChange = { applyUiSettings(it) }
+                                            onUiSettingsChange = { applyUiSettings(it) },
+                                            onPickProfile = {
+                                                profilePickerLauncher.launch(
+                                                    arrayOf("image/*", "video/*")
+                                                )
+                                            }
                                         )
                                         if (showAddSheet) {
                                             AddAccountSheet(
@@ -614,6 +707,42 @@ class MainActivity : FragmentActivity() {
                                                 Toast.makeText(
                                                     this@MainActivity,
                                                     currentStrings().toasts.toastWallpaperRemoved,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            },
+                                            onPickProfile = {
+                                                profilePickerLauncher.launch(
+                                                    arrayOf("image/*", "video/*")
+                                                )
+                                            },
+                                            onRemoveProfile = {
+                                                applyUiSettings(
+                                                    uiSettings.copy(
+                                                        profileKind = null,
+                                                        profileFile = null
+                                                    )
+                                                )
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    currentStrings().toasts.toastMediaRemoved,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            },
+                                            onPickBannerBg = {
+                                                bannerBgPickerLauncher.launch(
+                                                    arrayOf("image/*", "video/*")
+                                                )
+                                            },
+                                            onRemoveBannerBg = {
+                                                applyUiSettings(
+                                                    uiSettings.copy(
+                                                        bannerBgKind = null,
+                                                        bannerBgFile = null
+                                                    )
+                                                )
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    currentStrings().toasts.toastMediaRemoved,
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }
@@ -728,6 +857,32 @@ class MainActivity : FragmentActivity() {
                                                 it.id to it.usageQuota?.weeklyUsedPercent
                                             },
                                             mascotAnimation = uiSettings.mascotAnimation,
+                                            figureStyle = uiSettings.officeFigureStyle,
+                                            officeAvatars = uiSettings.officeAvatars,
+                                            onFigureStyleSelected = { style ->
+                                                applyUiSettings(
+                                                    uiSettings.copy(officeFigureStyle = style)
+                                                )
+                                            },
+                                            onPickOfficeAvatar = { accountId ->
+                                                officeAvatarTargetId = accountId
+                                                officeAvatarPickerLauncher.launch(
+                                                    arrayOf("image/*", "video/*")
+                                                )
+                                            },
+                                            onRemoveOfficeAvatar = { accountId ->
+                                                applyUiSettings(
+                                                    uiSettings.copy(
+                                                        officeAvatars =
+                                                            uiSettings.officeAvatars - accountId
+                                                    )
+                                                )
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    currentStrings().toasts.toastMediaRemoved,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            },
                                             onSelectRoom = { selected ->
                                                 activeRoom = selected
                                                 currentScreen = Screen.Office(selected.id)
@@ -882,6 +1037,9 @@ class MainActivity : FragmentActivity() {
 
     private fun applyUiSettings(next: UiSettings) {
         val hadCustomWallpaper = uiSettings.customWallpaperFile != null
+        val hadBannerProfile = uiSettings.profileFile != null
+        val hadBannerBg = uiSettings.bannerBgFile != null
+        val oldOfficeAvatars = uiSettings.officeAvatars
         uiSettings = next
         accountRepository.setThemeMode(next.themeMode.code)
         accountRepository.setLanguageCode(next.language.code)
@@ -908,6 +1066,48 @@ class MainActivity : FragmentActivity() {
         if (hadCustomWallpaper && next.customWallpaperFile == null) {
             lifecycleScope.launch(Dispatchers.IO) {
                 WallpaperStore.deleteCustom(this@MainActivity)
+            }
+        }
+        // v1.6.1: profil + latar banner, gaya/warna teks, figur
+        // Kantor, foto per anggota — pola yang sama.
+        UiPrefs.setBannerProfile(
+            this,
+            next.profileFile?.let {
+                CustomWallpaper(next.profileKind ?: "image", it)
+            }
+        )
+        UiPrefs.setBannerBg(
+            this,
+            next.bannerBgFile?.let {
+                CustomWallpaper(next.bannerBgKind ?: "image", it)
+            }
+        )
+        UiPrefs.setTextFont(this, next.textFont.id)
+        UiPrefs.setBannerTextColor(this, next.bannerTextColor.id)
+        UiPrefs.setOfficeFigure(this, next.officeFigureStyle.id)
+        UiPrefs.setOfficeAvatars(this, next.officeAvatars)
+        if (hadBannerProfile && next.profileFile == null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                WallpaperStore.deleteCustom(
+                    this@MainActivity, WallpaperStore.BANNER_PROFILE_PREFIX
+                )
+            }
+        }
+        if (hadBannerBg && next.bannerBgFile == null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                WallpaperStore.deleteCustom(
+                    this@MainActivity, WallpaperStore.BANNER_BG_PREFIX
+                )
+            }
+        }
+        val removedAvatars = oldOfficeAvatars.keys - next.officeAvatars.keys
+        if (removedAvatars.isNotEmpty()) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                removedAvatars.forEach { id ->
+                    WallpaperStore.deleteCustom(
+                        this@MainActivity, WallpaperStore.officeAvatarPrefix(id)
+                    )
+                }
             }
         }
     }

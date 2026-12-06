@@ -222,6 +222,17 @@ data class SettingsStrings(
     val wallpaperPick: String,
     val wallpaperRemove: String,
     val wallpaperCustomNote: String,
+    // v1.6.1 — gaya + warna teks banner, foto profil + latar banner
+    val textStyleLabel: String,
+    val textColorLabel: String,
+    val textColorAccent: String,
+    val textColorWhite: String,
+    val textColorSurface: String,
+    val bannerProfileLabel: String,
+    val bannerProfileChange: String,
+    val bannerBackgroundLabel: String,
+    val bannerBackgroundChange: String,
+    val bannerBackgroundRemove: String,
 )
 
 /** Rooms, roles and room timeline / results / notifications. */
@@ -297,6 +308,13 @@ data class RoomsStrings(
     val officeFocusHint: String,
     val officeShowAll: String,
     val officeReady: String,
+    // v1.6.1 — gaya figur + foto per anggota Kantor
+    val officeFigureLabel: String,
+    val officeFigureRobot: String,
+    val officeFigureMascot: String,
+    val officeFigurePhoto: String,
+    val officeAvatarPick: String,
+    val officeAvatarRemove: String,
     // v1.5.4 — role template (Tim Konten)
     val roleTemplate: String,
     val roleTemplateNone: String,
@@ -338,6 +356,11 @@ data class ToastsStrings(
     val toastWallpaperRemoved: String,
     val toastWallpaperTooBig: String,
     val toastWallpaperUnsupported: String,
+    // v1.6.1 — media banner / Kantor
+    val toastMediaSaved: String,
+    val toastMediaTooBig: String,
+    val toastMediaUnsupported: String,
+    val toastMediaRemoved: String,
 )
 
 /** Notification channels, notification bodies and downloads. */
@@ -570,6 +593,17 @@ private val stringsId = AppStrings(
         wallpaperPick = "Pilih dari perangkat",
         wallpaperRemove = "Hapus wallpaper",
         wallpaperCustomNote = "Foto, GIF, atau video dari perangkat — disimpan di aplikasi dan hanya dipakai sebagai latar beranda.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Gaya teks",
+        textColorLabel = "Warna teks banner",
+        textColorAccent = "Ikuti aksen",
+        textColorWhite = "Putih",
+        textColorSurface = "Tema",
+        bannerProfileLabel = "Foto profil banner",
+        bannerProfileChange = "Ganti foto profil",
+        bannerBackgroundLabel = "Latar banner",
+        bannerBackgroundChange = "Ganti latar banner",
+        bannerBackgroundRemove = "Hapus latar banner",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -643,6 +677,13 @@ private val stringsId = AppStrings(
         officeFocusHint = "Ketuk meja untuk fokus, ketuk lantai kosong untuk kembali.",
         officeShowAll = "Lihat semua",
         officeReady = "Siap",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Gaya figur",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Maskot",
+        officeFigurePhoto = "Foto",
+        officeAvatarPick = "Ganti foto",
+        officeAvatarRemove = "Hapus foto",
         // v1.5.4 — template peran
         roleTemplate = "Template peran",
         roleTemplateNone = "Kosong",
@@ -681,6 +722,11 @@ private val stringsId = AppStrings(
         toastWallpaperRemoved = "Wallpaper dihapus.",
         toastWallpaperTooBig = "File terlalu besar (maks 50 MB).",
         toastWallpaperUnsupported = "Format tidak didukung — pilih foto, GIF, atau video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media disimpan.",
+        toastMediaTooBig = "File terlalu besar (maks 50 MB).",
+        toastMediaUnsupported = "Format tidak didukung — pilih foto, GIF, atau video.",
+        toastMediaRemoved = "Media dihapus.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -882,6 +928,17 @@ private val stringsEn = AppStrings(
         wallpaperPick = "Choose from device",
         wallpaperRemove = "Remove wallpaper",
         wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Text style",
+        textColorLabel = "Banner text color",
+        textColorAccent = "Follow accent",
+        textColorWhite = "White",
+        textColorSurface = "Theme",
+        bannerProfileLabel = "Banner profile photo",
+        bannerProfileChange = "Change profile photo",
+        bannerBackgroundLabel = "Banner background",
+        bannerBackgroundChange = "Change banner background",
+        bannerBackgroundRemove = "Remove banner background",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -955,6 +1012,13 @@ private val stringsEn = AppStrings(
         officeFocusHint = "Tap a desk to focus, tap the empty floor to go back.",
         officeShowAll = "Show all",
         officeReady = "Ready",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Figure style",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Mascot",
+        officeFigurePhoto = "Photo",
+        officeAvatarPick = "Change photo",
+        officeAvatarRemove = "Remove photo",
         // v1.5.4 — role template
         roleTemplate = "Role template",
         roleTemplateNone = "None",
@@ -993,6 +1057,11 @@ private val stringsEn = AppStrings(
         toastWallpaperRemoved = "Wallpaper removed.",
         toastWallpaperTooBig = "File too big (max 50 MB).",
         toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media saved.",
+        toastMediaTooBig = "File too big (max 50 MB).",
+        toastMediaUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        toastMediaRemoved = "Media removed.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -1194,6 +1263,17 @@ private val stringsJa = AppStrings(
         wallpaperPick = "Choose from device",
         wallpaperRemove = "Remove wallpaper",
         wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Text style",
+        textColorLabel = "Banner text color",
+        textColorAccent = "Follow accent",
+        textColorWhite = "White",
+        textColorSurface = "Theme",
+        bannerProfileLabel = "Banner profile photo",
+        bannerProfileChange = "Change profile photo",
+        bannerBackgroundLabel = "Banner background",
+        bannerBackgroundChange = "Change banner background",
+        bannerBackgroundRemove = "Remove banner background",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1267,6 +1347,13 @@ private val stringsJa = AppStrings(
         officeFocusHint = "机をタップしてフォーカス、空の床をタップして戻ります。",
         officeShowAll = "すべて表示",
         officeReady = "準備完了",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Figure style",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Mascot",
+        officeFigurePhoto = "Photo",
+        officeAvatarPick = "Change photo",
+        officeAvatarRemove = "Remove photo",
         // v1.5.4 — 役割テンプレート
         roleTemplate = "役割テンプレート",
         roleTemplateNone = "なし",
@@ -1305,6 +1392,11 @@ private val stringsJa = AppStrings(
         toastWallpaperRemoved = "Wallpaper removed.",
         toastWallpaperTooBig = "File too big (max 50 MB).",
         toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media saved.",
+        toastMediaTooBig = "File too big (max 50 MB).",
+        toastMediaUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        toastMediaRemoved = "Media removed.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -1506,6 +1598,17 @@ private val stringsTh = AppStrings(
         wallpaperPick = "Choose from device",
         wallpaperRemove = "Remove wallpaper",
         wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Text style",
+        textColorLabel = "Banner text color",
+        textColorAccent = "Follow accent",
+        textColorWhite = "White",
+        textColorSurface = "Theme",
+        bannerProfileLabel = "Banner profile photo",
+        bannerProfileChange = "Change profile photo",
+        bannerBackgroundLabel = "Banner background",
+        bannerBackgroundChange = "Change banner background",
+        bannerBackgroundRemove = "Remove banner background",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1579,6 +1682,13 @@ private val stringsTh = AppStrings(
         officeFocusHint = "แตะโต๊ะเพื่อโฟกัส แตะพื้นว่างเพื่อกลับ",
         officeShowAll = "ดูทั้งหมด",
         officeReady = "พร้อม",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Figure style",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Mascot",
+        officeFigurePhoto = "Photo",
+        officeAvatarPick = "Change photo",
+        officeAvatarRemove = "Remove photo",
         // v1.5.4 — เทมเพลตบทบาท
         roleTemplate = "เทมเพลตบทบาท",
         roleTemplateNone = "ไม่มี",
@@ -1617,6 +1727,11 @@ private val stringsTh = AppStrings(
         toastWallpaperRemoved = "Wallpaper removed.",
         toastWallpaperTooBig = "File too big (max 50 MB).",
         toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media saved.",
+        toastMediaTooBig = "File too big (max 50 MB).",
+        toastMediaUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        toastMediaRemoved = "Media removed.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -1818,6 +1933,17 @@ private val stringsFil = AppStrings(
         wallpaperPick = "Choose from device",
         wallpaperRemove = "Remove wallpaper",
         wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Text style",
+        textColorLabel = "Banner text color",
+        textColorAccent = "Follow accent",
+        textColorWhite = "White",
+        textColorSurface = "Theme",
+        bannerProfileLabel = "Banner profile photo",
+        bannerProfileChange = "Change profile photo",
+        bannerBackgroundLabel = "Banner background",
+        bannerBackgroundChange = "Change banner background",
+        bannerBackgroundRemove = "Remove banner background",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1891,6 +2017,13 @@ private val stringsFil = AppStrings(
         officeFocusHint = "I-tap ang desk para mag-focus, i-tap ang bakanteng sahig para bumalik.",
         officeShowAll = "Ipakita lahat",
         officeReady = "Handa",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Figure style",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Mascot",
+        officeFigurePhoto = "Photo",
+        officeAvatarPick = "Change photo",
+        officeAvatarRemove = "Remove photo",
         // v1.5.4 — template ng role
         roleTemplate = "Template ng role",
         roleTemplateNone = "Wala",
@@ -1929,6 +2062,11 @@ private val stringsFil = AppStrings(
         toastWallpaperRemoved = "Wallpaper removed.",
         toastWallpaperTooBig = "File too big (max 50 MB).",
         toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media saved.",
+        toastMediaTooBig = "File too big (max 50 MB).",
+        toastMediaUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        toastMediaRemoved = "Media removed.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -2130,6 +2268,17 @@ private val stringsZh = AppStrings(
         wallpaperPick = "Choose from device",
         wallpaperRemove = "Remove wallpaper",
         wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Text style",
+        textColorLabel = "Banner text color",
+        textColorAccent = "Follow accent",
+        textColorWhite = "White",
+        textColorSurface = "Theme",
+        bannerProfileLabel = "Banner profile photo",
+        bannerProfileChange = "Change profile photo",
+        bannerBackgroundLabel = "Banner background",
+        bannerBackgroundChange = "Change banner background",
+        bannerBackgroundRemove = "Remove banner background",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2203,6 +2352,13 @@ private val stringsZh = AppStrings(
         officeFocusHint = "点按桌子聚焦，点按空地板返回。",
         officeShowAll = "显示全部",
         officeReady = "就绪",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Figure style",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Mascot",
+        officeFigurePhoto = "Photo",
+        officeAvatarPick = "Change photo",
+        officeAvatarRemove = "Remove photo",
         // v1.5.4 — 角色模板
         roleTemplate = "角色模板",
         roleTemplateNone = "无",
@@ -2241,6 +2397,11 @@ private val stringsZh = AppStrings(
         toastWallpaperRemoved = "Wallpaper removed.",
         toastWallpaperTooBig = "File too big (max 50 MB).",
         toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media saved.",
+        toastMediaTooBig = "File too big (max 50 MB).",
+        toastMediaUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        toastMediaRemoved = "Media removed.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -2442,6 +2603,17 @@ private val stringsKo = AppStrings(
         wallpaperPick = "Choose from device",
         wallpaperRemove = "Remove wallpaper",
         wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Text style",
+        textColorLabel = "Banner text color",
+        textColorAccent = "Follow accent",
+        textColorWhite = "White",
+        textColorSurface = "Theme",
+        bannerProfileLabel = "Banner profile photo",
+        bannerProfileChange = "Change profile photo",
+        bannerBackgroundLabel = "Banner background",
+        bannerBackgroundChange = "Change banner background",
+        bannerBackgroundRemove = "Remove banner background",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2515,6 +2687,13 @@ private val stringsKo = AppStrings(
         officeFocusHint = "책상을 탭하여 집중, 빈 바닥을 탭하여 돌아가기",
         officeShowAll = "모두 보기",
         officeReady = "준비 완료",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Figure style",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Mascot",
+        officeFigurePhoto = "Photo",
+        officeAvatarPick = "Change photo",
+        officeAvatarRemove = "Remove photo",
         // v1.5.4 — 역할 템플릿
         roleTemplate = "역할 템플릿",
         roleTemplateNone = "없음",
@@ -2553,6 +2732,11 @@ private val stringsKo = AppStrings(
         toastWallpaperRemoved = "Wallpaper removed.",
         toastWallpaperTooBig = "File too big (max 50 MB).",
         toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media saved.",
+        toastMediaTooBig = "File too big (max 50 MB).",
+        toastMediaUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        toastMediaRemoved = "Media removed.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -2754,6 +2938,17 @@ private val stringsEs = AppStrings(
         wallpaperPick = "Choose from device",
         wallpaperRemove = "Remove wallpaper",
         wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
+        // v1.6.1 gaya + warna teks banner, foto profil + latar banner
+        textStyleLabel = "Text style",
+        textColorLabel = "Banner text color",
+        textColorAccent = "Follow accent",
+        textColorWhite = "White",
+        textColorSurface = "Theme",
+        bannerProfileLabel = "Banner profile photo",
+        bannerProfileChange = "Change profile photo",
+        bannerBackgroundLabel = "Banner background",
+        bannerBackgroundChange = "Change banner background",
+        bannerBackgroundRemove = "Remove banner background",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2827,6 +3022,13 @@ private val stringsEs = AppStrings(
         officeFocusHint = "Toca un escritorio para enfocarlo, toca el piso vacío para volver.",
         officeShowAll = "Ver todo",
         officeReady = "Listo",
+        // v1.6.1 gaya figur + foto per anggota Kantor
+        officeFigureLabel = "Figure style",
+        officeFigureRobot = "Robot",
+        officeFigureMascot = "Mascot",
+        officeFigurePhoto = "Photo",
+        officeAvatarPick = "Change photo",
+        officeAvatarRemove = "Remove photo",
         // v1.5.4 — plantilla de roles
         roleTemplate = "Plantilla de roles",
         roleTemplateNone = "Ninguna",
@@ -2865,6 +3067,11 @@ private val stringsEs = AppStrings(
         toastWallpaperRemoved = "Wallpaper removed.",
         toastWallpaperTooBig = "File too big (max 50 MB).",
         toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        // v1.6.1 media banner / Kantor
+        toastMediaSaved = "Media saved.",
+        toastMediaTooBig = "File too big (max 50 MB).",
+        toastMediaUnsupported = "Unsupported format — pick a photo, GIF, or video.",
+        toastMediaRemoved = "Media removed.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
