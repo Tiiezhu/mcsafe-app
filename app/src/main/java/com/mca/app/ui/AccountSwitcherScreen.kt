@@ -2,7 +2,6 @@ package com.mca.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,11 +18,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -92,6 +94,9 @@ import kotlinx.coroutines.launch
  * count is "N Aktif • M Sleep". Everything shown is real data.
  * The lists pad their bottom so nothing hides behind the
  * floating pill.
+ * v1.6.0 ala Musang: wallpaper beranda di belakang konten,
+ * toggle Grid/Daftar, kartu daftar besar dengan pill status
+ * nyata (Aktif/Idle/Sleep/Sesi habis), dan layar Jadwal Agentic.
  */
 @Composable
 fun AccountSwitcherScreen(
@@ -108,7 +113,11 @@ fun AccountSwitcherScreen(
     onNavigateToScreen: (Screen) -> Unit,
     onOpenRooms: () -> Unit,
     // v1.5.4 — Kantor: drawer item 8 opens the office.
-    onOpenOffice: () -> Unit
+    onOpenOffice: () -> Unit,
+    // v1.6.0 ala Musang: status hangat untuk pill + wallpaper/layout.
+    warmAccountIds: Set<String>,
+    uiSettings: UiSettings,
+    onUiSettingsChange: (UiSettings) -> Unit
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -141,6 +150,13 @@ fun AccountSwitcherScreen(
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // v1.6.0: wallpaper beranda (preset/kustom) di belakang
+            // konten; tanpa wallpaper tidak menggambar apa-apa.
+            HomeWallpaperBackground(
+                preset = uiSettings.wallpaperPreset,
+                customKind = uiSettings.customWallpaperKind,
+                customFileName = uiSettings.customWallpaperFile
+            )
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 AccountsGridHome(
                     accounts = accounts,
@@ -153,7 +169,10 @@ fun AccountSwitcherScreen(
                     onDeleteAccount = onDeleteAccount,
                     onSleepToggle = onSleepToggle,
                     onRenameAccount = onRenameAccount,
-                    onOpenRooms = onOpenRooms
+                    onOpenRooms = onOpenRooms,
+                    warmAccountIds = warmAccountIds,
+                    uiSettings = uiSettings,
+                    onUiSettingsChange = onUiSettingsChange
                 )
             }
             FloatingNavPill(
@@ -182,7 +201,10 @@ private fun AccountsGridHome(
     onDeleteAccount: (MuseAccount) -> Unit,
     onSleepToggle: (MuseAccount) -> Unit,
     onRenameAccount: (MuseAccount, String) -> Unit,
-    onOpenRooms: () -> Unit
+    onOpenRooms: () -> Unit,
+    warmAccountIds: Set<String>,
+    uiSettings: UiSettings,
+    onUiSettingsChange: (UiSettings) -> Unit
 ) {
     val s = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
@@ -201,6 +223,28 @@ private fun AccountsGridHome(
     val sleepCount = accounts.size - activeCount
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // v1.6.0: Daftar = kartu besar ala Musang (LazyColumn),
+        // Grid = grid 1:1 seperti sebelumnya.
+        if (uiSettings.homeLayout == HomeLayout.LIST) {
+            AccountsListHome(
+                visibleAccounts = visible,
+                activeCount = activeCount,
+                sleepCount = sleepCount,
+                selectedFilter = selectedFilter,
+                mascotAnimation = mascotAnimation,
+                warmAccountIds = warmAccountIds,
+                uiSettings = uiSettings,
+                query = query,
+                onQueryChange = { query = it },
+                onFilterSelected = onFilterSelected,
+                onOpenAccount = onOpenAccount,
+                onAddAccountClick = onAddAccountClick,
+                onSleepToggle = onSleepToggle,
+                onLongPress = { manageTarget = it },
+                onOpenRooms = onOpenRooms,
+                onUiSettingsChange = onUiSettingsChange
+            )
+        } else {
         // 1:1 cells (brief §6): 3 columns on a 360dp phone, a cell
         // is ~104dp — small enough that more fit side by side.
         val columns = (maxWidth / 104.dp).toInt().coerceAtLeast(3)
@@ -218,37 +262,18 @@ private fun AccountsGridHome(
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "$activeCount ${s.accounts.statusActive} • $sleepCount ${s.accounts.statusSleep}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                HomeCountRow(
+                    activeCount = activeCount,
+                    sleepCount = sleepCount,
+                    uiSettings = uiSettings,
+                    onUiSettingsChange = onUiSettingsChange
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionHeader(title = s.accounts.accountsTitle)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AccountFilter.entries.forEach { filter ->
-                            FilterChip(
-                                selected = selectedFilter == filter,
-                                onClick = { onFilterSelected(filter) },
-                                label = {
-                                    Text(
-                                        when (filter) {
-                                            AccountFilter.ALL -> s.accounts.filterAll
-                                            AccountFilter.ACTIVE -> s.accounts.filterActive
-                                            AccountFilter.NEW -> s.accounts.filterNew
-                                        }
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
+                HomeFilterRow(
+                    selectedFilter = selectedFilter,
+                    onFilterSelected = onFilterSelected
+                )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 OutlinedTextField(
@@ -271,6 +296,7 @@ private fun AccountsGridHome(
             items(visible, key = { it.id }) { account ->
                 AccountGridCell(
                     account = account,
+                    isWarm = account.id in warmAccountIds,
                     onOpen = { onOpenAccount(account) },
                     onSleepToggle = { onSleepToggle(account) },
                     onLongPress = { manageTarget = account }
@@ -339,6 +365,7 @@ private fun AccountsGridHome(
                 }
             }
         }
+        }
     }
 
     renameTarget?.let { target ->
@@ -382,6 +409,328 @@ private fun AccountsGridHome(
 }
 
 /**
+ * Baris hitungan + toggle Grid/Daftar (v1.6.0). Dipakai grid dan
+ * daftar — satu-satunya tempat toggle tinggal.
+ */
+@Composable
+private fun HomeCountRow(
+    activeCount: Int,
+    sleepCount: Int,
+    uiSettings: UiSettings,
+    onUiSettingsChange: (UiSettings) -> Unit
+) {
+    val s = LocalAppStrings.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "$activeCount ${s.accounts.statusActive} • $sleepCount ${s.accounts.statusSleep}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            HomeLayout.entries.forEach { layout ->
+                FilterChip(
+                    selected = uiSettings.homeLayout == layout,
+                    onClick = { onUiSettingsChange(uiSettings.copy(homeLayout = layout)) },
+                    label = {
+                        Text(
+                            when (layout) {
+                                HomeLayout.GRID -> s.accounts.layoutGrid
+                                HomeLayout.LIST -> s.accounts.layoutList
+                            }
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** Baris judul + filter status. Dipakai grid dan daftar. */
+@Composable
+private fun HomeFilterRow(
+    selectedFilter: AccountFilter,
+    onFilterSelected: (AccountFilter) -> Unit
+) {
+    val s = LocalAppStrings.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionHeader(title = s.accounts.accountsTitle)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AccountFilter.entries.forEach { filter ->
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { onFilterSelected(filter) },
+                    label = {
+                        Text(
+                            when (filter) {
+                                AccountFilter.ALL -> s.accounts.filterAll
+                                AccountFilter.ACTIVE -> s.accounts.filterActive
+                                AccountFilter.NEW -> s.accounts.filterNew
+                            }
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Daftar kartu besar ala Musang (v1.6.0): satu akun per baris.
+ * Header yang sama dengan grid (banner, hitungan + toggle,
+ * filter, cari), lalu kartu daftar, Tambah Akun, dan Ruang.
+ */
+@Composable
+private fun AccountsListHome(
+    visibleAccounts: List<MuseAccount>,
+    activeCount: Int,
+    sleepCount: Int,
+    selectedFilter: AccountFilter,
+    mascotAnimation: Boolean,
+    warmAccountIds: Set<String>,
+    uiSettings: UiSettings,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onFilterSelected: (AccountFilter) -> Unit,
+    onOpenAccount: (MuseAccount) -> Unit,
+    onAddAccountClick: () -> Unit,
+    onSleepToggle: (MuseAccount) -> Unit,
+    onLongPress: (MuseAccount) -> Unit,
+    onOpenRooms: () -> Unit,
+    onUiSettingsChange: (UiSettings) -> Unit
+) {
+    val s = LocalAppStrings.current
+    val listState = rememberLazyListState()
+    LazyColumn(
+        state = listState,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp)
+    ) {
+        item {
+            AnimatedBanner(
+                scrollOffsetPx = 0,
+                mascotAnimation = mascotAnimation
+            )
+        }
+        item {
+            HomeCountRow(
+                activeCount = activeCount,
+                sleepCount = sleepCount,
+                uiSettings = uiSettings,
+                onUiSettingsChange = onUiSettingsChange
+            )
+        }
+        item {
+            HomeFilterRow(
+                selectedFilter = selectedFilter,
+                onFilterSelected = onFilterSelected
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text(s.accounts.searchAccounts) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (visibleAccounts.isEmpty()) {
+            item {
+                Text(
+                    s.accounts.noAccounts,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        listItems(visibleAccounts, key = { it.id }) { account ->
+            AccountListCard(
+                account = account,
+                isWarm = account.id in warmAccountIds,
+                onOpen = { onOpenAccount(account) },
+                onSleepToggle = { onSleepToggle(account) },
+                onLongPress = { onLongPress(account) }
+            )
+        }
+        item {
+            SolidCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                onClick = onAddAccountClick
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        s.accounts.addAccount,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+        item {
+            SolidCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                onClick = onOpenRooms
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Group,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        s.workspace.roomsTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Kartu daftar besar ala Musang (v1.6.0): avatar 40dp, nama +
+ * terakhir dibuka, pill status nyata, bilah kuota + %, tombol
+ * Buka penuh. Tanpa cuplikan isi chat — hanya lastOpenedText
+ * dan kuota, seperti sel grid.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AccountListCard(
+    account: MuseAccount,
+    isWarm: Boolean,
+    onOpen: () -> Unit,
+    onSleepToggle: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    val used = account.usageQuota?.weeklyUsedPercent
+        ?: account.usageQuota?.additionalUsedPercent
+    SolidCard(
+        modifier = Modifier.fillMaxWidth()
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    modifier = Modifier.size(40.dp).clip(CircleShape),
+                    color = account.accentColor
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            account.initials,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        account.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        account.lastOpenedText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                AgentStatusPill(agentStatusFor(account, isWarm))
+                IconButton(
+                    onClick = onSleepToggle,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = if (account.sleeping) Icons.Filled.WbSunny
+                        else Icons.Filled.Bedtime,
+                        contentDescription = if (account.sleeping) s.accounts.wakeAccount
+                        else s.accounts.sleepAccount,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (used != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (used >= 100) {
+                        StatusChip(
+                            text = s.accounts.quotaExhausted,
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { used / 100f },
+                            modifier = Modifier.weight(1f).height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = if (used >= 80) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
+                    Text(
+                        "$used%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            PrimaryButton(
+                text = s.accounts.open,
+                onClick = onOpen,
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            )
+        }
+    }
+}
+
+/**
  * 1:1 account cell (v1.5.3, brief §6). On a 360dp phone a cell
  * is ~104dp square: avatar + name + sleep toggle, status dot +
  * quota bar, and ONE full "Buka" button. No pencil icon (rename
@@ -392,6 +741,7 @@ private fun AccountsGridHome(
 @Composable
 private fun AccountGridCell(
     account: MuseAccount,
+    isWarm: Boolean,
     onOpen: () -> Unit,
     onSleepToggle: () -> Unit,
     onLongPress: () -> Unit
@@ -445,26 +795,23 @@ private fun AccountGridCell(
                     )
                 }
             }
+            // v1.6.0: pill status nyata menggantikan titik; bilah
+            // kuota tetap di sampingnya. Kuota habis menempati
+            // baris ini sendiri (lebih penting daripada pill) —
+            // pill tetap terlihat di tampilan Daftar.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier.size(8.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (account.sleeping) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.tertiary
-                        )
-                )
-                if (used != null) {
-                    if (used >= 100) {
-                        StatusChip(
-                            text = s.accounts.quotaExhausted,
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    } else {
+                if (used != null && used >= 100) {
+                    StatusChip(
+                        text = s.accounts.quotaExhausted,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                } else {
+                    AgentStatusPill(agentStatusFor(account, isWarm))
+                    if (used != null) {
                         LinearProgressIndicator(
                             progress = { used / 100f },
                             modifier = Modifier.weight(1f).height(4.dp)
@@ -474,11 +821,6 @@ private fun AccountGridCell(
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                     }
-                    Text(
-                        "$used%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
             Spacer(Modifier.weight(1f))

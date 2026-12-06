@@ -210,3 +210,53 @@ fun StatsScreen(
         }
     }
 }
+
+/**
+ * Jadwal Agentic ala Musang (v1.6.0): satu kartu per akun yang
+ * punya tugas terjadwal — judul tugas saja, tidak pernah isi
+ * prompt. Akun tanpa tugas tidak ditampilkan; bila tidak ada
+ * satu pun, tampilkan empty state.
+ */
+@Composable
+fun ScheduleScreen(accounts: List<MuseAccount>) {
+    val s = LocalAppStrings.current
+    val withTasks = accounts.filter { it.scheduledTasks.isNotEmpty() }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (withTasks.isEmpty()) {
+            Text(
+                s.workspace.scheduleEmpty,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return
+        }
+        withTasks.forEach { account ->
+            SolidCard(
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        account.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        s.workspace.scheduleCount.replace("{n}", account.scheduledTasks.size.toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    account.scheduledTasks.forEach { title ->
+                        Text(
+                            "• $title",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

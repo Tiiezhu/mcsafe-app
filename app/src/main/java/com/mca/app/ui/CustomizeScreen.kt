@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +40,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun CustomizeScreen(
     uiSettings: UiSettings,
-    onUiSettingsChange: (UiSettings) -> Unit
+    onUiSettingsChange: (UiSettings) -> Unit,
+    // v1.6.0 ala Musang: pilih wallpaper kustom / hapus kustom.
+    // Picker + hapus file tinggal di MainActivity.
+    onPickWallpaper: () -> Unit,
+    onRemoveWallpaper: () -> Unit
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
@@ -207,6 +212,66 @@ fun CustomizeScreen(
                         onUiSettingsChange(uiSettings.copy(mascotAnimation = it))
                     }
                 )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle(s.settings.wallpaperLabel)
+            SettingsCard {
+                // v1.6.0 ala Musang: preset gradasi + kustom dari
+                // perangkat. Kustom menang atas preset bila ada;
+                // memilih preset menghapus kustom (file ikut
+                // dihapus MainActivity lewat applyUiSettings).
+                HomeWallpaper.entries.forEach { preset ->
+                    RadioRow(
+                        label = if (preset == HomeWallpaper.NONE) s.settings.wallpaperNone
+                        else preset.label,
+                        selected = uiSettings.customWallpaperFile == null &&
+                            uiSettings.wallpaperPreset == preset,
+                        onClick = {
+                            onUiSettingsChange(
+                                uiSettings.copy(
+                                    wallpaperPreset = preset,
+                                    customWallpaperKind = null,
+                                    customWallpaperFile = null
+                                )
+                            )
+                        }
+                    )
+                }
+                Text(
+                    s.settings.wallpaperCustomNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                if (uiSettings.customWallpaperFile != null) {
+                    Text(
+                        uiSettings.customWallpaperFile,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PrimaryButton(
+                        text = s.settings.wallpaperPick,
+                        onClick = onPickWallpaper,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (uiSettings.customWallpaperFile != null) {
+                        TextButton(onClick = onRemoveWallpaper) {
+                            Text(
+                                s.settings.wallpaperRemove,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -43,6 +43,40 @@ fun StatusChip(text: String, containerColor: Color, contentColor: Color) {
     }
 }
 
+/**
+ * Pill status agen ala Musang (v1.6.0). Label + warna hanya dari
+ * [AgentStatus] — data nyata (hangat/tidur/kedaluwarsa), bukan
+ * tebakan. Tidak ada pill STUCK: status itu tidak bisa dideteksi
+ * dengan jujur dari WebView.
+ */
+@Composable
+fun AgentStatusPill(status: AgentStatus) {
+    val s = LocalAppStrings.current
+    val colors = MaterialTheme.colorScheme
+    when (status) {
+        AgentStatus.ACTIVE -> StatusChip(
+            text = s.accounts.statusActive,
+            containerColor = colors.tertiaryContainer,
+            contentColor = colors.onTertiaryContainer
+        )
+        AgentStatus.IDLE -> StatusChip(
+            text = s.accounts.statusIdle,
+            containerColor = colors.surfaceVariant,
+            contentColor = colors.onSurfaceVariant
+        )
+        AgentStatus.SLEEP -> StatusChip(
+            text = s.accounts.statusSleep,
+            containerColor = colors.surfaceVariant,
+            contentColor = colors.onSurfaceVariant
+        )
+        AgentStatus.EXPIRED -> StatusChip(
+            text = s.accounts.statusSessionExpired,
+            containerColor = colors.errorContainer,
+            contentColor = colors.onErrorContainer
+        )
+    }
+}
+
 /** Judul seksi dengan hitungan di kanan. */
 @Composable
 fun SectionHeader(title: String, countText: String? = null) {

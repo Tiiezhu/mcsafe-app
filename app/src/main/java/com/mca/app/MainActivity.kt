@@ -53,11 +53,14 @@ import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.AppThemeStyle
 import com.mca.app.ui.CustomizeScreen
+import com.mca.app.ui.CustomWallpaper
 import com.mca.app.ui.DailyActivityPoint
 import com.mca.app.ui.HelpScreen
+import com.mca.app.ui.HomeLayout
+import com.mca.app.ui.HomeTelemetry
+import com.mca.app.ui.HomeWallpaper
 import com.mca.app.ui.LanguageScreen
 import com.mca.app.ui.LoadingScreen
-import com.mca.app.ui.HomeTelemetry
 import com.mca.app.ui.LocalAppStrings
 import com.mca.app.ui.LocalCompact
 import com.mca.app.ui.LockScreen
@@ -74,6 +77,7 @@ import com.mca.app.ui.Room
 import com.mca.app.ui.RoomModeBanner
 import com.mca.app.ui.RoomRelay
 import com.mca.app.ui.RoomScreen
+import com.mca.app.ui.ScheduleScreen
 import com.mca.app.ui.Screen
 import com.mca.app.ui.SessionsPage
 import com.mca.app.ui.SettingsScreen
@@ -83,6 +87,7 @@ import com.mca.app.ui.ThemeMode
 import com.mca.app.ui.UiPrefs
 import com.mca.app.ui.UiSettings
 import com.mca.app.ui.UpdateState
+import com.mca.app.ui.WallpaperStore
 import com.mca.app.ui.WebViewWorkspaceScreen
 import com.mca.app.ui.appStringsFor
 import kotlinx.coroutines.Dispatchers
@@ -166,6 +171,43 @@ class MainActivity : FragmentActivity() {
             importAccounts(bytes.toString(Charsets.UTF_8))
         }.onFailure {
             Toast.makeText(this, currentStrings().toasts.toastImportFailed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Wallpaper kustom v1.6.0 ala Musang: foto / GIF / video dari
+    // perangkat. OpenDocument (image/* + video/*) — salinan file
+    // dibuat di internal storage, jadi izin URI tidak diperlukan
+    // setelahnya. Salin di IO (bisa 50 MB), lalu terapkan.
+    private val wallpaperPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = WallpaperStore.saveCustom(this@MainActivity, uri)
+            withContext(Dispatchers.Main) {
+                result.onSuccess { custom ->
+                    applyUiSettings(
+                        uiSettings.copy(
+                            wallpaperPreset = HomeWallpaper.NONE,
+                            customWallpaperKind = custom.kind,
+                            customWallpaperFile = custom.fileName
+                        )
+                    )
+                    Toast.makeText(
+                        this@MainActivity,
+                        currentStrings().toasts.toastWallpaperSaved,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }.onFailure { error ->
+                    val text = when (error) {
+                        is WallpaperStore.TooBig ->
+                            currentStrings().toasts.toastWallpaperTooBig
+                        else ->
+                            currentStrings().toasts.toastWallpaperUnsupported
+                    }
+                    Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 
@@ -271,6 +313,7 @@ class MainActivity : FragmentActivity() {
         } else {
             AppThemeStyle.fromId(storedThemeStyleId)
         }
+        val storedWallpaper = UiPrefs.getCustomWallpaper(this)
         uiSettings = UiSettings(
             themeMode = ThemeMode.fromCode(accountRepository.getThemeMode()),
             language = AppLanguage.fromCode(accountRepository.getLanguageCode()),
@@ -283,7 +326,12 @@ class MainActivity : FragmentActivity() {
             mascotAnimation = accountRepository.isMascotAnimationEnabled(),
             // v1.5.1 fix (Bug 3): seed the state from the pref so the
             // size the user picked last session applies at once.
-            fontScale = UiPrefs.getFontScale(this)
+            fontScale = UiPrefs.getFontScale(this),
+            // v1.6.0 ala Musang: layout + wallpaper, pola yang sama.
+            homeLayout = HomeLayout.fromId(UiPrefs.getHomeLayout(this)),
+            wallpaperPreset = HomeWallpaper.fromId(UiPrefs.getWallpaperPreset(this)),
+            customWallpaperKind = storedWallpaper?.kind,
+            customWallpaperFile = storedWallpaper?.fileName
         )
         enableHighRefreshRate()
         configureSystemBars()
@@ -518,7 +566,10 @@ class MainActivity : FragmentActivity() {
                                                 officeFromRoom = false
                                                 showRooms = false
                                                 currentScreen = Screen.Office(activeRoom?.id)
-                                            }
+                                            },
+                                            warmAccountIds = warmAccountIds,
+                                            uiSettings = uiSettings,
+                                            onUiSettingsChange = { applyUiSettings(it) }
                                         )
                                         if (showAddSheet) {
                                             AddAccountSheet(
@@ -546,7 +597,26 @@ class MainActivity : FragmentActivity() {
                                     ) {
                                         CustomizeScreen(
                                             uiSettings = uiSettings,
-                                            onUiSettingsChange = { applyUiSettings(it) }
+                                            onUiSettingsChange = { applyUiSettings(it) },
+                                            onPickWallpaper = {
+                                                wallpaperPickerLauncher.launch(
+                                                    arrayOf("image/*", "video/*")
+                                                )
+                                            },
+                                            onRemoveWallpaper = {
+                                                applyUiSettings(
+                                                    uiSettings.copy(
+                                                        wallpaperPreset = HomeWallpaper.NONE,
+                                                        customWallpaperKind = null,
+                                                        customWallpaperFile = null
+                                                    )
+                                                )
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    currentStrings().toasts.toastWallpaperRemoved,
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
                                         )
                                     }
                                     Screen.Language -> SubScreenScaffold(
@@ -620,6 +690,13 @@ class MainActivity : FragmentActivity() {
                                         onBack = { currentScreen = Screen.Home }
                                     ) {
                                         StatsScreen(accounts = accounts, accountStats = accountStats)
+                                    }
+                                    // v1.6.0 — Jadwal Agentic ala Musang.
+                                    Screen.Schedule -> SubScreenScaffold(
+                                        title = currentStrings().workspace.scheduleTitle,
+                                        onBack = { currentScreen = Screen.Home }
+                                    ) {
+                                        ScheduleScreen(accounts = accounts)
                                     }
                                     Screen.Help -> SubScreenScaffold(
                                         title = currentStrings().misc.helpTitle,
@@ -804,6 +881,7 @@ class MainActivity : FragmentActivity() {
     private fun currentStrings() = appStringsFor(resolveLanguage())
 
     private fun applyUiSettings(next: UiSettings) {
+        val hadCustomWallpaper = uiSettings.customWallpaperFile != null
         uiSettings = next
         accountRepository.setThemeMode(next.themeMode.code)
         accountRepository.setLanguageCode(next.language.code)
@@ -816,6 +894,22 @@ class MainActivity : FragmentActivity() {
         // v1.5.1 fix (Bug 3): persist the size with the rest of the
         // settings so it survives a restart (UiPrefs owns the key).
         UiPrefs.setFontScale(this, next.fontScale)
+        // v1.6.0 ala Musang: layout + wallpaper, pola yang sama.
+        UiPrefs.setHomeLayout(this, next.homeLayout.id)
+        UiPrefs.setWallpaperPreset(this, next.wallpaperPreset.id)
+        UiPrefs.setCustomWallpaper(
+            this,
+            next.customWallpaperFile?.let {
+                CustomWallpaper(next.customWallpaperKind ?: "image", it)
+            }
+        )
+        // Kustom dicabut (ganti preset / hapus): file salinan ikut
+        // dihapus supaya tidak jadi sampah di internal storage.
+        if (hadCustomWallpaper && next.customWallpaperFile == null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                WallpaperStore.deleteCustom(this@MainActivity)
+            }
+        }
     }
 
     /** In-app update check: latest GitHub release vs this build. */

@@ -80,6 +80,9 @@ fun ProfileScreen(
             NavRow(s.workspace.statsTitle) {
                 onNavigateToScreen(Screen.Stats)
             }
+            NavRow(s.workspace.scheduleTitle) {
+                onNavigateToScreen(Screen.Schedule)
+            }
             NavRow(s.settings.profileOpenAccounts) {
                 onNavigateToScreen(Screen.Home)
             }

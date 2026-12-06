@@ -14,6 +14,39 @@ enum class AccountFilter(val label: String) {
     NEW("Baru")
 }
 
+/** Tata letak beranda ala Musang (v1.6.0): grid 1:1 atau daftar kartu besar. */
+enum class HomeLayout(val id: String) {
+    GRID("grid"),
+    LIST("list");
+
+    companion object {
+        fun fromId(id: String): HomeLayout =
+            entries.firstOrNull { it.id == id } ?: GRID
+    }
+}
+
+/**
+ * Status agen dari data NYATA saja (v1.6.0, pill di kartu ala
+ * Musang). AKTIF = WebView hangat; IDLE = tidak hangat & tidak
+ * tidur; SLEEP = ditidurkan sengaja; EXPIRED = sesi kedaluwarsa.
+ * Tidak ada deteksi STUCK — MCSafe tidak melacak macet tidaknya
+ * agen, jadi status itu tidak pernah dipalsukan.
+ */
+enum class AgentStatus {
+    ACTIVE,
+    IDLE,
+    SLEEP,
+    EXPIRED
+}
+
+fun agentStatusFor(account: MuseAccount, isWarm: Boolean): AgentStatus =
+    when {
+        account.sessionExpired -> AgentStatus.EXPIRED
+        account.sleeping -> AgentStatus.SLEEP
+        isWarm -> AgentStatus.ACTIVE
+        else -> AgentStatus.IDLE
+    }
+
 /**
  * Navigasi tingkat atas (v1.5.0, split v1.5.3). Monitor / Sesi /
  * Aktivitas / Statistik adalah layar terpisah yang dibuka dari
@@ -34,6 +67,9 @@ sealed interface Screen {
     data object Settings : Screen
     data object Help : Screen
     data object About : Screen
+    // v1.6.0 — Jadwal Agentic ala Musang: daftar judul tugas
+    // terjadwal per akun (scheduledTasks, judul saja).
+    data object Schedule : Screen
     data class Room(val roomId: String?) : Screen
     // v1.5.4 — Kantor: one room's office floor (roomId null = pick a room).
     data class Office(val roomId: String?) : Screen
@@ -58,7 +94,14 @@ data class UiSettings(
     // v1.5.1 fix (Bug 3): fontScale must be Compose state, like
     // themeMode/accent — a pref read inside the theme never
     // recomposed when the user changed the size in Settings.
-    val fontScale: Float = 1f
+    val fontScale: Float = 1f,
+    // v1.6.0 ala Musang: tata letak beranda (grid/daftar) dan
+    // wallpaper (preset gradasi + kustom dari perangkat).
+    // customWallpaperKind "image" | "gif" | "video", file di filesDir.
+    val homeLayout: HomeLayout = HomeLayout.GRID,
+    val wallpaperPreset: HomeWallpaper = HomeWallpaper.NONE,
+    val customWallpaperKind: String? = null,
+    val customWallpaperFile: String? = null
 )
 
 /** Result of the in-app update check (GitHub latest release). */

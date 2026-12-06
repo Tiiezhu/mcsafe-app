@@ -106,6 +106,11 @@ data class AccountsStrings(
     val save: String,
     // v1.5.0 — search
     val searchAccounts: String,
+    // v1.6.0 — layout Grid/Daftar + pill status agen (data nyata)
+    val layoutGrid: String,
+    val layoutList: String,
+    val statusIdle: String,
+    val statusSessionExpired: String,
 )
 
 /** Workspace, Monitor, Sessions and top-level screens. */
@@ -144,6 +149,10 @@ data class WorkspaceStrings(
     // v1.5.0 — screens
     val statsTitle: String,
     val roomsTitle: String,
+    // v1.6.0 — Jadwal Agentic (judul tugas saja)
+    val scheduleTitle: String,
+    val scheduleEmpty: String,
+    val scheduleCount: String,
 )
 
 /** Settings screen and settings features (text size, dark page, data saver). */
@@ -207,6 +216,12 @@ data class SettingsStrings(
     val statsOpens: String,
     val statsQuotaUsed: String,
     val statsLastOpened: String,
+    // v1.6.0 — wallpaper beranda (preset + kustom dari perangkat)
+    val wallpaperLabel: String,
+    val wallpaperNone: String,
+    val wallpaperPick: String,
+    val wallpaperRemove: String,
+    val wallpaperCustomNote: String,
 )
 
 /** Rooms, roles and room timeline / results / notifications. */
@@ -318,6 +333,11 @@ data class ToastsStrings(
     val toastDownloadMuseOnly: String,
     val toastDownloading: String,
     val toastDownloadFailed: String,
+    // v1.6.0 — wallpaper
+    val toastWallpaperSaved: String,
+    val toastWallpaperRemoved: String,
+    val toastWallpaperTooBig: String,
+    val toastWallpaperUnsupported: String,
 )
 
 /** Notification channels, notification bodies and downloads. */
@@ -442,6 +462,11 @@ private val stringsId = AppStrings(
         save = "Simpan",
         // v1.5.0 — search
         searchAccounts = "Cari akun...",
+        // v1.6.0
+        layoutGrid = "Grid",
+        layoutList = "Daftar",
+        statusIdle = "Idle",
+        statusSessionExpired = "Sesi habis",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -475,6 +500,10 @@ private val stringsId = AppStrings(
         // v1.5.0 — screens
         statsTitle = "Statistik",
         roomsTitle = "Ruang",
+        // v1.6.0
+        scheduleTitle = "Jadwal Agentic",
+        scheduleEmpty = "Belum ada tugas terjadwal.",
+        scheduleCount = "{n} tugas",
     ),
     settings = SettingsStrings(
         sectionProfile = "Profil",
@@ -535,6 +564,12 @@ private val stringsId = AppStrings(
         statsOpens = "Dibuka",
         statsQuotaUsed = "Kuota terpakai",
         statsLastOpened = "Terakhir dibuka",
+        // v1.6.0
+        wallpaperLabel = "Wallpaper beranda",
+        wallpaperNone = "Tanpa wallpaper",
+        wallpaperPick = "Pilih dari perangkat",
+        wallpaperRemove = "Hapus wallpaper",
+        wallpaperCustomNote = "Foto, GIF, atau video dari perangkat — disimpan di aplikasi dan hanya dipakai sebagai latar beranda.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -641,6 +676,11 @@ private val stringsId = AppStrings(
         toastDownloadMuseOnly = "Unduhan hanya dari muse.ai.",
         toastDownloading = "Mengunduh {n}",
         toastDownloadFailed = "Gagal memulai unduhan",
+        // v1.6.0
+        toastWallpaperSaved = "Wallpaper disimpan.",
+        toastWallpaperRemoved = "Wallpaper dihapus.",
+        toastWallpaperTooBig = "File terlalu besar (maks 50 MB).",
+        toastWallpaperUnsupported = "Format tidak didukung — pilih foto, GIF, atau video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -734,6 +774,11 @@ private val stringsEn = AppStrings(
         save = "Save",
         // v1.5.0 — search
         searchAccounts = "Search accounts...",
+        // v1.6.0
+        layoutGrid = "Grid",
+        layoutList = "List",
+        statusIdle = "Idle",
+        statusSessionExpired = "Session expired",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -767,6 +812,10 @@ private val stringsEn = AppStrings(
         // v1.5.0 — screens
         statsTitle = "Statistics",
         roomsTitle = "Rooms",
+        // v1.6.0
+        scheduleTitle = "Agentic Schedule",
+        scheduleEmpty = "No scheduled tasks yet.",
+        scheduleCount = "{n} tasks",
     ),
     settings = SettingsStrings(
         sectionProfile = "Profile",
@@ -827,6 +876,12 @@ private val stringsEn = AppStrings(
         statsOpens = "Opened",
         statsQuotaUsed = "Quota used",
         statsLastOpened = "Last opened",
+        // v1.6.0
+        wallpaperLabel = "Home wallpaper",
+        wallpaperNone = "No wallpaper",
+        wallpaperPick = "Choose from device",
+        wallpaperRemove = "Remove wallpaper",
+        wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -933,6 +988,11 @@ private val stringsEn = AppStrings(
         toastDownloadMuseOnly = "Downloads only from muse.ai.",
         toastDownloading = "Downloading {n}",
         toastDownloadFailed = "Failed to start download",
+        // v1.6.0
+        toastWallpaperSaved = "Wallpaper saved.",
+        toastWallpaperRemoved = "Wallpaper removed.",
+        toastWallpaperTooBig = "File too big (max 50 MB).",
+        toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -1026,6 +1086,11 @@ private val stringsJa = AppStrings(
         save = "保存",
         // v1.5.0 — search
         searchAccounts = "アカウントを検索…",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        layoutGrid = "Grid",
+        layoutList = "List",
+        statusIdle = "Idle",
+        statusSessionExpired = "Session expired",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -1059,6 +1124,10 @@ private val stringsJa = AppStrings(
         // v1.5.0 — screens
         statsTitle = "統計",
         roomsTitle = "ルーム",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        scheduleTitle = "Agentic Schedule",
+        scheduleEmpty = "No scheduled tasks yet.",
+        scheduleCount = "{n} tasks",
     ),
     settings = SettingsStrings(
         sectionProfile = "プロフィール",
@@ -1119,6 +1188,12 @@ private val stringsJa = AppStrings(
         statsOpens = "開いた回数",
         statsQuotaUsed = "使用したクォータ",
         statsLastOpened = "最終使用",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        wallpaperLabel = "Home wallpaper",
+        wallpaperNone = "No wallpaper",
+        wallpaperPick = "Choose from device",
+        wallpaperRemove = "Remove wallpaper",
+        wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1225,6 +1300,11 @@ private val stringsJa = AppStrings(
         toastDownloadMuseOnly = "ダウンロードはmuse.aiからのみ可能です。",
         toastDownloading = "{n}をダウンロード中",
         toastDownloadFailed = "ダウンロードを開始できませんでした",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        toastWallpaperSaved = "Wallpaper saved.",
+        toastWallpaperRemoved = "Wallpaper removed.",
+        toastWallpaperTooBig = "File too big (max 50 MB).",
+        toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -1318,6 +1398,11 @@ private val stringsTh = AppStrings(
         save = "บันทึก",
         // v1.5.0 — search
         searchAccounts = "ค้นหาบัญชี…",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        layoutGrid = "Grid",
+        layoutList = "List",
+        statusIdle = "Idle",
+        statusSessionExpired = "Session expired",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -1351,6 +1436,10 @@ private val stringsTh = AppStrings(
         // v1.5.0 — screens
         statsTitle = "สถิติ",
         roomsTitle = "ห้อง",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        scheduleTitle = "Agentic Schedule",
+        scheduleEmpty = "No scheduled tasks yet.",
+        scheduleCount = "{n} tasks",
     ),
     settings = SettingsStrings(
         sectionProfile = "โปรไฟล์",
@@ -1411,6 +1500,12 @@ private val stringsTh = AppStrings(
         statsOpens = "ครั้งที่เปิด",
         statsQuotaUsed = "โควตาที่ใช้ไป",
         statsLastOpened = "เปิดล่าสุด",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        wallpaperLabel = "Home wallpaper",
+        wallpaperNone = "No wallpaper",
+        wallpaperPick = "Choose from device",
+        wallpaperRemove = "Remove wallpaper",
+        wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1517,6 +1612,11 @@ private val stringsTh = AppStrings(
         toastDownloadMuseOnly = "ดาวน์โหลดได้เฉพาะจาก muse.ai",
         toastDownloading = "กำลังดาวน์โหลด {n}",
         toastDownloadFailed = "เริ่มดาวน์โหลดไม่สำเร็จ",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        toastWallpaperSaved = "Wallpaper saved.",
+        toastWallpaperRemoved = "Wallpaper removed.",
+        toastWallpaperTooBig = "File too big (max 50 MB).",
+        toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -1610,6 +1710,11 @@ private val stringsFil = AppStrings(
         save = "I-save",
         // v1.5.0 — search
         searchAccounts = "Maghanap ng account…",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        layoutGrid = "Grid",
+        layoutList = "List",
+        statusIdle = "Idle",
+        statusSessionExpired = "Session expired",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -1643,6 +1748,10 @@ private val stringsFil = AppStrings(
         // v1.5.0 — screens
         statsTitle = "Estadistika",
         roomsTitle = "Mga Room",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        scheduleTitle = "Agentic Schedule",
+        scheduleEmpty = "No scheduled tasks yet.",
+        scheduleCount = "{n} tasks",
     ),
     settings = SettingsStrings(
         sectionProfile = "Profile",
@@ -1703,6 +1812,12 @@ private val stringsFil = AppStrings(
         statsOpens = "Binuksan",
         statsQuotaUsed = "Quota na nagamit",
         statsLastOpened = "Huling binuksan",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        wallpaperLabel = "Home wallpaper",
+        wallpaperNone = "No wallpaper",
+        wallpaperPick = "Choose from device",
+        wallpaperRemove = "Remove wallpaper",
+        wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1809,6 +1924,11 @@ private val stringsFil = AppStrings(
         toastDownloadMuseOnly = "Mula sa muse.ai lang ang pag-download.",
         toastDownloading = "Nagda-download ng {n}",
         toastDownloadFailed = "Hindi masimulan ang pag-download.",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        toastWallpaperSaved = "Wallpaper saved.",
+        toastWallpaperRemoved = "Wallpaper removed.",
+        toastWallpaperTooBig = "File too big (max 50 MB).",
+        toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -1902,6 +2022,11 @@ private val stringsZh = AppStrings(
         save = "保存",
         // v1.5.0 — search
         searchAccounts = "搜索账号…",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        layoutGrid = "Grid",
+        layoutList = "List",
+        statusIdle = "Idle",
+        statusSessionExpired = "Session expired",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -1935,6 +2060,10 @@ private val stringsZh = AppStrings(
         // v1.5.0 — screens
         statsTitle = "统计",
         roomsTitle = "房间",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        scheduleTitle = "Agentic Schedule",
+        scheduleEmpty = "No scheduled tasks yet.",
+        scheduleCount = "{n} tasks",
     ),
     settings = SettingsStrings(
         sectionProfile = "个人资料",
@@ -1995,6 +2124,12 @@ private val stringsZh = AppStrings(
         statsOpens = "打开次数",
         statsQuotaUsed = "已用额度",
         statsLastOpened = "上次打开",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        wallpaperLabel = "Home wallpaper",
+        wallpaperNone = "No wallpaper",
+        wallpaperPick = "Choose from device",
+        wallpaperRemove = "Remove wallpaper",
+        wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2101,6 +2236,11 @@ private val stringsZh = AppStrings(
         toastDownloadMuseOnly = "仅可从 muse.ai 下载。",
         toastDownloading = "正在下载 {n}",
         toastDownloadFailed = "无法开始下载",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        toastWallpaperSaved = "Wallpaper saved.",
+        toastWallpaperRemoved = "Wallpaper removed.",
+        toastWallpaperTooBig = "File too big (max 50 MB).",
+        toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -2194,6 +2334,11 @@ private val stringsKo = AppStrings(
         save = "저장",
         // v1.5.0 — search
         searchAccounts = "계정 검색…",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        layoutGrid = "Grid",
+        layoutList = "List",
+        statusIdle = "Idle",
+        statusSessionExpired = "Session expired",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -2227,6 +2372,10 @@ private val stringsKo = AppStrings(
         // v1.5.0 — screens
         statsTitle = "통계",
         roomsTitle = "룸",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        scheduleTitle = "Agentic Schedule",
+        scheduleEmpty = "No scheduled tasks yet.",
+        scheduleCount = "{n} tasks",
     ),
     settings = SettingsStrings(
         sectionProfile = "프로필",
@@ -2287,6 +2436,12 @@ private val stringsKo = AppStrings(
         statsOpens = "연 횟수",
         statsQuotaUsed = "사용한 할당량",
         statsLastOpened = "마지막 사용",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        wallpaperLabel = "Home wallpaper",
+        wallpaperNone = "No wallpaper",
+        wallpaperPick = "Choose from device",
+        wallpaperRemove = "Remove wallpaper",
+        wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2393,6 +2548,11 @@ private val stringsKo = AppStrings(
         toastDownloadMuseOnly = "다운로드는 muse.ai에서만 가능합니다.",
         toastDownloading = "{n} 다운로드 중",
         toastDownloadFailed = "다운로드를 시작하지 못했습니다",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        toastWallpaperSaved = "Wallpaper saved.",
+        toastWallpaperRemoved = "Wallpaper removed.",
+        toastWallpaperTooBig = "File too big (max 50 MB).",
+        toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2
@@ -2486,6 +2646,11 @@ private val stringsEs = AppStrings(
         save = "Guardar",
         // v1.5.0 — search
         searchAccounts = "Buscar cuentas…",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        layoutGrid = "Grid",
+        layoutList = "List",
+        statusIdle = "Idle",
+        statusSessionExpired = "Session expired",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -2519,6 +2684,10 @@ private val stringsEs = AppStrings(
         // v1.5.0 — screens
         statsTitle = "Estadísticas",
         roomsTitle = "Salas",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        scheduleTitle = "Agentic Schedule",
+        scheduleEmpty = "No scheduled tasks yet.",
+        scheduleCount = "{n} tasks",
     ),
     settings = SettingsStrings(
         sectionProfile = "Perfil",
@@ -2579,6 +2748,12 @@ private val stringsEs = AppStrings(
         statsOpens = "Aperturas",
         statsQuotaUsed = "Cuota usada",
         statsLastOpened = "Última apertura",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        wallpaperLabel = "Home wallpaper",
+        wallpaperNone = "No wallpaper",
+        wallpaperPick = "Choose from device",
+        wallpaperRemove = "Remove wallpaper",
+        wallpaperCustomNote = "A photo, GIF, or video from your device — saved in the app and used only as the home background.",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2685,6 +2860,11 @@ private val stringsEs = AppStrings(
         toastDownloadMuseOnly = "Descargas solo desde muse.ai.",
         toastDownloading = "Descargando {n}",
         toastDownloadFailed = "No se pudo iniciar la descarga",
+        // v1.6.0 — English fallback, belum diterjemahkan
+        toastWallpaperSaved = "Wallpaper saved.",
+        toastWallpaperRemoved = "Wallpaper removed.",
+        toastWallpaperTooBig = "File too big (max 50 MB).",
+        toastWallpaperUnsupported = "Unsupported format — pick a photo, GIF, or video.",
     ),
     notifications = NotificationsStrings(
         // v1.5.0 — pass 2

@@ -92,7 +92,12 @@ fun AboutScreen(
             title = { Text(s.settings.changelogTitle) },
             text = {
                 Text(
-                    "1.5.15 (baru): Bila tombol obrolan baru " +
+                    "1.6.0 (baru): Beranda ala Musang — wallpaper " +
+                        "(4 preset gradasi atau foto/GIF/video dari " +
+                        "perangkat), toggle Grid/Daftar, pill status " +
+                        "akun dari data nyata (Aktif/Idle/Sleep/Sesi " +
+                        "habis), dan layar Jadwal Agentic di Profil.\\n\\n" +
+                        "1.5.15: Bila tombol obrolan baru " +
                         "tetap tidak ketemu, Room kini mencoba " +
                         "pindah ke halaman thread baru (/thread/new) " +
                         "— jalur yang sama seperti mengetuk tombol " +

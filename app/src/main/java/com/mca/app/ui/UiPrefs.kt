@@ -18,6 +18,11 @@ object UiPrefs {
     private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
     private const val KEY_AUTO_QUOTA_SYNC = "auto_quota_sync"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
+    // v1.6.0 ala Musang: tata letak beranda + wallpaper. Satu
+    // string "kind|fileName" untuk kustom (kosong = tidak ada).
+    private const val KEY_HOME_LAYOUT = "home_layout"
+    private const val KEY_WALLPAPER_PRESET = "wallpaper_preset"
+    private const val KEY_WALLPAPER_CUSTOM = "wallpaper_custom"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -95,4 +100,41 @@ object UiPrefs {
     fun isUpdateCheckDue(context: Context): Boolean =
         System.currentTimeMillis() - getLastUpdateCheckMs(context) >=
             24L * 60L * 60L * 1000L
+
+    // v1.6.0 ala Musang: tata letak beranda (grid/daftar) dan
+    // wallpaper (preset gradasi + kustom dari perangkat). Pola
+    // yang sama seperti themeStyle/fontScale: UiPrefs owns the
+    // key, MainActivity seeds UiSettings dan persist via
+    // applyUiSettings. Default grid + tanpa wallpaper = tampilan
+    // lama, jadi user lama tidak kaget.
+    fun getHomeLayout(context: Context): String =
+        prefs(context).getString(KEY_HOME_LAYOUT, HomeLayout.GRID.id)
+            ?: HomeLayout.GRID.id
+
+    fun setHomeLayout(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_HOME_LAYOUT, id).apply()
+    }
+
+    fun getWallpaperPreset(context: Context): String =
+        prefs(context).getString(KEY_WALLPAPER_PRESET, HomeWallpaper.NONE.id)
+            ?: HomeWallpaper.NONE.id
+
+    fun setWallpaperPreset(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_WALLPAPER_PRESET, id).apply()
+    }
+
+    fun getCustomWallpaper(context: Context): CustomWallpaper? {
+        val raw = prefs(context).getString(KEY_WALLPAPER_CUSTOM, "") ?: ""
+        if (raw.isBlank()) return null
+        val parts = raw.split("|")
+        if (parts.size != 2 || parts[0].isBlank() || parts[1].isBlank()) return null
+        return CustomWallpaper(parts[0], parts[1])
+    }
+
+    fun setCustomWallpaper(context: Context, custom: CustomWallpaper?) {
+        prefs(context).edit().putString(
+            KEY_WALLPAPER_CUSTOM,
+            custom?.let { "${it.kind}|${it.fileName}" } ?: ""
+        ).apply()
+    }
 }

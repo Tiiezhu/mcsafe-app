@@ -3,6 +3,39 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.0] - 2026-12-06
+
+### Added
+
+- Home ala Musang (video referensi): wallpaper beranda — 4 preset
+  gradasi Compose bawaan (Senja, Hutan, Laut, Malam) plus wallpaper
+  kustom dari perangkat (foto / GIF / video) lewat picker sistem.
+  Pilihan kustom disalin ke internal storage aplikasi (maks 50 MB,
+  foto diperkecil ke ~1080px) supaya tidak bergantung pada izin URI
+  SAF; video loop tanpa suara dan berhenti saat beranda ditinggalkan.
+  Latar selalu ditutup scrim gelap supaya teks tetap terbaca.
+  Tanpa dependensi baru (ImageDecoder/BitmapFactory/VideoView saja).
+- Toggle tata letak beranda Grid / Daftar (tersimpan, default Grid
+  seperti sebelumnya). Daftar = kartu besar ala Musang: avatar,
+  nama + terakhir dibuka, pill status, bilah kuota + %, tombol Buka.
+- Pill status di kartu (grid + daftar) dari data nyata saja: Aktif
+  (WebView hangat), Idle, Sleep, Sesi habis. Tidak ada pill STUCK —
+  MCSafe tidak melacak macet tidaknya agen, jadi status itu tidak
+  dipalsukan. Kartu tetap tidak menampilkan isi chat apa pun.
+- Layar Jadwal Agentic (Profil > Jadwal Agentic): satu kartu per
+  akun yang punya tugas terjadwal — judul tugas saja, tidak pernah
+  isi prompt. Memakai field scheduledTasks yang sudah ada.
+- String baru ID + EN (Grid/Daftar, Idle, Sesi habis, Jadwal
+  Agentic, wallpaper, toast wallpaper); 6 bahasa lain memakai
+  fallback Inggris sementara.
+
+### Changed
+
+- Sel grid tidak lagi menampilkan angka % kuota di samping bilah
+  (tempatnya dipakai pill status); % tetap terlihat di tampilan
+  Daftar, Statistik, dan Monitor. Kuota habis tetap menempati
+  baris status sel seperti sebelumnya.
+
 ## [1.5.15] - 2026-12-05
 
 ### Fixed
