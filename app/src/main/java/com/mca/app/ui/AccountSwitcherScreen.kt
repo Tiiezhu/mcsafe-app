@@ -225,6 +225,10 @@ private fun AccountsGridHome(
     else filteredByStatus.filter { it.label.contains(query, ignoreCase = true) }
     val activeCount = accounts.count { !it.sleeping }
     val sleepCount = accounts.size - activeCount
+    // v1.6.3: warna kartu beranda — surface yang sama dengan alpha
+    // slider transparansi (0 = pekat … 0.8 = 80% transparan).
+    val cardColor = MaterialTheme.colorScheme.surface
+        .copy(alpha = 1f - uiSettings.cardTransparency)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         // v1.6.0: Daftar = kartu besar ala Musang (LazyColumn),
@@ -271,6 +275,7 @@ private fun AccountsGridHome(
                     textFont = uiSettings.textFont,
                     profileKind = uiSettings.profileKind,
                     profileFile = uiSettings.profileFile,
+                    profileZoom = uiSettings.profileZoom,
                     bannerBgKind = uiSettings.bannerBgKind,
                     bannerBgFile = uiSettings.bannerBgFile,
                     onPickProfile = onPickProfile
@@ -314,6 +319,7 @@ private fun AccountsGridHome(
                     account = account,
                     isWarm = account.id in warmAccountIds,
                     mainColor = mainTextColor(uiSettings),
+                    cardColor = cardColor,
                     onOpen = { onOpenAccount(account) },
                     onSleepToggle = { onSleepToggle(account) },
                     onLongPress = { manageTarget = account }
@@ -326,7 +332,8 @@ private fun AccountsGridHome(
                     modifier = Modifier.aspectRatio(1f)
                         .clickable(onClick = onAddAccountClick),
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 1f - uiSettings.cardTransparency),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(
@@ -354,6 +361,7 @@ private fun AccountsGridHome(
                 SolidCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
+                    containerColor = cardColor,
                     onClick = onOpenRooms
                 ) {
                     Row(
@@ -535,6 +543,9 @@ private fun AccountsListHome(
 ) {
     val s = LocalAppStrings.current
     val listState = rememberLazyListState()
+    // v1.6.3: warna kartu beranda — lihat AccountsGridHome.
+    val cardColor = MaterialTheme.colorScheme.surface
+        .copy(alpha = 1f - uiSettings.cardTransparency)
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -550,6 +561,7 @@ private fun AccountsListHome(
                 textFont = uiSettings.textFont,
                 profileKind = uiSettings.profileKind,
                 profileFile = uiSettings.profileFile,
+                profileZoom = uiSettings.profileZoom,
                 bannerBgKind = uiSettings.bannerBgKind,
                 bannerBgFile = uiSettings.bannerBgFile,
                 onPickProfile = onPickProfile
@@ -593,6 +605,7 @@ private fun AccountsListHome(
                 account = account,
                 isWarm = account.id in warmAccountIds,
                 mainColor = mainTextColor(uiSettings),
+                cardColor = cardColor,
                 onOpen = { onOpenAccount(account) },
                 onSleepToggle = { onSleepToggle(account) },
                 onLongPress = { onLongPress(account) }
@@ -602,6 +615,7 @@ private fun AccountsListHome(
             SolidCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
+                containerColor = cardColor,
                 onClick = onAddAccountClick
             ) {
                 Row(
@@ -627,6 +641,7 @@ private fun AccountsListHome(
             SolidCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
+                containerColor = cardColor,
                 onClick = onOpenRooms
             ) {
                 Row(
@@ -669,6 +684,7 @@ private fun AccountListCard(
     account: MuseAccount,
     isWarm: Boolean,
     mainColor: Color,
+    cardColor: Color,
     onOpen: () -> Unit,
     onSleepToggle: () -> Unit,
     onLongPress: () -> Unit
@@ -679,7 +695,8 @@ private fun AccountListCard(
     SolidCard(
         modifier = Modifier.fillMaxWidth()
             .combinedClickable(onClick = onOpen, onLongClick = onLongPress),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        containerColor = cardColor
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -784,6 +801,7 @@ private fun AccountGridCell(
     account: MuseAccount,
     isWarm: Boolean,
     mainColor: Color,
+    cardColor: Color,
     onOpen: () -> Unit,
     onSleepToggle: () -> Unit,
     onLongPress: () -> Unit
@@ -794,7 +812,8 @@ private fun AccountGridCell(
     SolidCard(
         modifier = Modifier.aspectRatio(1f)
             .combinedClickable(onClick = onOpen, onLongClick = onLongPress),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        containerColor = cardColor
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(8.dp),

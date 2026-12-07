@@ -32,6 +32,9 @@ object UiPrefs {
     private const val KEY_BANNER_TEXT_COLOR = "banner_text_color"
     private const val KEY_OFFICE_FIGURE = "office_figure"
     private const val KEY_OFFICE_AVATARS = "office_avatars"
+    // v1.6.3: zoom foto profil banner + transparansi kartu beranda.
+    private const val KEY_PROFILE_ZOOM = "profile_zoom"
+    private const val KEY_CARD_TRANSPARENCY = "card_transparency"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -226,5 +229,22 @@ object UiPrefs {
             "$id|${custom.kind}|${custom.fileName}"
         }.toSet()
         prefs(context).edit().putStringSet(KEY_OFFICE_AVATARS, raw).apply()
+    }
+
+    // v1.6.3: zoom foto profil banner (1x–2x) + transparansi kartu
+    // beranda (0 = pekat … 0.8 = 80% transparan). Pola yang sama
+    // dengan fontScale: nilai di luar rentang dijepit saat dibaca.
+    fun getProfileZoom(context: Context): Float =
+        prefs(context).getFloat(KEY_PROFILE_ZOOM, 1f).coerceIn(1f, 2f)
+
+    fun setProfileZoom(context: Context, value: Float) {
+        prefs(context).edit().putFloat(KEY_PROFILE_ZOOM, value.coerceIn(1f, 2f)).apply()
+    }
+
+    fun getCardTransparency(context: Context): Float =
+        prefs(context).getFloat(KEY_CARD_TRANSPARENCY, 0f).coerceIn(0f, 0.8f)
+
+    fun setCardTransparency(context: Context, value: Float) {
+        prefs(context).edit().putFloat(KEY_CARD_TRANSPARENCY, value.coerceIn(0f, 0.8f)).apply()
     }
 }

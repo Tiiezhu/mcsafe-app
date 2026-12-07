@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -296,6 +297,25 @@ fun CustomizeScreen(
                         }
                     }
                 }
+                // v1.6.3: zoom foto profil 1x–2x (di dalam lingkaran,
+                // jadi tidak meluber keluar batas).
+                Text(
+                    "${s.settings.profileZoomLabel} — " +
+                        "${"%.2f".format(uiSettings.profileZoom)}x",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+                )
+                Slider(
+                    value = uiSettings.profileZoom,
+                    onValueChange = {
+                        onUiSettingsChange(uiSettings.copy(profileZoom = it))
+                    },
+                    valueRange = 1f..2f,
+                    steps = 3,
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                )
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -389,6 +409,29 @@ fun CustomizeScreen(
                         }
                     }
                 }
+            }
+        }
+        // v1.6.3: transparansi kartu beranda (0% = pekat seperti
+        // dulu … 80% = hampir tembus, wallpaper terlihat).
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle(s.settings.cardTransparencyLabel)
+            SettingsCard {
+                Text(
+                    "${(uiSettings.cardTransparency * 100).toInt()}%",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 14.dp)
+                )
+                Slider(
+                    value = uiSettings.cardTransparency,
+                    onValueChange = {
+                        onUiSettingsChange(uiSettings.copy(cardTransparency = it))
+                    },
+                    valueRange = 0f..0.8f,
+                    steps = 7,
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                )
             }
         }
     }

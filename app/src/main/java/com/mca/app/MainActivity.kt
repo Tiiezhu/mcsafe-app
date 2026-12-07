@@ -428,7 +428,10 @@ class MainActivity : FragmentActivity() {
             textFont = BannerTextFont.fromId(UiPrefs.getTextFont(this)),
             mainTextColor = MainTextColor.fromId(UiPrefs.getMainTextColor(this)),
             officeFigureStyle = OfficeFigureStyle.fromId(UiPrefs.getOfficeFigure(this)),
-            officeAvatars = UiPrefs.getOfficeAvatars(this)
+            officeAvatars = UiPrefs.getOfficeAvatars(this),
+            // v1.6.3: zoom foto profil + transparansi kartu beranda.
+            profileZoom = UiPrefs.getProfileZoom(this),
+            cardTransparency = UiPrefs.getCardTransparency(this)
         )
         enableHighRefreshRate()
         configureSystemBars()
@@ -1095,6 +1098,9 @@ class MainActivity : FragmentActivity() {
         UiPrefs.setMainTextColor(this, next.mainTextColor.id)
         UiPrefs.setOfficeFigure(this, next.officeFigureStyle.id)
         UiPrefs.setOfficeAvatars(this, next.officeAvatars)
+        // v1.6.3: zoom foto profil + transparansi kartu beranda.
+        UiPrefs.setProfileZoom(this, next.profileZoom)
+        UiPrefs.setCardTransparency(this, next.cardTransparency)
         if (hadBannerProfile && next.profileFile == null) {
             lifecycleScope.launch(Dispatchers.IO) {
                 WallpaperStore.deleteCustom(

@@ -3,6 +3,32 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.3] - 2026-12-07
+
+### Fixed
+
+- Foto profil video/GIF kini benar-benar terpotong lingkaran:
+  clip Compose tidak memotong AndroidView, jadi video di bentuk
+  tertutup kini memakai TextureView + MediaPlayer dan GIF dipotong
+  native (clipToOutline + outlineProvider). Foto statis sudah aman
+  sebelumnya karena ikut clip Compose. Avatar foto Kantor dan latar
+  banner (sudut 20dp) ikut diperbaiki dengan cara yang sama.
+- Dialog Catatan Perubahan: pemisah paragraf terakhir yang masih
+  menampilkan teks "\\n" mentah (di sekitar entri 1.6.2) kini
+  baris baru asli.
+
+### Added
+
+- Zoom foto profil banner 1x–2x (slider di Kostumisasi, default
+  1x): zoom diterapkan di dalam lingkaran, jadi tidak meluber
+  keluar batas. Berlaku untuk foto, GIF, dan video (juga maskot
+  default).
+- Transparansi kartu beranda (slider di Kostumisasi, 0% = pekat
+  seperti dulu … 80% = hampir tembus): kartu akun Grid/Daftar, sel
+  Tambah Akun, dan kartu Ruang memakai warna surface yang sama
+  dengan alpha slider; border 1dp tetap supaya kartu terbaca di
+  atas wallpaper.
+
 ## [1.6.2] - 2026-12-07
 
 ### Fixed

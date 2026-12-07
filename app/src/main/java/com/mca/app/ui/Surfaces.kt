@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -19,16 +20,21 @@ import androidx.compose.ui.unit.dp
  * Solid surfaces (v1.5.3, Midnight ledger). Replaces the v1.5.2
  * glassmorphism primitives (GlassComponents.kt, deleted): flat
  * surface + 1dp outline border, no translucency, no glow.
+ *
+ * v1.6.3: [containerColor] opsional — kartu beranda memakai warna
+ * surface yang sama dengan alpha slider transparansi, border 1dp
+ * tetap supaya kartu terbaca di atas wallpaper.
  */
 @Composable
 fun SolidCard(
     modifier: Modifier = Modifier,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
+    containerColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = containerColor ?: MaterialTheme.colorScheme.surface
     )
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     if (onClick != null) {

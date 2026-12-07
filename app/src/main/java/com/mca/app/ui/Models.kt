@@ -180,7 +180,11 @@ data class UiSettings(
     // selalu putih.
     val mainTextColor: MainTextColor = MainTextColor.THEME,
     val officeFigureStyle: OfficeFigureStyle = OfficeFigureStyle.ROBOT,
-    val officeAvatars: Map<String, CustomWallpaper> = emptyMap()
+    val officeAvatars: Map<String, CustomWallpaper> = emptyMap(),
+    // v1.6.3: zoom foto profil banner (1x–2x, default 1x) +
+    // transparansi kartu beranda (0 = pekat … 0.8 = 80% transparan).
+    val profileZoom: Float = 1f,
+    val cardTransparency: Float = 0f
 )
 
 /** Result of the in-app update check (GitHub latest release). */

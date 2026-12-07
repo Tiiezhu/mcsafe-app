@@ -102,7 +102,19 @@ fun AboutScreen(
                         .heightIn(max = 480.dp)
                 ) {
                     Text(
-                        "1.6.2 (baru): Ganti latar banner dan ganti " +
+                        "1.6.3 (baru): Foto profil video/GIF kini " +
+                            "benar-benar terpotong lingkaran — clip " +
+                            "Compose tidak memotong AndroidView, jadi " +
+                            "video kini memakai TextureView + MediaPlayer " +
+                            "dan GIF dipotong native, dengan zoom foto " +
+                            "profil 1x-2x di Kostumisasi. Kartu beranda " +
+                            "(akun, Tambah Akun, Ruang) kini bisa dibuat " +
+                            "transparan sampai 80% lewat slider di " +
+                            "Kostumisasi, supaya wallpaper terlihat; " +
+                            "border kartu tetap 1dp. Catatan Perubahan " +
+                            "kini tampil rapi, semua pemisah paragraf " +
+                            "sudah baris baru asli.\n\n" +
+                            "1.6.2: Ganti latar banner dan ganti " +
                             "foto profil kini berfungsi untuk file " +
                             ".jpg/.png biasa — deteksi jenis file " +
                             "tidak lagi hanya mengandalkan MIME: " +
@@ -119,7 +131,7 @@ fun AboutScreen(
                             "kembali selalu putih. Pilihan: Ikuti " +
                             "tema, Ikuti aksen, Hitam, Putih " +
                             "(Hitam/Putih menyesuaikan tema supaya " +
-                            "tidak pernah hilang).\\n\\n" +
+                            "tidak pernah hilang).\n\n" +
                             "1.6.1: Banner beranda kini beberapa " +
                             "bagian — foto/video profil 1:1 yang bisa " +
                             "diganti dari perangkat (default maskot), " +

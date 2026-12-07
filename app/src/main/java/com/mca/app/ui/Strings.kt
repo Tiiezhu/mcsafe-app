@@ -234,6 +234,9 @@ data class SettingsStrings(
     val bannerBackgroundLabel: String,
     val bannerBackgroundChange: String,
     val bannerBackgroundRemove: String,
+    // v1.6.3 - zoom foto profil + transparansi kartu beranda
+    val profileZoomLabel: String,
+    val cardTransparencyLabel: String,
 )
 
 /** Rooms, roles and room timeline / results / notifications. */
@@ -606,6 +609,8 @@ private val stringsId = AppStrings(
         bannerBackgroundLabel = "Latar banner",
         bannerBackgroundChange = "Ganti latar banner",
         bannerBackgroundRemove = "Hapus latar banner",
+        profileZoomLabel = "Zoom foto profil",
+        cardTransparencyLabel = "Transparansi kartu beranda",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -942,6 +947,8 @@ private val stringsEn = AppStrings(
         bannerBackgroundLabel = "Banner background",
         bannerBackgroundChange = "Change banner background",
         bannerBackgroundRemove = "Remove banner background",
+        profileZoomLabel = "Profile photo zoom",
+        cardTransparencyLabel = "Home card transparency",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1278,6 +1285,8 @@ private val stringsJa = AppStrings(
         bannerBackgroundLabel = "Banner background",
         bannerBackgroundChange = "Change banner background",
         bannerBackgroundRemove = "Remove banner background",
+        profileZoomLabel = "Profile photo zoom",
+        cardTransparencyLabel = "Home card transparency",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1614,6 +1623,8 @@ private val stringsTh = AppStrings(
         bannerBackgroundLabel = "Banner background",
         bannerBackgroundChange = "Change banner background",
         bannerBackgroundRemove = "Remove banner background",
+        profileZoomLabel = "Profile photo zoom",
+        cardTransparencyLabel = "Home card transparency",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -1950,6 +1961,8 @@ private val stringsFil = AppStrings(
         bannerBackgroundLabel = "Banner background",
         bannerBackgroundChange = "Change banner background",
         bannerBackgroundRemove = "Remove banner background",
+        profileZoomLabel = "Profile photo zoom",
+        cardTransparencyLabel = "Home card transparency",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2286,6 +2299,8 @@ private val stringsZh = AppStrings(
         bannerBackgroundLabel = "Banner background",
         bannerBackgroundChange = "Change banner background",
         bannerBackgroundRemove = "Remove banner background",
+        profileZoomLabel = "Profile photo zoom",
+        cardTransparencyLabel = "Home card transparency",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2622,6 +2637,8 @@ private val stringsKo = AppStrings(
         bannerBackgroundLabel = "Banner background",
         bannerBackgroundChange = "Change banner background",
         bannerBackgroundRemove = "Remove banner background",
+        profileZoomLabel = "Profile photo zoom",
+        cardTransparencyLabel = "Home card transparency",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles
@@ -2958,6 +2975,8 @@ private val stringsEs = AppStrings(
         bannerBackgroundLabel = "Banner background",
         bannerBackgroundChange = "Change banner background",
         bannerBackgroundRemove = "Remove banner background",
+        profileZoomLabel = "Profile photo zoom",
+        cardTransparencyLabel = "Home card transparency",
     ),
     rooms = RoomsStrings(
         // v1.5.0 — rooms & roles

@@ -5,10 +5,18 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Outline
+import android.graphics.SurfaceTexture
 import android.graphics.drawable.AnimatedImageDrawable
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.view.Surface
+import android.view.TextureView
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.VideoView
 import androidx.compose.foundation.Image
@@ -18,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
@@ -420,57 +430,180 @@ fun HomeWallpaperBackground(
  * BitmapFactory, video lewat VideoView framework (loop + bisu,
  * berhenti saat komposisi dilepas). File rusak: tidak menggambar
  * apa-apa, pemanggil menampilkan fallback-nya sendiri.
+ *
+ * v1.6.3: [clip] + [zoom]. Clip Compose TIDAK memotong platform
+ * view — VideoView/ImageView di dalam AndroidView menggambar
+ * menembus `.clip()` pemanggil, jadi foto profil video/GIF
+ * meluber keluar lingkaran. Bentuk diteruskan ke sini dan
+ * diterapkan native (clipToOutline + outlineProvider). Video di
+ * bentuk tertutup memakai TextureView + MediaPlayer (view biasa,
+ * jadi clip + scale berlaku); VideoView adalah SurfaceView yang
+ * lapisannya tidak bisa dipotong. [zoom] (1x–2x) diterapkan di
+ * DALAM bentuk, jadi tidak meluber.
  */
+enum class MediaClip { NONE, CIRCLE, ROUNDED }
+
 @Composable
 fun CustomMediaBox(
     kind: String?,
     fileName: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    clip: MediaClip = MediaClip.NONE,
+    cornerRadiusDp: Float = 20f,
+    zoom: Float = 1f
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val file = remember(fileName) {
         fileName?.let { WallpaperStore.customFile(context, it) }?.takeIf { it.exists() }
     }
     if (file == null) return
+    // Player + Surface video TextureView — dideklarasi di sini
+    // (bukan di branch) supaya hook tidak kondisional.
+    var videoPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var videoSurface by remember { mutableStateOf<Surface?>(null) }
     when (kind) {
         "video" -> {
-            AndroidView(
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoPath(file.absolutePath)
-                        setOnPreparedListener { mp ->
-                            mp.isLooping = true
-                            mp.setVolume(0f, 0f)
-                            start()
+            if (clip == MediaClip.NONE) {
+                // Tanpa bentuk tertutup: VideoView seperti sebelumnya.
+                // key() supaya ganti file benar-benar memuat ulang.
+                key(fileName) {
+                    AndroidView(
+                        factory = { ctx ->
+                            VideoView(ctx).apply {
+                                setVideoPath(file.absolutePath)
+                                setOnPreparedListener { mp ->
+                                    mp.isLooping = true
+                                    mp.setVolume(0f, 0f)
+                                    start()
+                                }
+                                setOnErrorListener { _, _, _ -> true }
+                            }
+                        },
+                        modifier = modifier,
+                        onRelease = { it.stopPlayback() }
+                    )
+                }
+            } else {
+                // Bentuk tertutup: TextureView + MediaPlayer.
+                key(fileName) {
+                    AndroidView(
+                        factory = { ctx ->
+                            TextureView(ctx).also { textureView ->
+                                textureView.clipToOutline = true
+                                textureView.outlineProvider =
+                                    mediaOutlineProvider(clip, cornerRadiusDp)
+                                textureView.scaleX = zoom
+                                textureView.scaleY = zoom
+                                textureView.surfaceTextureListener =
+                                    object : TextureView.SurfaceTextureListener {
+                                        override fun onSurfaceTextureAvailable(
+                                            surface: SurfaceTexture,
+                                            width: Int,
+                                            height: Int
+                                        ) {
+                                            videoPlayer?.release()
+                                            videoSurface?.release()
+                                            videoSurface = Surface(surface)
+                                            videoPlayer = MediaPlayer().apply {
+                                                setDataSource(file.absolutePath)
+                                                setSurface(videoSurface)
+                                                isLooping = true
+                                                setVolume(0f, 0f)
+                                                setOnPreparedListener { mp ->
+                                                    applyCenterCrop(
+                                                        textureView,
+                                                        mp.videoWidth,
+                                                        mp.videoHeight
+                                                    )
+                                                    mp.start()
+                                                }
+                                                setOnVideoSizeChangedListener { _, vw, vh ->
+                                                    applyCenterCrop(textureView, vw, vh)
+                                                }
+                                                setOnErrorListener { _, _, _ -> true }
+                                                prepareAsync()
+                                            }
+                                        }
+
+                                        override fun onSurfaceTextureSizeChanged(
+                                            surface: SurfaceTexture,
+                                            width: Int,
+                                            height: Int
+                                        ) {
+                                            videoPlayer?.let {
+                                                applyCenterCrop(
+                                                    textureView,
+                                                    it.videoWidth,
+                                                    it.videoHeight
+                                                )
+                                            }
+                                        }
+
+                                        override fun onSurfaceTextureDestroyed(
+                                            surface: SurfaceTexture
+                                        ): Boolean {
+                                            videoPlayer?.release()
+                                            videoPlayer = null
+                                            videoSurface?.release()
+                                            videoSurface = null
+                                            return true
+                                        }
+
+                                        override fun onSurfaceTextureUpdated(
+                                            surface: SurfaceTexture
+                                        ) = Unit
+                                    }
+                            }
+                        },
+                        update = { view ->
+                            view.scaleX = zoom
+                            view.scaleY = zoom
+                        },
+                        modifier = modifier,
+                        onRelease = {
+                            videoPlayer?.release()
+                            videoPlayer = null
+                            videoSurface?.release()
+                            videoSurface = null
                         }
-                        setOnErrorListener { _, _, _ -> true }
-                    }
-                },
-                modifier = modifier,
-                onRelease = { it.stopPlayback() }
-            )
+                    )
+                }
+            }
         }
         "gif" -> {
-            AndroidView(
-                factory = { ctx ->
-                    ImageView(ctx).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        val drawable = runCatching {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                ImageDecoder.decodeDrawable(
-                                    ImageDecoder.createSource(file)
-                                ).also {
-                                    (it as? AnimatedImageDrawable)?.start()
-                                }
-                            } else null
-                        }.getOrNull()
-                        if (drawable != null) setImageDrawable(drawable)
-                        else setImageBitmap(WallpaperStore.decodeBitmap(file))
-                    }
-                },
-                modifier = modifier,
-                onRelease = { (it.drawable as? AnimatedImageDrawable)?.stop() }
-            )
+            key(fileName) {
+                AndroidView(
+                    factory = { ctx ->
+                        ImageView(ctx).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            if (clip != MediaClip.NONE) {
+                                clipToOutline = true
+                                outlineProvider =
+                                    mediaOutlineProvider(clip, cornerRadiusDp)
+                            }
+                            scaleX = zoom
+                            scaleY = zoom
+                            val drawable = runCatching {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                    ImageDecoder.decodeDrawable(
+                                        ImageDecoder.createSource(file)
+                                    ).also {
+                                        (it as? AnimatedImageDrawable)?.start()
+                                    }
+                                } else null
+                            }.getOrNull()
+                            if (drawable != null) setImageDrawable(drawable)
+                            else setImageBitmap(WallpaperStore.decodeBitmap(file))
+                        }
+                    },
+                    update = { view ->
+                        view.scaleX = zoom
+                        view.scaleY = zoom
+                    },
+                    modifier = modifier,
+                    onRelease = { (it.drawable as? AnimatedImageDrawable)?.stop() }
+                )
+            }
         }
         else -> {
             var bitmap by remember(fileName) { mutableStateOf<Bitmap?>(null) }
@@ -480,13 +613,59 @@ fun CustomMediaBox(
                 }
             }
             bitmap?.let {
-                Image(
-                    bitmap = it.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = modifier
-                )
+                // Zoom diterapkan pada Image (anak) — clip pemanggil
+                // ada di modifier Box ini, jadi zoom tidak meluber.
+                Box(modifier = modifier) {
+                    Image(
+                        bitmap = it.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = zoom
+                                scaleY = zoom
+                            }
+                    )
+                }
             }
         }
     }
+}
+
+/** Outline native untuk bentuk potongan (v1.6.3). */
+private fun mediaOutlineProvider(
+    clip: MediaClip,
+    cornerRadiusDp: Float
+): ViewOutlineProvider =
+    object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            when (clip) {
+                MediaClip.CIRCLE ->
+                    outline.setOval(0, 0, view.width, view.height)
+                MediaClip.ROUNDED ->
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height,
+                        cornerRadiusDp * view.resources.displayMetrics.density
+                    )
+                MediaClip.NONE ->
+                    outline.setRect(0, 0, view.width, view.height)
+            }
+        }
+    }
+
+/**
+ * Center-crop untuk TextureView (v1.6.3): video diskalakan seragam
+ * supaya sisi terpendeknya mengisi view (bukan diregang).
+ * Transform tambahan = skala terbesar / terkecil, di tengah view.
+ */
+private fun applyCenterCrop(view: TextureView, videoW: Int, videoH: Int) {
+    val vw = view.width.toFloat()
+    val vh = view.height.toFloat()
+    if (vw <= 0f || vh <= 0f || videoW <= 0 || videoH <= 0) return
+    val sx = vw / videoW
+    val sy = vh / videoH
+    val extra = maxOf(sx, sy) / minOf(sx, sy)
+    val matrix = Matrix()
+    matrix.setScale(extra, extra, vw / 2f, vh / 2f)
+    view.setTransform(matrix)
 }

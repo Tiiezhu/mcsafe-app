@@ -1034,10 +1034,13 @@ private fun DeskFigure(
             }
             OfficeFigureStyle.PHOTO -> {
                 if (avatar != null) {
+                    // v1.6.3: foto/video anggota dipotong native ke
+                    // lingkaran (clip Compose tidak memotong AndroidView).
                     CustomMediaBox(
                         kind = avatar.kind,
                         fileName = avatar.fileName,
-                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        clip = MediaClip.CIRCLE
                     )
                 } else {
                     // Belum ada foto: inisial seperti sebelumnya.

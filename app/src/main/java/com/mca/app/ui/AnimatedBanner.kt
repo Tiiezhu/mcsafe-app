@@ -110,6 +110,8 @@ fun AnimatedBanner(
     textFont: BannerTextFont = BannerTextFont.SANS,
     profileKind: String? = null,
     profileFile: String? = null,
+    // v1.6.3: zoom foto profil (1x–2x, default 1x).
+    profileZoom: Float = 1f,
     bannerBgKind: String? = null,
     bannerBgFile: String? = null,
     onPickProfile: (() -> Unit)? = null
@@ -229,10 +231,14 @@ fun AnimatedBanner(
             // seluruh stage maskot; bila tidak ada, stage lama.
             val hasCustomBg = bannerBgFile != null
             if (hasCustomBg) {
+                // v1.6.3: latar banner dipotong native ke sudut
+                // banner (clip Compose tidak memotong AndroidView).
                 CustomMediaBox(
                     kind = bannerBgKind,
                     fileName = bannerBgFile,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    clip = MediaClip.ROUNDED,
+                    cornerRadiusDp = 20f
                 )
                 Box(
                     modifier = Modifier.fillMaxSize()
@@ -397,10 +403,15 @@ fun AnimatedBanner(
                             contentAlignment = Alignment.Center
                         ) {
                             if (profileFile != null) {
+                                // v1.6.3: video/GIF dipotong native ke
+                                // lingkaran (clip Compose tidak memotong
+                                // AndroidView); zoom di dalam lingkaran.
                                 CustomMediaBox(
                                     kind = profileKind,
                                     fileName = profileFile,
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize(),
+                                    clip = MediaClip.CIRCLE,
+                                    zoom = profileZoom
                                 )
                             } else {
                                 Image(
@@ -408,6 +419,10 @@ fun AnimatedBanner(
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
+                                        .graphicsLayer {
+                                            scaleX = profileZoom
+                                            scaleY = profileZoom
+                                        }
                                 )
                             }
                         }
