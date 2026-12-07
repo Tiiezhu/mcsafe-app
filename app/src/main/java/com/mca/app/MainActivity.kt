@@ -52,7 +52,7 @@ import com.mca.app.ui.ActivityScreen
 import com.mca.app.ui.AppAccent
 import com.mca.app.ui.AppLanguage
 import com.mca.app.ui.AppThemeStyle
-import com.mca.app.ui.BannerTextColor
+import com.mca.app.ui.MainTextColor
 import com.mca.app.ui.BannerTextFont
 import com.mca.app.ui.CustomizeScreen
 import com.mca.app.ui.CustomWallpaper
@@ -202,12 +202,11 @@ class MainActivity : FragmentActivity() {
                         Toast.LENGTH_SHORT
                     ).show()
                 }.onFailure { error ->
-                    val text = when (error) {
-                        is WallpaperStore.TooBig ->
-                            currentStrings().toasts.toastWallpaperTooBig
-                        else ->
-                            currentStrings().toasts.toastWallpaperUnsupported
-                    }
+                    val text = mediaFailureText(
+                        error,
+                        currentStrings().toasts.toastWallpaperTooBig,
+                        currentStrings().toasts.toastWallpaperUnsupported
+                    )
                     Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
                 }
             }
@@ -219,6 +218,17 @@ class MainActivity : FragmentActivity() {
     // prefix file saja, pola WallpaperStore yang sama).
     private var officeAvatarTargetId by mutableStateOf<String?>(null)
 
+    /** Toast gagal simpan media: sebutkan alasan bila diketahui
+     * (v1.6.2 — mis. ekstensi ".xyz" yang tidak dikenali). */
+    private fun mediaFailureText(error: Throwable, tooBig: String, unsupported: String): String {
+        val base = when (error) {
+            is WallpaperStore.TooBig -> tooBig
+            else -> unsupported
+        }
+        val reason = (error as? WallpaperStore.Unsupported)?.reason
+        return if (reason != null) "$base ($reason)" else base
+    }
+
     private fun savePickedMedia(
         uri: Uri,
         filePrefix: String,
@@ -228,12 +238,11 @@ class MainActivity : FragmentActivity() {
             val result = WallpaperStore.saveCustom(this@MainActivity, uri, filePrefix)
             withContext(Dispatchers.Main) {
                 result.onSuccess { onSaved(it) }.onFailure { error ->
-                    val text = when (error) {
-                        is WallpaperStore.TooBig ->
-                            currentStrings().toasts.toastMediaTooBig
-                        else ->
-                            currentStrings().toasts.toastMediaUnsupported
-                    }
+                    val text = mediaFailureText(
+                        error,
+                        currentStrings().toasts.toastMediaTooBig,
+                        currentStrings().toasts.toastMediaUnsupported
+                    )
                     Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
                 }
             }
@@ -417,7 +426,7 @@ class MainActivity : FragmentActivity() {
             bannerBgKind = storedBannerBg?.kind,
             bannerBgFile = storedBannerBg?.fileName,
             textFont = BannerTextFont.fromId(UiPrefs.getTextFont(this)),
-            bannerTextColor = BannerTextColor.fromId(UiPrefs.getBannerTextColor(this)),
+            mainTextColor = MainTextColor.fromId(UiPrefs.getMainTextColor(this)),
             officeFigureStyle = OfficeFigureStyle.fromId(UiPrefs.getOfficeFigure(this)),
             officeAvatars = UiPrefs.getOfficeAvatars(this)
         )
@@ -1083,7 +1092,7 @@ class MainActivity : FragmentActivity() {
             }
         )
         UiPrefs.setTextFont(this, next.textFont.id)
-        UiPrefs.setBannerTextColor(this, next.bannerTextColor.id)
+        UiPrefs.setMainTextColor(this, next.mainTextColor.id)
         UiPrefs.setOfficeFigure(this, next.officeFigureStyle.id)
         UiPrefs.setOfficeAvatars(this, next.officeAvatars)
         if (hadBannerProfile && next.profileFile == null) {

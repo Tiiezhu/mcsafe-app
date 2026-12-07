@@ -269,8 +269,6 @@ private fun AccountsGridHome(
                     accounts = accounts,
                     warmAccountIds = warmAccountIds,
                     textFont = uiSettings.textFont,
-                    bannerTextColor = uiSettings.bannerTextColor,
-                    accentColor = uiSettings.accent.lightPrimary,
                     profileKind = uiSettings.profileKind,
                     profileFile = uiSettings.profileFile,
                     bannerBgKind = uiSettings.bannerBgKind,
@@ -315,6 +313,7 @@ private fun AccountsGridHome(
                 AccountGridCell(
                     account = account,
                     isWarm = account.id in warmAccountIds,
+                    mainColor = mainTextColor(uiSettings),
                     onOpen = { onOpenAccount(account) },
                     onSleepToggle = { onSleepToggle(account) },
                     onLongPress = { manageTarget = account }
@@ -446,7 +445,8 @@ private fun HomeCountRow(
         Text(
             "$activeCount ${s.accounts.statusActive} • $sleepCount ${s.accounts.statusSleep}",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            // v1.6.2: baris hitungan memakai warna teks utama.
+            color = mainTextColor(uiSettings)
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HomeLayout.entries.forEach { layout ->
@@ -481,9 +481,11 @@ private fun HomeFilterRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // v1.6.1: judul seksi memakai font pilihan user.
+        // v1.6.2: judul memakai warna teks utama.
         SectionHeader(
             title = s.accounts.accountsTitle,
-            fontFamily = uiSettings.textFont.family
+            fontFamily = uiSettings.textFont.family,
+            color = mainTextColor(uiSettings)
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AccountFilter.entries.forEach { filter ->
@@ -546,8 +548,6 @@ private fun AccountsListHome(
                 accounts = accounts,
                 warmAccountIds = warmAccountIds,
                 textFont = uiSettings.textFont,
-                bannerTextColor = uiSettings.bannerTextColor,
-                accentColor = uiSettings.accent.lightPrimary,
                 profileKind = uiSettings.profileKind,
                 profileFile = uiSettings.profileFile,
                 bannerBgKind = uiSettings.bannerBgKind,
@@ -592,6 +592,7 @@ private fun AccountsListHome(
             AccountListCard(
                 account = account,
                 isWarm = account.id in warmAccountIds,
+                mainColor = mainTextColor(uiSettings),
                 onOpen = { onOpenAccount(account) },
                 onSleepToggle = { onSleepToggle(account) },
                 onLongPress = { onLongPress(account) }
@@ -667,6 +668,7 @@ private fun AccountsListHome(
 private fun AccountListCard(
     account: MuseAccount,
     isWarm: Boolean,
+    mainColor: Color,
     onOpen: () -> Unit,
     onSleepToggle: () -> Unit,
     onLongPress: () -> Unit
@@ -703,6 +705,8 @@ private fun AccountListCard(
                         account.label,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        // v1.6.2: nama akun memakai warna teks utama.
+                        color = mainColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -779,6 +783,7 @@ private fun AccountListCard(
 private fun AccountGridCell(
     account: MuseAccount,
     isWarm: Boolean,
+    mainColor: Color,
     onOpen: () -> Unit,
     onSleepToggle: () -> Unit,
     onLongPress: () -> Unit
@@ -814,6 +819,8 @@ private fun AccountGridCell(
                     account.label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
+                    // v1.6.2: nama akun memakai warna teks utama.
+                    color = mainColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)

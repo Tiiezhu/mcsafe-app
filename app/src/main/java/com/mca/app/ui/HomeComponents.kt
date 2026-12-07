@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -84,7 +85,9 @@ fun SectionHeader(
     countText: String? = null,
     // v1.6.1: font pilihan user (default = font tema).
     fontFamily: androidx.compose.ui.text.font.FontFamily =
-        androidx.compose.ui.text.font.FontFamily.Default
+        androidx.compose.ui.text.font.FontFamily.Default,
+    // v1.6.2: warna teks utama pilihan user (default = onSurface).
+    color: Color? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -94,12 +97,30 @@ fun SectionHeader(
         Text(
             title,
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = fontFamily),
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = color ?: MaterialTheme.colorScheme.onSurface
         )
         if (countText != null) {
             Text(countText, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/**
+ * Warna teks UTAMA beranda (v1.6.2): nama akun, judul seksi,
+ * baris hitungan. Gelap/terang dibaca dari luminance latar skema
+ * — akurat untuk semua gaya tema (Terang tetap terang walau HP
+ * mode gelap, Midnight tetap gelap).
+ */
+@Composable
+fun mainTextColor(uiSettings: UiSettings): Color {
+    val darkBackground =
+        MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return uiSettings.mainTextColor.resolve(
+        darkBackground,
+        uiSettings.accent.lightPrimary,
+        MaterialTheme.colorScheme.onSurface
+    )
 }
 
 /** Baris label–nilai untuk kartu Monitor. */

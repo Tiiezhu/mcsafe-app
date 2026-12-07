@@ -102,7 +102,25 @@ fun AboutScreen(
                         .heightIn(max = 480.dp)
                 ) {
                     Text(
-                        "1.6.1 (baru): Banner beranda kini beberapa " +
+                        "1.6.2 (baru): Ganti latar banner dan ganti " +
+                            "foto profil kini berfungsi untuk file " +
+                            ".jpg/.png biasa — deteksi jenis file " +
+                            "tidak lagi hanya mengandalkan MIME: " +
+                            "MIME, ekstensi nama file, lalu magic " +
+                            "byte (JPEG, PNG, GIF, WebP, BMP, " +
+                            "HEIC/HEIF, AVIF, MP4, MOV, WebM, 3GP, " +
+                            "MKV). Juga diperbaiki: file sementara " +
+                            "salinan sempat ikut terhapus sebelum " +
+                            "rename, sehingga simpan selalu gagal. " +
+                            "Toast gagal kini menyebutkan " +
+                            "alasannya. Warna teks kini mengubah " +
+                            "warna teks UTAMA (nama akun, judul " +
+                            "\"Akun\", baris hitungan) — teks banner " +
+                            "kembali selalu putih. Pilihan: Ikuti " +
+                            "tema, Ikuti aksen, Hitam, Putih " +
+                            "(Hitam/Putih menyesuaikan tema supaya " +
+                            "tidak pernah hilang).\\n\\n" +
+                            "1.6.1: Banner beranda kini beberapa " +
                             "bagian — foto/video profil 1:1 yang bisa " +
                             "diganti dari perangkat (default maskot), " +
                             "jam + tanggal live zona waktu perangkat, " +

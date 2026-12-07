@@ -8,6 +8,7 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.widget.ImageView
 import android.widget.VideoView
 import androidx.compose.foundation.Image
@@ -28,7 +29,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.SequenceInputStream
 
 /**
  * Wallpaper beranda ala Musang (v1.6.0): 4 preset gradasi Compose
@@ -77,7 +80,9 @@ object WallpaperStore {
     const val BANNER_BG_PREFIX = "banner_bg"
 
     class TooBig : Exception("wallpaper too big")
-    class Unsupported : Exception("wallpaper type unsupported")
+    // reason = token mentah yang tidak dikenali (".xyz" atau MIME),
+    // ditampilkan di toast supaya user tahu kenapa ditolak.
+    class Unsupported(val reason: String? = null) : Exception("wallpaper type unsupported")
 
     fun customFile(context: Context, fileName: String): File =
         File(context.filesDir, fileName)
@@ -86,59 +91,199 @@ object WallpaperStore {
     fun officeAvatarPrefix(accountId: String): String =
         "office_avatar_" + accountId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
 
+    // Ekstensi gambar/video yang diterima (v1.6.2). "jpeg"
+    // dinormalisasi ke "jpg" supaya nama file salinan konsisten.
+    private val EXT_TO_TYPE: Map<String, Pair<String, String>> = mapOf(
+        "jpg" to ("image" to "jpg"),
+        "jpeg" to ("image" to "jpg"),
+        "png" to ("image" to "png"),
+        "webp" to ("image" to "webp"),
+        "gif" to ("gif" to "gif"),
+        "bmp" to ("image" to "bmp"),
+        "heic" to ("image" to "heic"),
+        "heif" to ("image" to "heif"),
+        "avif" to ("image" to "avif"),
+        "mp4" to ("video" to "mp4"),
+        "mov" to ("video" to "mov"),
+        "webm" to ("video" to "webm"),
+        "3gp" to ("video" to "3gp"),
+        "mkv" to ("video" to "mkv")
+    )
+
+    // MIME yang dikenali. MIME generik (null,
+    // "application/octet-stream") TIDAK ada di sini — ia jatuh ke
+    // jalur ekstensi / magic byte, bukan langsung ditolak (v1.6.2:
+    // galeri/file manager di HP sering mengirim MIME null,
+    // "image/jpg", atau octet-stream untuk .jpg/.png biasa).
+    private val MIME_TO_TYPE: Map<String, Pair<String, String>> = mapOf(
+        "image/jpeg" to ("image" to "jpg"),
+        "image/jpg" to ("image" to "jpg"),
+        "image/png" to ("image" to "png"),
+        "image/x-png" to ("image" to "png"),
+        "image/webp" to ("image" to "webp"),
+        "image/gif" to ("gif" to "gif"),
+        "image/bmp" to ("image" to "bmp"),
+        "image/x-ms-bmp" to ("image" to "bmp"),
+        "image/heic" to ("image" to "heic"),
+        "image/heif" to ("image" to "heif"),
+        "image/avif" to ("image" to "avif"),
+        "video/mp4" to ("video" to "mp4"),
+        "video/quicktime" to ("video" to "mov"),
+        "video/x-quicktime" to ("video" to "mov"),
+        "video/webm" to ("video" to "webm"),
+        "video/3gpp" to ("video" to "3gp"),
+        "video/3gpp2" to ("video" to "3gp"),
+        "video/x-matroska" to ("video" to "mkv")
+    )
+
+    /** Nama tampilan file dari provider, atau segmen terakhir URI. */
+    private fun displayName(context: Context, uri: Uri): String? {
+        runCatching {
+            context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val name = cursor.getString(0)
+                    if (!name.isNullOrBlank()) return name
+                }
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/')
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Sniffing magic byte (16 byte pertama). Mengembalikan
+     * (kind, ekstensi) — ekstensi null untuk EBML, karena WebM
+     * dan MKV memakai magic yang sama dan hanya bisa dibedakan
+     * dari ekstensi/MIME. Magic adalah kebenaran dasar: bila ia
+     * ada dan bertentangan dengan MIME/ekstensi, magic yang menang.
+     */
+    private fun sniffMagic(header: ByteArray, len: Int): Pair<String, String?>? {
+        fun bytesAt(offset: Int, text: String): Boolean {
+            if (len < offset + text.length) return false
+            return text.indices.all {
+                header[offset + it] == text[it].code.toByte()
+            }
+        }
+        if (len >= 3 && header[0] == 0xFF.toByte() &&
+            header[1] == 0xD8.toByte() && header[2] == 0xFF.toByte()
+        ) return "image" to "jpg" // JPEG
+        if (len >= 8 && header[0] == 0x89.toByte() &&
+            header[1] == 0x50.toByte() && header[2] == 0x4E.toByte() &&
+            header[3] == 0x47.toByte()
+        ) return "image" to "png" // PNG
+        if (len >= 6 && bytesAt(0, "GIF8")) return "gif" to "gif"
+        if (len >= 12 && bytesAt(0, "RIFF") && bytesAt(8, "WEBP")) {
+            return "image" to "webp"
+        }
+        if (len >= 2 && header[0] == 0x42.toByte() &&
+            header[1] == 0x4D.toByte()
+        ) return "image" to "bmp" // "BM"
+        if (len >= 12 && bytesAt(4, "ftyp")) {
+            val brand = String(header, 8, 4, Charsets.US_ASCII)
+            return when (brand) {
+                "heic", "heix", "hevc", "hevx" -> "image" to "heic"
+                "mif1", "msf1" -> "image" to "heif"
+                "avif", "avis" -> "image" to "avif"
+                "isom", "iso2", "mp41", "mp42", "M4V ", "M4A ",
+                "dash", "avc1" -> "video" to "mp4"
+                "qt  " -> "video" to "mov"
+                "3gp4", "3gp5", "3gpp", "3gg6" -> "video" to "3gp"
+                else -> null
+            }
+        }
+        if (len >= 4 && header[0] == 0x1A.toByte() &&
+            header[1] == 0x45.toByte() && header[2] == 0xDF.toByte() &&
+            header[3] == 0xA3.toByte()
+        ) return "video" to null // EBML: WebM atau MKV
+        return null
+    }
+
     /**
      * Salin pilihan user ke internal storage. Blokir (panggil dari
      * Dispatchers.IO): baca dengan batas seperti impor akun — file
-     * raksasa ditolak sebelum memenuhi memori. Hanya gambar dan
-     * video; GIF dikenali dari mime image/gif. File lama dihapus
-     * hanya bila salinan baru berhasil. [filePrefix] memilih
-     * keluarga media (default wallpaper beranda).
+     * raksasa ditolak sebelum memenuhi memori. Jenis file
+     * ditentukan berlapis (v1.6.2): (a) MIME resolver bila ada,
+     * (b) ekstensi nama file (case-insensitive), (c) sniffing
+     * magic byte — MIME null/generik tidak lagi langsung ditolak.
+     * File lama dihapus hanya bila salinan baru berhasil.
+     * [filePrefix] memilih keluarga media (default wallpaper
+     * beranda).
      */
     fun saveCustom(
         context: Context,
         uri: Uri,
         filePrefix: String = FILE_PREFIX
     ): Result<CustomWallpaper> {
-        val mime = context.contentResolver.getType(uri) ?: return Result.failure(Unsupported())
-        val (kind, ext) = when {
-            mime == "image/gif" -> "gif" to "gif"
-            mime == "image/jpeg" -> "image" to "jpg"
-            mime == "image/png" -> "image" to "png"
-            mime == "image/webp" -> "image" to "webp"
-            mime == "video/mp4" -> "video" to "mp4"
-            mime == "video/quicktime" -> "video" to "mov"
-            mime == "video/webm" -> "video" to "webm"
-            mime == "video/3gpp" -> "video" to "3gp"
-            mime == "video/x-matroska" -> "video" to "mkv"
-            else -> return Result.failure(Unsupported())
-        }
-        val fileName = "$filePrefix.$ext"
+        val mime = context.contentResolver.getType(uri)
+            ?.lowercase()?.trim()
+        val mimeType = mime?.let { MIME_TO_TYPE[it] }
+        val name = displayName(context, uri)
+        val ext = name?.substringAfterLast('.', "")
+            ?.lowercase()?.takeIf { it.isNotEmpty() && it != name?.lowercase() }
+        val extType = ext?.let { EXT_TO_TYPE[it] }
         val tmp = File(context.filesDir, "$filePrefix.tmp")
         return runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                tmp.outputStream().use { out ->
-                    val buffer = ByteArray(8192)
-                    var total = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        total += n
-                        if (total > MAX_WALLPAPER_BYTES) throw TooBig()
-                        out.write(buffer, 0, n)
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw Unsupported()
+            input.use { stream ->
+                // Baca 16 byte pertama untuk sniffing, lalu salin
+                // semuanya (header + sisa) lewat SequenceInputStream
+                // supaya tidak ada byte yang hilang.
+                val header = ByteArray(16)
+                var headerLen = 0
+                while (headerLen < 16) {
+                    val n = stream.read(header, headerLen, 16 - headerLen)
+                    if (n < 0) break
+                    headerLen += n
+                }
+                val magic = sniffMagic(header, headerLen)
+                val (kind, fileExt) = when {
+                    magic != null -> magic.first to
+                        (magic.second ?: extType?.second ?: mimeType?.second ?: "webm")
+                    mimeType != null -> mimeType
+                    extType != null -> extType
+                    else -> {
+                        val reason = when {
+                            ext != null -> ".$ext"
+                            mime != null -> mime
+                            else -> null
+                        }
+                        throw Unsupported(reason)
                     }
                 }
-            } ?: throw Unsupported()
-            // Salinan baru utuh: hapus file lama, lalu pakai nama final.
-            deleteCustom(context, filePrefix)
-            if (!tmp.renameTo(File(context.filesDir, fileName))) throw Unsupported()
-            // Izin baca persisten tidak diperlukan lagi (sudah salinan),
-            // tapi lepaskan bila ada supaya tidak menumpuk.
-            runCatching {
-                context.contentResolver.releasePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
+                val fileName = "$filePrefix.$fileExt"
+                SequenceInputStream(
+                    ByteArrayInputStream(header, 0, headerLen), stream
+                ).use { all ->
+                    tmp.outputStream().use { out ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val n = all.read(buffer)
+                            if (n < 0) break
+                            total += n
+                            if (total > MAX_WALLPAPER_BYTES) throw TooBig()
+                            out.write(buffer, 0, n)
+                        }
+                        if (total == 0L) throw Unsupported()
+                    }
+                }
+                // Salinan baru utuh: hapus file lama, lalu pakai nama final.
+                deleteCustom(context, filePrefix)
+                if (!tmp.renameTo(File(context.filesDir, fileName))) {
+                    throw Unsupported()
+                }
+                // Izin baca persisten tidak diperlukan lagi (sudah salinan),
+                // tapi lepaskan bila ada supaya tidak menumpuk.
+                runCatching {
+                    context.contentResolver.releasePersistableUriPermission(
+                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                CustomWallpaper(kind, fileName)
             }
-            CustomWallpaper(kind, fileName)
         }.onFailure {
             tmp.delete()
             if (it !is TooBig && it !is Unsupported) return Result.failure(Unsupported())
@@ -146,8 +291,14 @@ object WallpaperStore {
     }
 
     fun deleteCustom(context: Context, filePrefix: String = FILE_PREFIX) {
+        // v1.6.2: JANGAN hapus file ".tmp" — saveCustom menulis
+        // salinan baru ke "$filePrefix.tmp" DULU, lalu memanggil
+        // deleteCustom untuk menghapus file lama SEBELUM rename.
+        // Tanpa pengecualian ini, tmp ikut terhapus dan rename
+        // selalu gagal (semua simpan media gagal walau MIME-nya
+        // valid — penyebab kedua di balik laporan user v1.6.1).
         context.filesDir.listFiles()
-            ?.filter { it.name.startsWith(filePrefix) }
+            ?.filter { it.name.startsWith(filePrefix) && !it.name.endsWith(".tmp") }
             ?.forEach { it.delete() }
     }
 

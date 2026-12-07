@@ -244,17 +244,21 @@ fun CustomizeScreen(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 4.dp)
                 )
-                BannerTextColor.entries.forEach { color ->
+                // v1.6.2: warna teks UTAMA (dulu warna teks banner)
+                // — nama akun, judul seksi, baris hitungan. Teks
+                // banner kini selalu putih dan tidak bisa diubah.
+                MainTextColor.entries.forEach { color ->
                     RadioRow(
                         label = when (color) {
-                            BannerTextColor.ACCENT -> s.settings.textColorAccent
-                            BannerTextColor.WHITE -> s.settings.textColorWhite
-                            BannerTextColor.SURFACE -> s.settings.textColorSurface
+                            MainTextColor.THEME -> s.settings.textColorSurface
+                            MainTextColor.ACCENT -> s.settings.textColorAccent
+                            MainTextColor.BLACK -> s.settings.textColorBlack
+                            MainTextColor.WHITE -> s.settings.textColorWhite
                         },
-                        selected = uiSettings.bannerTextColor == color,
+                        selected = uiSettings.mainTextColor == color,
                         onClick = {
                             onUiSettingsChange(
-                                uiSettings.copy(bannerTextColor = color)
+                                uiSettings.copy(mainTextColor = color)
                             )
                         }
                     )

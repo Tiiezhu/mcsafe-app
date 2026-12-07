@@ -108,8 +108,6 @@ fun AnimatedBanner(
     accounts: List<MuseAccount> = emptyList(),
     warmAccountIds: Set<String> = emptySet(),
     textFont: BannerTextFont = BannerTextFont.SANS,
-    bannerTextColor: BannerTextColor = BannerTextColor.WHITE,
-    accentColor: Color = Color.White,
     profileKind: String? = null,
     profileFile: String? = null,
     bannerBgKind: String? = null,
@@ -183,11 +181,10 @@ fun AnimatedBanner(
     }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val dateFormat = remember { SimpleDateFormat("EEEE, d MMM", Locale.getDefault()) }
-    val bannerText = when (bannerTextColor) {
-        BannerTextColor.ACCENT -> accentColor
-        BannerTextColor.WHITE -> Color.White
-        BannerTextColor.SURFACE -> MaterialTheme.colorScheme.onSurface
-    }
+    // v1.6.2: teks banner SELALU putih — terbaca di atas scrim /
+    // latar gelap maupun stage navy. Warna yang bisa diubah user
+    // kini warna teks UTAMA (MainTextColor), bukan banner.
+    val bannerText = Color.White
     // Hitungan dari data nyata yang sama dengan pill kartu:
     // hangat = Aktif; tidak hangat & tidak tidur = Idle (termasuk
     // sesi kedaluwarsa yang memang tidak hangat); tidur = Sleep.

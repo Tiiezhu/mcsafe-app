@@ -3,6 +3,39 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.2] - 2026-12-07
+
+### Fixed
+
+- Ganti latar banner dan ganti foto profil kini berfungsi untuk
+  file .jpg/.png biasa: deteksi jenis file di `saveCustom`
+  tidak lagi hanya mengandalkan MIME resolver. Jenis kini
+  ditentukan berlapis — MIME bila ada, ekstensi nama file
+  (case-insensitive), lalu sniffing magic byte (JPEG, PNG,
+  GIF, WebP, BMP, HEIC/HEIF, AVIF, MP4, MOV, WebM, 3GP,
+  MKV) — jadi MIME null, `image/jpg`, atau
+  `application/octet-stream` dari galeri/file manager tidak
+  lagi langsung ditolak. Berlaku untuk semua pemakaian
+  `saveCustom` (wallpaper beranda, foto profil banner, latar
+  banner, avatar Kantor) karena satu jalur simpan. Penyebab
+  kedua di fungsi yang sama juga diperbaiki: `deleteCustom`
+  ikut menghapus file sementara "$prefix.tmp" (namanya cocok
+  dengan prefix), sehingga rename salinan baru selalu gagal
+  walau MIME-nya valid — kini file `.tmp` dikecualikan. Batas
+  50 MB dan salinan ke filesDir tidak berubah. Toast gagal
+  kini menyebutkan alasannya bila diketahui (mis. ekstensi
+  yang tidak dikenali).
+- Warna teks kini mengubah warna teks UTAMA (nama akun di
+  kartu Grid/Daftar, judul seksi "Akun", baris hitungan
+  status), bukan lagi teks banner — teks banner kembali
+  selalu putih supaya terbaca di atas scrim/latar. Pilihan:
+  Ikuti tema (default), Ikuti aksen, Hitam, Putih. Hitam
+  dan Putih menyesuaikan tema supaya tidak pernah hilang:
+  hitam jadi abu terang di tema gelap, putih jadi abu gelap
+  di tema terang (putih murni di Terang / hitam murni di
+  Midnight akan membuat teks lenyap). Nilai lama yang
+  tersimpan ikut migrasi ("Tema" jadi "Ikuti tema").
+
 ## [1.6.1] - 2026-12-06
 
 ### Added

@@ -184,11 +184,15 @@ object UiPrefs {
         prefs(context).edit().putString(KEY_TEXT_FONT, id).apply()
     }
 
-    fun getBannerTextColor(context: Context): String =
-        prefs(context).getString(KEY_BANNER_TEXT_COLOR, BannerTextColor.WHITE.id)
-            ?: BannerTextColor.WHITE.id
+    // v1.6.2: warna teks UTAMA (dulu warna teks banner). String
+    // key "banner_text_color" SENGAJA dipertahankan supaya nilai
+    // yang tersimpan ikut migrasi lewat MainTextColor.fromId
+    // ("surface" -> THEME, "white"/"accent" tetap).
+    fun getMainTextColor(context: Context): String =
+        prefs(context).getString(KEY_BANNER_TEXT_COLOR, MainTextColor.THEME.id)
+            ?: MainTextColor.THEME.id
 
-    fun setBannerTextColor(context: Context, id: String) {
+    fun setMainTextColor(context: Context, id: String) {
         prefs(context).edit().putString(KEY_BANNER_TEXT_COLOR, id).apply()
     }
 

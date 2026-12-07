@@ -16,16 +16,38 @@ enum class BannerTextFont(val id: String, val family: FontFamily) {
     }
 }
 
-/** Warna teks banner (v1.6.1): ikuti aksen / putih / warna tema. */
-enum class BannerTextColor(val id: String) {
+/**
+ * Warna teks UTAMA beranda (v1.6.2). Dulu warna teks banner
+ * (v1.6.1, `BannerTextColor`) — salah sasaran: user mau mengubah
+ * warna teks utama (nama akun, judul seksi, baris hitungan),
+ * sementara teks banner selalu putih di atas scrim/latar.
+ * Migrasi nilai lama: "surface" (Tema v1.6.1) jadi THEME.
+ * Hitam/Putih adalah tinta yang menyesuaikan tema supaya tidak
+ * pernah hilang: hitam jadi abu terang di tema gelap, putih jadi
+ * abu gelap di tema terang — putih murni di Terang / hitam murni
+ * di Midnight akan membuat teks lenyap.
+ */
+enum class MainTextColor(val id: String) {
+    THEME("theme"),
     ACCENT("accent"),
-    WHITE("white"),
-    SURFACE("surface");
+    BLACK("black"),
+    WHITE("white");
 
     companion object {
-        fun fromId(id: String): BannerTextColor =
-            entries.firstOrNull { it.id == id } ?: WHITE
+        fun fromId(id: String): MainTextColor = when (id) {
+            "surface" -> THEME
+            else -> entries.firstOrNull { it.id == id } ?: THEME
+        }
     }
+
+    /** Warna jadi: [darkBackground] = latar skema sedang gelap. */
+    fun resolve(darkBackground: Boolean, accent: Color, onSurface: Color): Color =
+        when (this) {
+            THEME -> onSurface
+            ACCENT -> accent
+            BLACK -> if (darkBackground) Color(0xFFD8D8D8) else Color.Black
+            WHITE -> if (darkBackground) Color.White else Color(0xFF555555)
+        }
 }
 
 /**
@@ -153,7 +175,10 @@ data class UiSettings(
     val bannerBgKind: String? = null,
     val bannerBgFile: String? = null,
     val textFont: BannerTextFont = BannerTextFont.SANS,
-    val bannerTextColor: BannerTextColor = BannerTextColor.WHITE,
+    // v1.6.2: warna teks UTAMA beranda (dulu warna teks banner) —
+    // nama akun, judul seksi, baris hitungan. Teks banner kini
+    // selalu putih.
+    val mainTextColor: MainTextColor = MainTextColor.THEME,
     val officeFigureStyle: OfficeFigureStyle = OfficeFigureStyle.ROBOT,
     val officeAvatars: Map<String, CustomWallpaper> = emptyMap()
 )
