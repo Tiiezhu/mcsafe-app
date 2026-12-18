@@ -102,7 +102,16 @@ fun AboutScreen(
                         .heightIn(max = 480.dp)
                 ) {
                     Text(
-                        "1.7.1 (baru): Unduhan HTTPS kini benar-benar berjalan untuk tautan " +
+                        "1.7.2 (baru): Fallback pengunduh HTTPS dalam aplikasi saat " +
+                            "DownloadManager gagal di Android 15 / OEM ROM — file diunduh " +
+                            "langsung di latar belakang ke folder Downloads (streaming 64 KB, " +
+                            "batas 2 GB, nama unik tanpa menimpa, parsial dihapus bila gagal). " +
+                            "Redirect diikuti manual khusus HTTPS maks 5 hop; cookie sesi " +
+                            "hanya untuk muse.ai dan dicabut permanen saat redirect lintas host. " +
+                            "Jalur DownloadManager diperketat (normalisasi MIME + sanitasi " +
+                            "header), jalur blob:/data: kini punya fallback XMLHttpRequest, " +
+                            "dan toast gagal menampilkan kode diagnostik singkat tanpa URL/cookie.\n\n" +
+                            "1.7.1: Unduhan HTTPS kini benar-benar berjalan untuk tautan " +
                             "penyimpanan bertanda tangan dan situs HTTPS mana pun di WebView " +
                             "(masuk folder Downloads dengan notifikasi sistem, tanpa buka/instal " +
                             "otomatis; HTTP/cleartext tetap diblokir). Cookie sesi tetap HANYA " +

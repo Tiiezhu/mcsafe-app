@@ -41,7 +41,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 
 /**
@@ -54,11 +61,12 @@ import org.json.JSONObject
  * - Quota JS runs only on host muse.ai, discovers the
  *   fetchSubscriptionAction id dynamically, and has NO hardcoded
  *   fallback action id.
- * - Downloads (v1.7.1): https from any host triggered in the WebView
- *   goes to DownloadManager; blob:/data: use a single-use nonce-bound
- *   JS bridge (MCSafeDownloadBridge, 200 MB cap). Session cookies are
- *   read and attached ONLY when the host is exact muse.ai, never for
- *   any other host. Cleartext http stays blocked.
+ * - Downloads (v1.7.2): https from any host tries DownloadManager first
+ *   and falls back to an in-app HttpsURLConnection stream into Downloads
+ *   (manual https-only redirects <= 5 hops, 2 GB cap) if enqueue fails;
+ *   blob:/data: use MCSafeDownloadBridge (200 MB cap, fetch + XHR fallback).
+ *   Session cookies are read ONLY for exact muse.ai and stripped permanently
+ *   on any cross-host redirect. Cleartext http stays blocked.
  * - v1.0.6: all https navigations stay in the WebView (like the
  *   original app). The host allowlist (v1.0.0/v1.0.1) broke login:
  *   muse.ai's logged-out flow redirects to hosts outside the list,
@@ -106,10 +114,21 @@ class SafeWebViewManager {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val blobSessions = BlobSessionStore<BlobDownloadSink>()
     private val expiryLock = Any()
-    // Serializes sink-open + session-create so two parallel blob downloads
-    // cannot pick the same unique filename before either session exists.
+    // Serializes sink-open + session-create so parallel blob and fallback
+    // downloads cannot pick the same unique filename while IS_PENDING=1.
     private val blobStartLock = Any()
+    private val activeHttpsFileNames = HashSet<String>()
     private val sessionExpiryRunnables = HashMap<String, Runnable>()
+    private val downloadExecutor = ThreadPoolExecutor(
+        3,
+        3,
+        60L,
+        TimeUnit.SECONDS,
+        LinkedBlockingQueue<Runnable>(16),
+        ThreadFactory { runnable ->
+            Thread(runnable, "mcsafe-dl").apply { isDaemon = true }
+        }
+    ).apply { allowCoreThreadTimeOut(true) }
 
     private fun showToast(context: Context, message: String, duration: Int = Toast.LENGTH_SHORT) {
         val appCtx = context.applicationContext
@@ -117,6 +136,15 @@ class SafeWebViewManager {
             Toast.makeText(appCtx, message, duration).show()
         }
     }
+
+    private fun showDownloadFailed(context: Context, code: String) {
+        val appCtx = context.applicationContext
+        showToast(appCtx, "${stringsFor(appCtx).toasts.toastDownloadFailed} ($code)")
+    }
+
+    private fun isActiveDownloadFileName(candidate: String): Boolean =
+        blobSessions.hasActiveFileName(candidate) ||
+            activeHttpsFileNames.contains(candidate.lowercase(Locale.ROOT))
 
     fun setAccountEventCallbacks(
         accountId: String,
@@ -446,6 +474,7 @@ class SafeWebViewManager {
         when (DownloadLogic.decideDownloadRoute(uri.scheme)) {
             DownloadRoute.HTTPS_MANAGER -> enqueueHttpsDownload(
                 context = context,
+                webView = webView,
                 profileId = profileId,
                 uri = uri,
                 url = url,
@@ -469,6 +498,7 @@ class SafeWebViewManager {
 
     private fun enqueueHttpsDownload(
         context: Context,
+        webView: WebView,
         profileId: String,
         uri: Uri,
         url: String,
@@ -476,46 +506,298 @@ class SafeWebViewManager {
         contentDisposition: String?,
         mimeType: String?
     ) {
-        runCatching {
-            val guessed = runCatching { URLUtil.guessFileName(url, contentDisposition, mimeType) }
-                .getOrNull()
-            val fileName = DownloadLogic.resolveDownloadFileName(
-                url = url,
-                contentDisposition = contentDisposition,
-                mimeType = mimeType,
-                guessedFallback = guessed,
-                platformMimeExt = { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
-            )
-            // Cookie is read and attached ONLY when downloading over https from
-            // exact muse.ai. For any other host, getCookie is NEVER called and
-            // no Cookie header is added.
-            val attachCookie = DownloadLogic.shouldAttachDownloadCookie(uri.scheme, uri.host)
-            val cookie = if (attachCookie) {
-                if (isMultiProfileSupported) {
-                    runCatching { ProfileStore.getInstance().getProfile(profileId) }
-                        .getOrNull()?.cookieManager?.getCookie(url)
-                } else {
-                    CookieManager.getInstance().getCookie(url)
-                }
+        val appCtx = context.applicationContext
+        val cleanMime = DownloadLogic.normalizeMimeType(mimeType)
+        val guessed = runCatching { URLUtil.guessFileName(url, contentDisposition, cleanMime) }
+            .getOrNull()
+        val fileName = DownloadLogic.resolveDownloadFileName(
+            url = url,
+            contentDisposition = contentDisposition,
+            mimeType = cleanMime,
+            guessedFallback = guessed,
+            platformMimeExt = { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+        )
+        // Read WebView UA on the calling thread; never touch WebView from background threads.
+        val rawUa = userAgent?.takeIf { it.isNotBlank() }
+            ?: runCatching { webView.settings.userAgentString }.getOrNull()
+        val cleanUa = DownloadLogic.sanitizeHeaderValue(rawUa)
+
+        // Cookie is read and attached ONLY for https on exact muse.ai; getCookie is never called otherwise.
+        val attachCookie = DownloadLogic.shouldAttachDownloadCookie(uri.scheme, uri.host)
+        val rawCookie = if (attachCookie) {
+            if (isMultiProfileSupported) {
+                runCatching { ProfileStore.getInstance().getProfile(profileId) }
+                    .getOrNull()?.cookieManager?.getCookie(url)
             } else {
-                null
+                CookieManager.getInstance().getCookie(url)
             }
+        } else {
+            null
+        }
+        val cleanCookie = if (attachCookie) DownloadLogic.sanitizeHeaderValue(rawCookie) else null
+
+        val dmResult = runCatching {
+            val manager = appCtx.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                ?: throw IllegalStateException("DownloadManager unavailable")
             val request = DownloadManager.Request(uri).apply {
-                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
-                if (attachCookie && !cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
-                if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
+                if (cleanMime != null) setMimeType(cleanMime)
+                if (attachCookie && cleanCookie != null) addRequestHeader("Cookie", cleanCookie)
+                if (cleanUa != null) addRequestHeader("User-Agent", cleanUa)
                 setTitle(fileName)
-                setDescription(stringsFor(context).notifications.downloadDescription)
+                setDescription(stringsFor(appCtx).notifications.downloadDescription)
                 setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
             }
-            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
-            showToast(context, stringsFor(context).toasts.toastDownloading.replace("{n}", fileName))
-        }.onFailure {
-            showToast(context, stringsFor(context).toasts.toastDownloadFailed)
+        }
+        if (dmResult.isSuccess) {
+            showToast(appCtx, stringsFor(appCtx).toasts.toastDownloading.replace("{n}", fileName))
+            return
+        }
+
+        // OEM DownloadManager/DownloadProvider can reject enqueue or external public dir;
+        // stream directly into Downloads on a daemon thread using applicationContext.
+        val dmErr = dmResult.exceptionOrNull()
+        val fallbackStarted = runCatching {
+            downloadExecutor.execute {
+                runInAppHttpsDownload(
+                    appCtx = appCtx,
+                    initialUrl = url,
+                    initialFileName = fileName,
+                    initialMime = cleanMime,
+                    initialCookie = cleanCookie,
+                    initialCookieAttached = attachCookie && cleanCookie != null,
+                    userAgent = cleanUa
+                )
+            }
+        }.isSuccess
+        if (!fallbackStarted) {
+            showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("DM", dmErr))
+        }
+    }
+
+    private fun runInAppHttpsDownload(
+        appCtx: Context,
+        initialUrl: String,
+        initialFileName: String,
+        initialMime: String?,
+        initialCookie: String?,
+        initialCookieAttached: Boolean,
+        userAgent: String?
+    ) {
+        showToast(appCtx, stringsFor(appCtx).toasts.toastDownloading.replace("{n}", initialFileName))
+        var currentUrl = initialUrl
+        var hopCount = 0
+        var cookieAttached = initialCookieAttached
+        var activeConn: HttpURLConnection? = null
+        try {
+            while (true) {
+                val parsedUrl = try {
+                    URL(currentUrl)
+                } catch (e: Exception) {
+                    showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("NET", e))
+                    return
+                }
+                val scheme = parsedUrl.protocol.lowercase(Locale.ROOT)
+                if (scheme == "http") {
+                    showDownloadFailed(appCtx, "REDIRECT-HTTP")
+                    return
+                }
+                if (scheme != "https" || parsedUrl.host.isNullOrBlank()) {
+                    showDownloadFailed(appCtx, "REDIRECT-SCHEME")
+                    return
+                }
+
+                val isCurrentMuse = DownloadLogic.isMuseHost(parsedUrl.host) &&
+                    parsedUrl.userInfo == null &&
+                    parsedUrl.authority?.contains('\\') != true
+                val conn = try {
+                    parsedUrl.openConnection() as? HttpsURLConnection
+                } catch (e: Exception) {
+                    showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("NET", e))
+                    return
+                }
+                if (conn == null) {
+                    showDownloadFailed(appCtx, "REDIRECT-HTTP")
+                    return
+                }
+                activeConn = conn
+                conn.instanceFollowRedirects = false
+                conn.requestMethod = "GET"
+                conn.connectTimeout = DownloadLogic.CONNECT_TIMEOUT_MS
+                conn.readTimeout = DownloadLogic.READ_TIMEOUT_MS
+                conn.useCaches = false
+                conn.setRequestProperty("Accept", "*/*")
+                // Request identity so Content-Length reflects written bytes without hidden decompression.
+                conn.setRequestProperty("Accept-Encoding", "identity")
+                if (userAgent != null) conn.setRequestProperty("User-Agent", userAgent)
+                if (cookieAttached && isCurrentMuse && initialCookie != null) {
+                    conn.setRequestProperty("Cookie", initialCookie)
+                }
+                if (isCurrentMuse) {
+                    conn.setRequestProperty("Referer", "https://muse.ai/")
+                }
+
+                val status = try {
+                    conn.responseCode
+                } catch (e: Exception) {
+                    showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("NET", e))
+                    return
+                }
+
+                if (DownloadLogic.isRedirectStatus(status)) {
+                    val location = conn.getHeaderField("Location")
+                    runCatching { conn.disconnect() }
+                    activeConn = null
+                    when (
+                        val decision = DownloadLogic.decideRedirect(
+                            currentUrl = currentUrl,
+                            statusCode = status,
+                            location = location,
+                            hopCount = hopCount,
+                            cookieAttached = cookieAttached
+                        )
+                    ) {
+                        is RedirectDecision.Fail -> {
+                            showDownloadFailed(appCtx, decision.code)
+                            return
+                        }
+                        is RedirectDecision.Follow -> {
+                            currentUrl = decision.targetUrl
+                            hopCount = decision.nextHopCount
+                            cookieAttached = decision.cookieAttached
+                        }
+                    }
+                    continue
+                }
+
+                if (status !in 200..299) {
+                    showDownloadFailed(appCtx, DownloadLogic.diagnosticHttpCode(status))
+                    return
+                }
+
+                val contentLength = conn.contentLengthLong
+                if (contentLength > DownloadLogic.MAX_HTTPS_BYTES) {
+                    showDownloadFailed(appCtx, "TOO-LARGE")
+                    return
+                }
+
+                val respMime = DownloadLogic.normalizeMimeType(conn.contentType)
+                val effectiveMime = (
+                    if (initialMime == null || initialMime == "application/octet-stream") {
+                        respMime ?: initialMime
+                    } else {
+                        initialMime
+                    }
+                ).orEmpty()
+                val respCd = conn.getHeaderField("Content-Disposition")
+                val respCdName = DownloadLogic.parseContentDispositionFilename(respCd)
+                val desiredName = if (!respCdName.isNullOrBlank()) {
+                    DownloadLogic.resolveDownloadFileName(
+                        url = currentUrl,
+                        contentDisposition = respCd,
+                        mimeType = effectiveMime,
+                        guessedFallback = initialFileName,
+                        platformMimeExt = { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+                    )
+                } else {
+                    DownloadLogic.sanitizeFileName(
+                        rawName = initialFileName,
+                        mimeType = effectiveMime,
+                        platformMimeExt = { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+                    )
+                }
+
+                val (sink, uniqueName) = try {
+                    synchronized(blobStartLock) {
+                        val opened = openBlobDownloadSink(appCtx, desiredName, effectiveMime)
+                        activeHttpsFileNames.add(opened.second.lowercase(Locale.ROOT))
+                        opened
+                    }
+                } catch (e: Exception) {
+                    showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("SINK", e))
+                    return
+                }
+
+                var completed = false
+                try {
+                    val rawInput = try {
+                        conn.inputStream
+                    } catch (e: Exception) {
+                        showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("NET", e))
+                        return
+                    }
+                    // Identity was requested, but some servers gzip anyway;
+                    // store the decoded bytes, not the wire encoding.
+                    val isGzip = conn.contentEncoding?.contains("gzip", ignoreCase = true) == true
+                    val input = if (isGzip) {
+                        try {
+                            java.util.zip.GZIPInputStream(rawInput)
+                        } catch (e: Exception) {
+                            runCatching { rawInput.close() }
+                            showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("NET", e))
+                            return
+                        }
+                    } else {
+                        rawInput
+                    }
+                    var totalBytes = 0L
+                    input.use { stream ->
+                        val buffer = ByteArray(DownloadLogic.STREAM_BUFFER_BYTES)
+                        while (true) {
+                            val read = try {
+                                stream.read(buffer)
+                            } catch (e: Exception) {
+                                showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("NET", e))
+                                return
+                            }
+                            if (read < 0) break
+                            if (read == 0) continue
+                            totalBytes += read.toLong()
+                            if (totalBytes > DownloadLogic.MAX_HTTPS_BYTES) {
+                                showDownloadFailed(appCtx, "TOO-LARGE")
+                                return
+                            }
+                            val writeErr = sink.write(buffer, 0, read)
+                            if (writeErr != null) {
+                                showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("SINK", writeErr))
+                                return
+                            }
+                        }
+                    }
+                    // A short read against a known length means a truncated
+                    // file; never present it as a completed download.
+                    if (!isGzip && contentLength >= 0 && totalBytes != contentLength) {
+                        showDownloadFailed(
+                            appCtx,
+                            DownloadLogic.diagnosticCode("NET", IOException("truncated"))
+                        )
+                        return
+                    }
+                    val completeErr = sink.complete()
+                    if (completeErr != null) {
+                        showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("SINK", completeErr))
+                        return
+                    }
+                    completed = true
+                    showToast(
+                        appCtx,
+                        stringsFor(appCtx).toasts.toastDownloadDone.replace("{n}", uniqueName)
+                    )
+                } finally {
+                    if (!completed) sink.abort()
+                    synchronized(blobStartLock) {
+                        activeHttpsFileNames.remove(uniqueName.lowercase(Locale.ROOT))
+                    }
+                }
+                return
+            }
+        } catch (e: Exception) {
+            showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("NET", e))
+        } finally {
+            runCatching { activeConn?.disconnect() }
         }
     }
 
@@ -576,7 +858,7 @@ class SafeWebViewManager {
                     }
                 }
             }
-        }.onFailure {
+        }.onFailure { err ->
             // Never leak a pending MediaStore row / partial file if start-up
             // failed after the sink was opened.
             val nonce = startedNonce
@@ -586,7 +868,7 @@ class SafeWebViewManager {
             } else {
                 openedSink?.abort()
             }
-            showToast(appCtx, stringsFor(appCtx).toasts.toastDownloadFailed)
+            showDownloadFailed(appCtx, DownloadLogic.diagnosticCode("BLOB-SINK", err))
         }
     }
 
@@ -598,7 +880,7 @@ class SafeWebViewManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
             val uniqueName = DownloadLogic.ensureUniqueFileName(desiredName) { candidate ->
-                blobSessions.hasActiveFileName(candidate) || mediaStoreDownloadExists(resolver, candidate)
+                isActiveDownloadFileName(candidate) || mediaStoreDownloadExists(resolver, candidate)
             }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueName)
@@ -638,7 +920,7 @@ class SafeWebViewManager {
             throw IOException("Cannot create download directory")
         }
         val uniqueName = DownloadLogic.ensureUniqueFileName(desiredName) { candidate ->
-            blobSessions.hasActiveFileName(candidate) || File(dir, candidate).exists()
+            isActiveDownloadFileName(candidate) || File(dir, candidate).exists()
         }
         val target = File(dir, uniqueName)
         val out = FileOutputStream(target)
@@ -664,7 +946,7 @@ class SafeWebViewManager {
             val expired = blobSessions.abortByNonce(nonce)
             if (expired != null) {
                 expired.handle.abort()
-                showToast(context, stringsFor(context).toasts.toastDownloadFailed)
+                showDownloadFailed(context, "EXPIRED")
             }
         }
         synchronized(expiryLock) {
@@ -685,7 +967,7 @@ class SafeWebViewManager {
         expired.forEach { session ->
             cancelSessionExpiry(session.nonce)
             session.handle.abort()
-            showToast(context, stringsFor(context).toasts.toastDownloadFailed)
+            showDownloadFailed(context, "EXPIRED")
         }
     }
 
@@ -721,11 +1003,15 @@ class SafeWebViewManager {
                 }
                 return btoa(parts.join(''));
               }
-              fetch(url).then(function(res) {
-                if (!res || !res.ok) throw new Error('fetch_failed');
-                return res.arrayBuffer();
-              }).then(function(buf) {
-                if (buf.byteLength > ${200L * 1024L * 1024L}) {
+              function reportFail(code) {
+                try {
+                  if (bridge.failWithCode) bridge.failWithCode(nonce, code);
+                  else bridge.fail(nonce);
+                } catch (e) {}
+              }
+              function processBuffer(buf) {
+                if (!buf) { reportFail('BLOB-FETCH'); return; }
+                if (buf.byteLength > ${DownloadLogic.MAX_BLOB_BYTES}) {
                   try { bridge.failTooLarge(nonce); } catch (e) {}
                   return;
                 }
@@ -738,9 +1024,47 @@ class SafeWebViewManager {
                   seq++;
                 }
                 bridge.finish(nonce);
-              }).catch(function() {
-                try { bridge.fail(nonce); } catch (e) {}
-              });
+              }
+              function tryXhr() {
+                try {
+                  var xhr = new XMLHttpRequest();
+                  xhr.open('GET', url, true);
+                  xhr.responseType = 'arraybuffer';
+                  xhr.onload = function() {
+                    if ((xhr.status === 200 || xhr.status === 0) && xhr.response) {
+                      try {
+                        processBuffer(xhr.response);
+                      } catch (e) {
+                        reportFail('BLOB-PROC');
+                      }
+                    } else {
+                      reportFail('BLOB-FETCH');
+                    }
+                  };
+                  xhr.onerror = function() { reportFail('BLOB-FETCH'); };
+                  xhr.onabort = function() { reportFail('BLOB-FETCH'); };
+                  xhr.ontimeout = function() { reportFail('BLOB-FETCH'); };
+                  xhr.send();
+                } catch (e) {
+                  reportFail('BLOB-FETCH');
+                }
+              }
+              if (typeof fetch === 'function') {
+                fetch(url).then(function(res) {
+                  if (!res || !res.ok) throw new Error('fetch_failed');
+                  return res.arrayBuffer();
+                }).then(function(buf) {
+                  try {
+                    processBuffer(buf);
+                  } catch (e) {
+                    reportFail('BLOB-PROC');
+                  }
+                }).catch(function() {
+                  tryXhr();
+                });
+              } else {
+                tryXhr();
+              }
             })();
         """.trimIndent()
     }
@@ -1043,8 +1367,8 @@ class SafeWebViewManager {
     }
 
     private interface BlobDownloadSink {
-        fun write(bytes: ByteArray): Boolean
-        fun complete(): Boolean
+        fun write(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size): Exception?
+        fun complete(): Exception?
         fun abort()
     }
 
@@ -1056,19 +1380,19 @@ class SafeWebViewManager {
         private var closed = false
 
         @Synchronized
-        override fun write(bytes: ByteArray): Boolean {
-            if (closed) return false
+        override fun write(bytes: ByteArray, offset: Int, length: Int): Exception? {
+            if (closed) return IOException("Sink closed")
             return try {
-                output.write(bytes)
-                true
-            } catch (_: IOException) {
-                false
+                output.write(bytes, offset, length)
+                null
+            } catch (e: Exception) {
+                e
             }
         }
 
         @Synchronized
-        override fun complete(): Boolean {
-            if (closed) return false
+        override fun complete(): Exception? {
+            if (closed) return IOException("Sink closed")
             closed = true
             return try {
                 output.flush()
@@ -1079,10 +1403,10 @@ class SafeWebViewManager {
                     }
                     resolver.update(uri, values, null, null)
                 }
-                true
-            } catch (_: Exception) {
+                null
+            } catch (e: Exception) {
                 runCatching { resolver.delete(uri, null, null) }
-                false
+                e
             }
         }
 
@@ -1102,27 +1426,27 @@ class SafeWebViewManager {
         private var closed = false
 
         @Synchronized
-        override fun write(bytes: ByteArray): Boolean {
-            if (closed) return false
+        override fun write(bytes: ByteArray, offset: Int, length: Int): Exception? {
+            if (closed) return IOException("Sink closed")
             return try {
-                output.write(bytes)
-                true
-            } catch (_: IOException) {
-                false
+                output.write(bytes, offset, length)
+                null
+            } catch (e: Exception) {
+                e
             }
         }
 
         @Synchronized
-        override fun complete(): Boolean {
-            if (closed) return false
+        override fun complete(): Exception? {
+            if (closed) return IOException("Sink closed")
             closed = true
             return try {
                 output.flush()
                 output.close()
-                true
-            } catch (_: Exception) {
+                null
+            } catch (e: Exception) {
                 runCatching { file.delete() }
-                false
+                e
             }
         }
 
@@ -1148,13 +1472,13 @@ class SafeWebViewManager {
             return when (val decision = blobSessions.onChunk(accountId, nonce, seq, base64)) {
                 is ChunkDecision.Ignore -> false
                 is ChunkDecision.Accept -> {
-                    val written = decision.session.handle.write(decision.bytes)
-                    if (!written) {
+                    val writeErr = decision.session.handle.write(decision.bytes)
+                    if (writeErr != null) {
                         blobSessions.abortByNonce(decision.session.nonce)
                         cancelSessionExpiry(decision.session.nonce)
                         decision.session.handle.abort()
                         appContext?.let { ctx ->
-                            showToast(ctx, stringsFor(ctx).toasts.toastDownloadFailed)
+                            showDownloadFailed(ctx, DownloadLogic.diagnosticCode("BLOB-SINK", writeErr))
                         }
                         false
                     } else {
@@ -1165,12 +1489,11 @@ class SafeWebViewManager {
                     cancelSessionExpiry(decision.session.nonce)
                     decision.session.handle.abort()
                     appContext?.let { ctx ->
-                        val msg = if (decision.reason == AbortReason.TOTAL_TOO_LARGE) {
-                            stringsFor(ctx).toasts.toastDownloadTooLarge
+                        if (decision.reason == AbortReason.TOTAL_TOO_LARGE) {
+                            showToast(ctx, stringsFor(ctx).toasts.toastDownloadTooLarge)
                         } else {
-                            stringsFor(ctx).toasts.toastDownloadFailed
+                            showDownloadFailed(ctx, DownloadLogic.diagnosticAbortCode(decision.reason))
                         }
-                        showToast(ctx, msg)
                     }
                     false
                 }
@@ -1185,20 +1508,22 @@ class SafeWebViewManager {
                     cancelSessionExpiry(decision.session.nonce)
                     decision.session.handle.abort()
                     appContext?.let { ctx ->
-                        showToast(ctx, stringsFor(ctx).toasts.toastDownloadFailed)
+                        showDownloadFailed(ctx, DownloadLogic.diagnosticAbortCode(decision.reason))
                     }
                 }
                 is FinishDecision.Complete -> {
                     cancelSessionExpiry(decision.session.nonce)
-                    val ok = decision.session.handle.complete()
+                    val completeErr = decision.session.handle.complete()
                     appContext?.let { ctx ->
-                        val msg = if (ok) {
-                            stringsFor(ctx).toasts.toastDownloadDone
-                                .replace("{n}", decision.session.fileName)
+                        if (completeErr == null) {
+                            showToast(
+                                ctx,
+                                stringsFor(ctx).toasts.toastDownloadDone
+                                    .replace("{n}", decision.session.fileName)
+                            )
                         } else {
-                            stringsFor(ctx).toasts.toastDownloadFailed
+                            showDownloadFailed(ctx, DownloadLogic.diagnosticCode("BLOB-SINK", completeErr))
                         }
-                        showToast(ctx, msg)
                     }
                 }
             }
@@ -1216,11 +1541,17 @@ class SafeWebViewManager {
 
         @JavascriptInterface
         fun fail(nonce: String?) {
+            failWithCode(nonce, "BLOB")
+        }
+
+        @JavascriptInterface
+        fun failWithCode(nonce: String?, code: String?) {
             val session = blobSessions.onFail(accountId, nonce) ?: return
             cancelSessionExpiry(session.nonce)
             session.handle.abort()
+            val safeCode = DownloadLogic.sanitizeJsErrorCode(code)
             appContext?.let { ctx ->
-                showToast(ctx, stringsFor(ctx).toasts.toastDownloadFailed)
+                showDownloadFailed(ctx, safeCode)
             }
         }
     }

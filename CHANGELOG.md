@@ -3,6 +3,53 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.2] - 2026-12-18
+
+### Added
+
+- Fallback pengunduh HTTPS dalam aplikasi (`HttpsURLConnection` di thread
+  daemon latar menggunakan `applicationContext`) saat Android
+  `DownloadManager` melempar pengecualian atau tidak tersedia di perangkat
+  (mis. Android 15 / OEM ROM): menulis streaming (buffer 64 KB, batas 2 GB,
+  timeout connect 15 dtk / read 60 dtk) ke sink `Downloads` yang sama dengan
+  jalur `blob:` (`MediaStore.Downloads` `IS_PENDING` API 29+, fallback API
+  26–28) dengan nama unik tanpa menimpa dan pembersihan parsial otomatis
+  bila gagal.
+- Penanganan redirect manual (`instanceFollowRedirects = false`) untuk
+  301/302/303/307/308 maks 5 hop, HTTPS-only di setiap hop (`http://` gagal
+  `REDIRECT-HTTP`, batas hop gagal `REDIRECT-LIMIT`, `Location` kosong/tidak
+  valid gagal `REDIRECT-LOCATION`), serta `Referer: https://muse.ai/` hanya
+  untuk request ke `muse.ai`.
+- Kode diagnostik ringkas tanpa URL/host/nama file/cookie pada semua toast
+  gagal unduhan (mis. `HTTP-403`, `REDIRECT-HTTP`, `REDIRECT-LIMIT`,
+  `NET:SocketTimeoutException`, `SINK:IOException`, `BLOB-FETCH`,
+  `BLOB-SINK`, `TOO-LARGE`, `EXPIRED`, `SEQ`, `B64`, dan `DM:<kelas>` hanya
+  bila fallback tidak bisa dimulai).
+- Fungsi murni baru di `DownloadLogic.kt` (nol import Android):
+  `sanitizeHeaderValue`, validasi ketat RFC token/token di
+  `normalizeMimeType`, `isRedirectStatus`, `nextCookieAttached`,
+  `decideRedirect`, `sanitizeJsErrorCode`, dan pembentuk kode diagnostik.
+
+### Changed
+
+- Jalur `DownloadManager` kini menormalisasi MIME sebelum `setMimeType`
+  (MIME kosong/tidak valid tidak dipasang) dan mensanitasi karakter
+  CR/LF/kontrol dari header `Cookie` dan `User-Agent` sebelum
+  `addRequestHeader`.
+- Jalur unduhan `blob:`/`data:` (`buildBlobDownloadJs`) kini otomatis
+  mencoba fallback `XMLHttpRequest` (`responseType = 'arraybuffer'`,
+  menerima status `200`/`0`) bila `fetch(url)` gagal; bila keduanya gagal,
+  bridge melaporkan kode `BLOB-FETCH` (divalidasi whitelist
+  `[A-Z0-9-]{1,24}` di native melalui `failWithCode`).
+
+### Security
+
+- Cookie sesi tetap HANYA dibaca dan dikirim ke host persis `muse.ai` dan
+  dicabut permanen saat redirect keluar dari `muse.ai` (tidak pernah
+  dikirim ulang walau hop berikutnya kembali ke `muse.ai`). `http://`,
+  cleartext traffic, dan mixed content tetap diblokir; nol logging URL atau
+  cookie; nol dependensi atau izin baru.
+
 ## [1.7.1] - 2026-12-18
 
 ### Added

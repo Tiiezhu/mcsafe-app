@@ -3,7 +3,7 @@
 MCSafe App (`com.mca.app`) is a multi-account WebView container for
 [muse.ai](https://muse.ai), written in Kotlin + Jetpack Compose.
 
-> **Version:** `1.7.1-safe` (`versionCode 29`)
+> **Version:** `1.7.2-safe` (`versionCode 30`)
 >
 > **No 100% safety guarantee.** What this repo guarantees is
 > **transparency**: the full source is auditable, builds are
@@ -54,21 +54,33 @@ MCSafe App (`com.mca.app`) is a multi-account WebView container for
 
 ## Downloads
 
-- **HTTPS downloads from any host** — links and signed storage
+- **HTTPS downloads with in-app fallback** — links and signed storage
   URLs triggered in the WebView are queued to Android's
-  `DownloadManager` into the public `Downloads` folder with a
-  visible system notification. `http://`, cleartext traffic, and
-  mixed content remain blocked, and files are never auto-opened
-  or auto-installed.
-- **Strict cookie isolation** — session cookies are read and
-  attached **only** when the download host is exact `muse.ai`.
-  For any other host, `getCookie` is never called and no `Cookie`
-  header is sent.
+  `DownloadManager` first (sanitized headers, validated MIME) into the
+  public `Downloads` folder. If `DownloadManager` is unavailable or
+  rejects the request (common on Android 15 / OEM ROMs), the app
+  automatically streams the file in-app over `HttpsURLConnection` on a
+  background daemon thread into the same `Downloads` sink
+  (`MediaStore.Downloads` `IS_PENDING` on API 29+, fallback on API
+  26–28, 2 GB cap, unique non-overwriting filenames, partial cleanup on
+  failure). `http://`, cleartext traffic, and mixed content remain
+  blocked, and files are never auto-opened or auto-installed.
+- **Manual HTTPS-only redirects & strict cookie isolation** — redirects
+  (301/302/303/307/308) in the in-app downloader are followed manually
+  up to 5 hops with every hop required to be HTTPS. Session cookies are
+  read and attached **only** when the initial host is exact `muse.ai`,
+  never fetched for other hosts, and permanently stripped on any
+  cross-host redirect (never re-attached even if a later hop returns to
+  `muse.ai`).
 - **`blob:` and `data:` attachments** — downloaded through a
   single-use, 32-byte `SecureRandom` nonce-bound JS bridge
-  (`MCSafeDownloadBridge`) capped at 200 MB with sanitized,
-  unique filenames (no silent overwrite) and automatic partial
-  cleanup on failure or expiry.
+  (`MCSafeDownloadBridge`) with automatic `XMLHttpRequest` fallback if
+  `fetch()` fails, capped at 200 MB with sanitized, unique filenames
+  and automatic partial cleanup on failure or expiry.
+- **Leak-free diagnostic codes** — failed download toasts include a
+  short diagnostic code (such as `HTTP-403`, `REDIRECT-HTTP`,
+  `NET:SocketTimeoutException`, `SINK:IOException`, or `BLOB-FETCH`)
+  without ever including URLs, hosts, filenames, or cookies.
 - **Trade-off** — like a standard browser, any HTTPS site opened
   in the WebView can initiate a download that shows a system
   notification; it cannot open or install the file automatically,

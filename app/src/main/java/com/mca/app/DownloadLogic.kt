@@ -1,6 +1,7 @@
 package com.mca.app
 
 import java.io.ByteArrayOutputStream
+import java.net.URL
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
@@ -52,6 +53,17 @@ sealed class FinishDecision<out T> {
     data class Abort<T>(val session: BlobDownloadSession<T>, val reason: AbortReason) : FinishDecision<T>()
 }
 
+sealed class RedirectDecision {
+    data class Follow(
+        val targetUrl: String,
+        val targetHost: String,
+        val nextHopCount: Int,
+        val cookieAttached: Boolean
+    ) : RedirectDecision()
+
+    data class Fail(val code: String) : RedirectDecision()
+}
+
 /**
  * Pure download and navigation security logic (zero Android imports) so it can
  * be unit-tested directly with kotlinc and shared without duplication by
@@ -60,6 +72,11 @@ sealed class FinishDecision<out T> {
 object DownloadLogic {
     const val MUSE_HOST = "muse.ai"
     const val MAX_BLOB_BYTES = 200L * 1024L * 1024L
+    const val MAX_HTTPS_BYTES = 2L * 1024L * 1024L * 1024L
+    const val MAX_REDIRECTS = 5
+    const val CONNECT_TIMEOUT_MS = 15_000
+    const val READ_TIMEOUT_MS = 60_000
+    const val STREAM_BUFFER_BYTES = 64 * 1024
     const val MAX_CHUNK_DECODED_BYTES = 512 * 1024
     const val JS_RAW_CHUNK_BYTES = 384 * 1024
     const val SESSION_TTL_MS = 5L * 60L * 1000L
@@ -71,6 +88,11 @@ object DownloadLogic {
 
     private val ILLEGAL_FILENAME_CHARS: Set<Char> = setOf('<', '>', ':', '"', '|', '?', '*')
     private val EXTENSION_REGEX = Regex("^[a-zA-Z0-9]{1,10}$")
+    private val MIME_TYPE_REGEX = Regex("^[a-z0-9][a-z0-9!#\$&^_.+-]*/[a-z0-9][a-z0-9!#\$&^_.+-]*\$")
+    private val JS_ERROR_CODE_REGEX = Regex("^[A-Z0-9-]{1,24}$")
+    private val STAGE_CLEAN_REGEX = Regex("[^A-Z0-9-]")
+    private val CLASS_CLEAN_REGEX = Regex("[^A-Za-z0-9]")
+    private val SCHEME_PREFIX_REGEX = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):")
     private val HEX_CHARS = "0123456789abcdef".toCharArray()
     private val secureRandom = SecureRandom()
 
@@ -111,6 +133,109 @@ object DownloadLogic {
     /** Session cookies may ONLY be read/attached for https downloads on exact muse.ai. */
     fun shouldAttachDownloadCookie(scheme: String?, host: String?): Boolean {
         return scheme?.lowercase(Locale.ROOT) == "https" && isMuseHost(host)
+    }
+
+    /** Strips CR/LF, control, and non-ASCII chars to prevent HTTP header injection/rejection. */
+    fun sanitizeHeaderValue(value: String?): String? {
+        if (value.isNullOrEmpty()) return null
+        val sb = StringBuilder(value.length)
+        for (c in value) {
+            if (c.code < 0x20 || c.code > 0x7E) continue
+            sb.append(c)
+        }
+        return sb.toString().trim().takeIf { it.isNotEmpty() }
+    }
+
+    fun isRedirectStatus(statusCode: Int): Boolean =
+        statusCode == 301 || statusCode == 302 || statusCode == 303 ||
+            statusCode == 307 || statusCode == 308
+
+    /** Once cookies are stripped on a cross-host hop, they stay stripped even if redirected back. */
+    fun nextCookieAttached(prevAttached: Boolean, nextHost: String?): Boolean =
+        prevAttached && isMuseHost(nextHost)
+
+    fun decideRedirect(
+        currentUrl: String,
+        statusCode: Int,
+        location: String?,
+        hopCount: Int,
+        cookieAttached: Boolean
+    ): RedirectDecision {
+        if (!isRedirectStatus(statusCode)) {
+            return RedirectDecision.Fail(diagnosticHttpCode(statusCode))
+        }
+        if (hopCount >= MAX_REDIRECTS) {
+            return RedirectDecision.Fail("REDIRECT-LIMIT")
+        }
+        val rawLoc = location?.trim()
+        if (rawLoc.isNullOrEmpty() || rawLoc.any { it.code < 0x20 || it.code == 0x7F || it.isISOControl() }) {
+            return RedirectDecision.Fail("REDIRECT-LOCATION")
+        }
+
+        // Catch non-http(s) explicit schemes before java.net.URL throws MalformedURLException.
+        val explicitScheme = SCHEME_PREFIX_REGEX.find(rawLoc)?.groupValues?.get(1)?.lowercase(Locale.ROOT)
+        if (explicitScheme != null) {
+            if (explicitScheme == "http") return RedirectDecision.Fail("REDIRECT-HTTP")
+            if (explicitScheme != "https") return RedirectDecision.Fail("REDIRECT-SCHEME")
+        }
+
+        val resolved = try {
+            val base = URL(currentUrl)
+            if (base.protocol.lowercase(Locale.ROOT) != "https" || base.host.isNullOrBlank()) {
+                return RedirectDecision.Fail("REDIRECT-LOCATION")
+            }
+            // java.net.URL follows RFC 2396 and drops the last path segment for "?query"; preserve it per RFC 3986.
+            if (rawLoc.startsWith("?")) {
+                URL(currentUrl.substringBefore('#').substringBefore('?') + rawLoc)
+            } else {
+                URL(base, rawLoc)
+            }
+        } catch (_: Exception) {
+            return RedirectDecision.Fail("REDIRECT-LOCATION")
+        }
+
+        val nextScheme = resolved.protocol.lowercase(Locale.ROOT)
+        if (nextScheme == "http") return RedirectDecision.Fail("REDIRECT-HTTP")
+        if (nextScheme != "https") return RedirectDecision.Fail("REDIRECT-SCHEME")
+
+        // Reject userInfo and backslash in authority to prevent URL parser confusion across hosts.
+        if (resolved.userInfo != null || resolved.authority?.contains('\\') == true) {
+            return RedirectDecision.Fail("REDIRECT-LOCATION")
+        }
+        val nextHost = resolved.host?.takeIf { h -> h.isNotBlank() && h.none { it == '\\' || it.isWhitespace() } }
+            ?: return RedirectDecision.Fail("REDIRECT-LOCATION")
+
+        val targetUrl = resolved.toString().substringBefore('#')
+        return RedirectDecision.Follow(
+            targetUrl = targetUrl,
+            targetHost = nextHost,
+            nextHopCount = hopCount + 1,
+            cookieAttached = nextCookieAttached(cookieAttached, nextHost)
+        )
+    }
+
+    fun sanitizeJsErrorCode(code: String?, defaultCode: String = "BLOB"): String {
+        val trimmed = code?.trim() ?: return defaultCode
+        return if (JS_ERROR_CODE_REGEX.matches(trimmed)) trimmed else defaultCode
+    }
+
+    /** Formats a leak-free diagnostic code using only stage and sanitized exception simpleName. */
+    fun diagnosticCode(stage: String, throwable: Throwable? = null): String {
+        val cleanStage = STAGE_CLEAN_REGEX.replace(stage.trim().uppercase(Locale.ROOT), "")
+            .ifEmpty { "ERR" }
+        val rawName = throwable?.javaClass?.simpleName.orEmpty()
+        val cleanName = CLASS_CLEAN_REGEX.replace(rawName, "").take(32)
+        return if (cleanName.isNotEmpty()) "$cleanStage:$cleanName" else cleanStage
+    }
+
+    fun diagnosticHttpCode(statusCode: Int): String = "HTTP-$statusCode"
+
+    fun diagnosticAbortCode(reason: AbortReason): String = when (reason) {
+        AbortReason.EXPIRED -> "EXPIRED"
+        AbortReason.BAD_SEQUENCE -> "SEQ"
+        AbortReason.INVALID_BASE64 -> "B64"
+        AbortReason.CHUNK_TOO_LARGE -> "CHUNK-LARGE"
+        AbortReason.TOTAL_TOO_LARGE -> "TOO-LARGE"
     }
 
     fun decideDownloadRoute(scheme: String?): DownloadRoute {
@@ -301,14 +426,15 @@ object DownloadLogic {
         val commaIdx = url.indexOf(',')
         if (commaIdx <= 5) return null
         val meta = url.substring(5, commaIdx)
-        val mime = meta.substringBefore(';').trim().lowercase(Locale.ROOT)
-        return mime.takeIf { it.contains('/') && it.length in 3..100 }
+        val mime = meta.substringBefore(';')
+        return normalizeMimeType(mime)?.takeIf { it.length <= 100 }
     }
 
     fun normalizeMimeType(mimeType: String?): String? {
         if (mimeType.isNullOrBlank()) return null
         val clean = mimeType.substringBefore(';').trim().lowercase(Locale.ROOT)
-        return clean.takeIf { it.contains('/') }
+        if (clean.length > 255 || !MIME_TYPE_REGEX.matches(clean)) return null
+        return clean
     }
 
     fun extensionFromMime(
