@@ -102,7 +102,18 @@ fun AboutScreen(
                         .heightIn(max = 480.dp)
                 ) {
                     Text(
-                        "1.7.0 (baru): Tampilan dibuat ulang neumorphism + claymorphism — " +
+                        "1.7.1 (baru): Unduhan HTTPS kini benar-benar berjalan untuk tautan " +
+                            "penyimpanan bertanda tangan dan situs HTTPS mana pun di WebView " +
+                            "(masuk folder Downloads dengan notifikasi sistem, tanpa buka/instal " +
+                            "otomatis; HTTP/cleartext tetap diblokir). Cookie sesi tetap HANYA " +
+                            "dikirim ke muse.ai dan tidak pernah ke host lain. Lampiran blob:/data: " +
+                            "kini terunduh lewat bridge JS sekali-pakai ber-nonce (batas 200 MB, " +
+                            "nama file disanitasi & unik tanpa menimpa, parsial dihapus bila gagal). " +
+                            "Navigasi non-HTTPS juga diperketat: hanya tel/mailto/sms/smsto/geo " +
+                            "yang boleh keluar, skema seperti intent/file/javascript diblokir. " +
+                            "Trade-off: situs HTTPS di WebView bisa memicu unduhan yang terlihat " +
+                            "notifikasinya seperti browser, tanpa buka/instal otomatis.\n\n" +
+                            "1.7.0: Tampilan dibuat ulang neumorphism + claymorphism — " +
                             "permukaan lembut timbul/cekung, gaya tema baru Lembut jadi bawaan " +
                             "(gaya lama tetap bisa dipilih di Kostumisasi), kartu akun aktif " +
                             "gradasi, tab bawah Akun/Aktivitas/Ruang/Pengaturan, drawer baru " +

@@ -3,7 +3,7 @@
 MCSafe App (`com.mca.app`) is a multi-account WebView container for
 [muse.ai](https://muse.ai), written in Kotlin + Jetpack Compose.
 
-> **Version:** `1.7.0-safe` (`versionCode 28`)
+> **Version:** `1.7.1-safe` (`versionCode 29`)
 >
 > **No 100% safety guarantee.** What this repo guarantees is
 > **transparency**: the full source is auditable, builds are
@@ -51,6 +51,28 @@ MCSafe App (`com.mca.app`) is a multi-account WebView container for
   phone, more on wide screens), so many accounts stay visible at
   a glance. Each cell has a Sleep toggle that frees RAM without
   logging the account out.
+
+## Downloads
+
+- **HTTPS downloads from any host** — links and signed storage
+  URLs triggered in the WebView are queued to Android's
+  `DownloadManager` into the public `Downloads` folder with a
+  visible system notification. `http://`, cleartext traffic, and
+  mixed content remain blocked, and files are never auto-opened
+  or auto-installed.
+- **Strict cookie isolation** — session cookies are read and
+  attached **only** when the download host is exact `muse.ai`.
+  For any other host, `getCookie` is never called and no `Cookie`
+  header is sent.
+- **`blob:` and `data:` attachments** — downloaded through a
+  single-use, 32-byte `SecureRandom` nonce-bound JS bridge
+  (`MCSafeDownloadBridge`) capped at 200 MB with sanitized,
+  unique filenames (no silent overwrite) and automatic partial
+  cleanup on failure or expiry.
+- **Trade-off** — like a standard browser, any HTTPS site opened
+  in the WebView can initiate a download that shows a system
+  notification; it cannot open or install the file automatically,
+  and the file chooser remains restricted to `muse.ai`.
 
 ## Build
 

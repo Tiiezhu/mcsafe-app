@@ -364,9 +364,11 @@ data class ToastsStrings(
     val toastSafeBrowsingBlocked: String,
     val toastFileChooserMuseOnly: String,
     val toastDownloadHttpsOnly: String,
-    val toastDownloadMuseOnly: String,
     val toastDownloading: String,
     val toastDownloadFailed: String,
+    // v1.7.1 — downloads
+    val toastDownloadDone: String,
+    val toastDownloadTooLarge: String,
     // v1.6.0 — wallpaper
     val toastWallpaperSaved: String,
     val toastWallpaperRemoved: String,
@@ -745,9 +747,11 @@ private val stringsId = AppStrings(
         toastSafeBrowsingBlocked = "Situs ini diblokir Safe Browsing (berbahaya).",
         toastFileChooserMuseOnly = "Pilih file hanya tersedia di muse.ai.",
         toastDownloadHttpsOnly = "Unduhan hanya mendukung HTTPS.",
-        toastDownloadMuseOnly = "Unduhan hanya dari muse.ai.",
         toastDownloading = "Mengunduh {n}",
         toastDownloadFailed = "Gagal memulai unduhan",
+        // v1.7.1 — unduhan HTTPS + blob/data
+        toastDownloadDone = "Unduhan selesai: {n}",
+        toastDownloadTooLarge = "File terlalu besar (maks 200 MB).",
         // v1.6.0
         toastWallpaperSaved = "Wallpaper disimpan.",
         toastWallpaperRemoved = "Wallpaper dihapus.",
@@ -1095,9 +1099,11 @@ private val stringsEn = AppStrings(
         toastSafeBrowsingBlocked = "This site was blocked by Safe Browsing (dangerous).",
         toastFileChooserMuseOnly = "File picker is only available on muse.ai.",
         toastDownloadHttpsOnly = "Downloads only support HTTPS.",
-        toastDownloadMuseOnly = "Downloads only from muse.ai.",
         toastDownloading = "Downloading {n}",
         toastDownloadFailed = "Failed to start download",
+        // v1.7.1 — downloads
+        toastDownloadDone = "Download complete: {n}",
+        toastDownloadTooLarge = "File too large (max 200 MB).",
         // v1.6.0
         toastWallpaperSaved = "Wallpaper saved.",
         toastWallpaperRemoved = "Wallpaper removed.",
@@ -1445,9 +1451,11 @@ private val stringsJa = AppStrings(
         toastSafeBrowsingBlocked = "このサイトはセーフブラウジングでブロックされました（危険です）。",
         toastFileChooserMuseOnly = "ファイル選択はmuse.aiでのみ利用できます。",
         toastDownloadHttpsOnly = "ダウンロードはHTTPSのみ対応しています。",
-        toastDownloadMuseOnly = "ダウンロードはmuse.aiからのみ可能です。",
         toastDownloading = "{n}をダウンロード中",
         toastDownloadFailed = "ダウンロードを開始できませんでした",
+        // v1.7.1 — English fallback
+        toastDownloadDone = "Download complete: {n}",
+        toastDownloadTooLarge = "File too large (max 200 MB).",
         // v1.6.0 — English fallback, belum diterjemahkan
         toastWallpaperSaved = "Wallpaper saved.",
         toastWallpaperRemoved = "Wallpaper removed.",
@@ -1795,9 +1803,11 @@ private val stringsTh = AppStrings(
         toastSafeBrowsingBlocked = "ไซต์นี้ถูกบล็อกโดย Safe Browsing (อันตราย)",
         toastFileChooserMuseOnly = "ตัวเลือกไฟล์ใช้ได้เฉพาะบน muse.ai",
         toastDownloadHttpsOnly = "การดาวน์โหลดรองรับเฉพาะ HTTPS",
-        toastDownloadMuseOnly = "ดาวน์โหลดได้เฉพาะจาก muse.ai",
         toastDownloading = "กำลังดาวน์โหลด {n}",
         toastDownloadFailed = "เริ่มดาวน์โหลดไม่สำเร็จ",
+        // v1.7.1 — English fallback
+        toastDownloadDone = "Download complete: {n}",
+        toastDownloadTooLarge = "File too large (max 200 MB).",
         // v1.6.0 — English fallback, belum diterjemahkan
         toastWallpaperSaved = "Wallpaper saved.",
         toastWallpaperRemoved = "Wallpaper removed.",
@@ -2145,9 +2155,11 @@ private val stringsFil = AppStrings(
         toastSafeBrowsingBlocked = "Na-block ang site na ito ng Safe Browsing (mapanganib).",
         toastFileChooserMuseOnly = "Available lang ang file picker sa muse.ai.",
         toastDownloadHttpsOnly = "Sinusuportahan lang ng pag-download ang HTTPS.",
-        toastDownloadMuseOnly = "Mula sa muse.ai lang ang pag-download.",
         toastDownloading = "Nagda-download ng {n}",
         toastDownloadFailed = "Hindi masimulan ang pag-download.",
+        // v1.7.1 — English fallback
+        toastDownloadDone = "Download complete: {n}",
+        toastDownloadTooLarge = "File too large (max 200 MB).",
         // v1.6.0 — English fallback, belum diterjemahkan
         toastWallpaperSaved = "Wallpaper saved.",
         toastWallpaperRemoved = "Wallpaper removed.",
@@ -2495,9 +2507,11 @@ private val stringsZh = AppStrings(
         toastSafeBrowsingBlocked = "该网站已被安全浏览拦截（危险）。",
         toastFileChooserMuseOnly = "文件选择器仅在 muse.ai 上可用。",
         toastDownloadHttpsOnly = "下载仅支持 HTTPS。",
-        toastDownloadMuseOnly = "仅可从 muse.ai 下载。",
         toastDownloading = "正在下载 {n}",
         toastDownloadFailed = "无法开始下载",
+        // v1.7.1 — English fallback
+        toastDownloadDone = "Download complete: {n}",
+        toastDownloadTooLarge = "File too large (max 200 MB).",
         // v1.6.0 — English fallback, belum diterjemahkan
         toastWallpaperSaved = "Wallpaper saved.",
         toastWallpaperRemoved = "Wallpaper removed.",
@@ -2845,9 +2859,11 @@ private val stringsKo = AppStrings(
         toastSafeBrowsingBlocked = "이 사이트는 세이프 브라우징에 의해 차단되었습니다(위험).",
         toastFileChooserMuseOnly = "파일 선택은 muse.ai에서만 사용할 수 있습니다.",
         toastDownloadHttpsOnly = "다운로드는 HTTPS만 지원합니다.",
-        toastDownloadMuseOnly = "다운로드는 muse.ai에서만 가능합니다.",
         toastDownloading = "{n} 다운로드 중",
         toastDownloadFailed = "다운로드를 시작하지 못했습니다",
+        // v1.7.1 — English fallback
+        toastDownloadDone = "Download complete: {n}",
+        toastDownloadTooLarge = "File too large (max 200 MB).",
         // v1.6.0 — English fallback, belum diterjemahkan
         toastWallpaperSaved = "Wallpaper saved.",
         toastWallpaperRemoved = "Wallpaper removed.",
@@ -3195,9 +3211,11 @@ private val stringsEs = AppStrings(
         toastSafeBrowsingBlocked = "Este sitio fue bloqueado por Navegación segura (peligroso).",
         toastFileChooserMuseOnly = "El selector de archivos solo está disponible en muse.ai.",
         toastDownloadHttpsOnly = "Las descargas solo admiten HTTPS.",
-        toastDownloadMuseOnly = "Descargas solo desde muse.ai.",
         toastDownloading = "Descargando {n}",
         toastDownloadFailed = "No se pudo iniciar la descarga",
+        // v1.7.1 — English fallback
+        toastDownloadDone = "Download complete: {n}",
+        toastDownloadTooLarge = "File too large (max 200 MB).",
         // v1.6.0 — English fallback, belum diterjemahkan
         toastWallpaperSaved = "Wallpaper saved.",
         toastWallpaperRemoved = "Wallpaper removed.",

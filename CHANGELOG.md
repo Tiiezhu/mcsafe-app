@@ -3,6 +3,50 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.1] - 2026-12-18
+
+### Added
+
+- Dukungan unduhan `blob:` dan `data:` (termasuk lampiran yang dibuat di
+  halaman `muse.ai`) lewat bridge JS sekali-pakai ber-nonce
+  (`MCSafeDownloadBridge`): nonce acak `SecureRandom` 32 byte terikat ke
+  akun WebView pemicu, kedaluwarsa 5 menit, verifikasi urutan potongan
+  (`seq`), batas potongan 512 KB, batas total 200 MB, penulisan streaming
+  (`MediaStore.Downloads` `IS_PENDING` di Android 10+, fallback direktori
+  Downloads publik / eksternal aplikasi di Android 8–9), nama file unik
+  tanpa menimpa diam-diam (`" (1)"`, `" (2)"`), dan pembersihan file
+  parsial otomatis bila gagal/batal/kedaluwarsa.
+- Modul logika unduhan murni (`DownloadLogic.kt`, tanpa import Android)
+  untuk parsing `Content-Disposition` (`filename*=` RFC 5987 UTF-8 dulu,
+  lalu `filename=`), ekstensi dari MIME, sanitasi nama file (maks 120
+  karakter), keputusan skema/host/cookie, dan state machine sesi nonce.
+
+### Changed
+
+- Unduhan `https` dari host mana pun yang terpicu `DownloadListener` di
+  WebView kini diteruskan ke Android `DownloadManager` (folder `Downloads`
+  publik dengan notifikasi sistem terlihat, meneruskan MIME & User-Agent)
+  sehingga tautan URL bertanda tangan / penyimpanan eksternal tidak lagi
+  ditolak. `http://`, cleartext traffic, dan mixed content tetap diblokir.
+- Cookie sesi HANYA dibaca dan dikirim bila host unduhan persis `muse.ai`;
+  untuk host lain `getCookie` tidak pernah dipanggil dan header `Cookie`
+  tidak ditambahkan.
+- Kunci toast lama khusus pembatasan host unduhan dihapus;
+  ditambahkan `toastDownloadDone` dan `toastDownloadTooLarge`.
+
+### Security
+
+- Audit `shouldOverrideUrlLoading`: hanya skema eksternal aman (`tel`,
+  `mailto`, `sms`, `smsto`, `geo`) yang diteruskan ke `ACTION_VIEW`;
+  navigasi `http://` ditolak dengan toast HTTPS-only; `intent://`,
+  `market://`, `file://`, `content://`, `javascript:`, `data:`, `blob:`,
+  dan `about:` diblokir tanpa membuka aplikasi lain. File chooser tetap
+  khusus `muse.ai` dan Safe Browsing tetap aktif.
+- Trade-off dicatat di `SECURITY.md` dan `README.md`: situs HTTPS yang
+  dibuka di WebView kini bisa memicu unduhan yang terlihat notifikasinya
+  seperti browser biasa; tidak ada buka/instal otomatis; cookie hanya ke
+  `muse.ai`; `blob:`/`data:` lewat bridge ber-nonce batas 200 MB.
+
 ## [1.7.0] - 2026-12-18
 
 ### Changed

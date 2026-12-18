@@ -2,14 +2,21 @@ package com.mca.app
 
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -30,6 +37,10 @@ import com.mca.app.ui.MuseAccount
 import com.mca.app.ui.UiPrefs
 import com.mca.app.ui.MuseUsageQuota
 import com.mca.app.ui.appStringsFor
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.util.Locale
 import org.json.JSONObject
 
@@ -43,8 +54,11 @@ import org.json.JSONObject
  * - Quota JS runs only on host muse.ai, discovers the
  *   fetchSubscriptionAction id dynamically, and has NO hardcoded
  *   fallback action id.
- * - Downloads: https only, and the session Cookie header is sent
- *   ONLY to muse.ai itself, never to another host.
+ * - Downloads (v1.7.1): https from any host triggered in the WebView
+ *   goes to DownloadManager; blob:/data: use a single-use nonce-bound
+ *   JS bridge (MCSafeDownloadBridge, 200 MB cap). Session cookies are
+ *   read and attached ONLY when the host is exact muse.ai, never for
+ *   any other host. Cleartext http stays blocked.
  * - v1.0.6: all https navigations stay in the WebView (like the
  *   original app). The host allowlist (v1.0.0/v1.0.1) broke login:
  *   muse.ai's logged-out flow redirects to hosts outside the list,
@@ -89,6 +103,20 @@ class SafeWebViewManager {
     private val accountLabels = mutableMapOf<String, String>()
     private val sessionExpiredNotified = mutableSetOf<String>()
     private var appContext: Context? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val blobSessions = BlobSessionStore<BlobDownloadSink>()
+    private val expiryLock = Any()
+    // Serializes sink-open + session-create so two parallel blob downloads
+    // cannot pick the same unique filename before either session exists.
+    private val blobStartLock = Any()
+    private val sessionExpiryRunnables = HashMap<String, Runnable>()
+
+    private fun showToast(context: Context, message: String, duration: Int = Toast.LENGTH_SHORT) {
+        val appCtx = context.applicationContext
+        mainHandler.post {
+            Toast.makeText(appCtx, message, duration).show()
+        }
+    }
 
     fun setAccountEventCallbacks(
         accountId: String,
@@ -230,6 +258,7 @@ class SafeWebViewManager {
             }
 
             addJavascriptInterface(SafeUsageBridge(account.id), "SafeContainerBridge")
+            addJavascriptInterface(MCSafeDownloadBridge(account.id), "MCSafeDownloadBridge")
 
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -237,27 +266,26 @@ class SafeWebViewManager {
                     request: WebResourceRequest?
                 ): Boolean {
                     val uri = request?.url ?: return false
-                    // v1.0.6: SEMUA https tetap di dalam WebView. Pendekatan
-                    // allowlist (v1.0.0: hanya muse.ai; v1.0.1: + host login
-                    // Google/Apple/Meta) GAGAL di praktik: alur login
-                    // muse.ai saat belum login me-redirect ke host di luar
-                    // daftar, sehingga "Buka" malah membuka browser luar
-                    // dan WebView di aplikasi tetap kosong — login tidak
-                    // pernah bisa selesai di dalam aplikasi. Ini sama
-                    // dengan perilaku aplikasi aslinya. Yang tetap dijaga:
-                    // JS kuota HANYA disuntik di muse.ai (onPageFinished),
-                    // bridge hanya menulis angka kuota/hitungan (tidak ada
-                    // method yang mengembalikan cookie/token), dan unduhan
-                    // hanya mengirim Cookie ke muse.ai. Trade-off: tautan
-                    // di dalam chat yang mengarah ke situs lain kini
-                    // terbuka di WebView yang sama — jangan login ke
-                    // layanan lain dari tautan chat; pakai browser luar
-                    // untuk itu.
-                    if (uri.scheme?.lowercase() == "https") return false
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    // v1.0.6: SEMUA https tetap di dalam WebView (alur login
+                    // muse.ai me-redirect ke host luar). v1.7.1: hanya skema
+                    // eksternal aman (tel/mailto/sms/smsto/geo) yang diteruskan
+                    // ke ACTION_VIEW; http ditolak toast HTTPS-only; intent://,
+                    // market://, file://, content://, javascript:, data:, blob:,
+                    // about: diblokir diam-diam tanpa membuka apa pun.
+                    return when (DownloadLogic.decideNavigationAction(uri.scheme)) {
+                        NavigationAction.LOAD_IN_WEBVIEW -> false
+                        NavigationAction.OPEN_EXTERNAL -> {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            }
+                            true
+                        }
+                        NavigationAction.BLOCK_HTTP_TOAST -> {
+                            showToast(context, stringsFor(context).toasts.toastDownloadHttpsOnly)
+                            true
+                        }
+                        NavigationAction.BLOCK_SILENT -> true
                     }
-                    return true
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
@@ -363,6 +391,7 @@ class SafeWebViewManager {
             setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
                 enqueueDownload(
                     context = context,
+                    webView = this,
                     profileId = account.id,
                     url = url,
                     userAgent = userAgent,
@@ -385,10 +414,7 @@ class SafeWebViewManager {
     // Exact host only (Inferway review finding #4): subdomains such as
     // a compromised evil.muse.ai must NOT stay inside the logged-in
     // WebView. The injected JS already checks hostname === 'muse.ai'.
-    private fun isMuseHost(host: String?): Boolean {
-        if (host == null) return false
-        return host.lowercase() == MuseAccount.MUSE_HOST
-    }
+    private fun isMuseHost(host: String?): Boolean = DownloadLogic.isMuseHost(host)
 
     private fun configureIsolatedProfile(webView: WebView, profileId: String) {
         if (isMultiProfileSupported) {
@@ -409,38 +435,75 @@ class SafeWebViewManager {
 
     private fun enqueueDownload(
         context: Context,
+        webView: WebView,
         profileId: String,
         url: String,
-        userAgent: String,
-        contentDisposition: String,
-        mimeType: String
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
     ) {
         val uri = Uri.parse(url)
-        // HTTPS only, dan HANYA dari muse.ai (R3): halaman lain di
-        // WebView ini tidak boleh memicu unduhan file arbitrer.
-        if (uri.scheme?.lowercase() != "https") {
-            Toast.makeText(context, stringsFor(context).toasts.toastDownloadHttpsOnly, Toast.LENGTH_SHORT).show()
-            return
+        when (DownloadLogic.decideDownloadRoute(uri.scheme)) {
+            DownloadRoute.HTTPS_MANAGER -> enqueueHttpsDownload(
+                context = context,
+                profileId = profileId,
+                uri = uri,
+                url = url,
+                userAgent = userAgent,
+                contentDisposition = contentDisposition,
+                mimeType = mimeType
+            )
+            DownloadRoute.JS_BLOB_OR_DATA -> startBlobOrDataDownload(
+                context = context,
+                webView = webView,
+                profileId = profileId,
+                url = url,
+                contentDisposition = contentDisposition,
+                mimeType = mimeType
+            )
+            DownloadRoute.REJECT_HTTPS_ONLY -> {
+                showToast(context, stringsFor(context).toasts.toastDownloadHttpsOnly)
+            }
         }
-        val toMuse = isMuseHost(uri.host)
-        if (!toMuse) {
-            Toast.makeText(context, stringsFor(context).toasts.toastDownloadMuseOnly, Toast.LENGTH_SHORT).show()
-            return
-        }
+    }
+
+    private fun enqueueHttpsDownload(
+        context: Context,
+        profileId: String,
+        uri: Uri,
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
         runCatching {
-            val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-            // Cookie is attached ONLY when downloading from muse.ai
-            // itself. Never to any other host.
-            val cookie = if (isMultiProfileSupported) {
-                runCatching { ProfileStore.getInstance().getProfile(profileId) }
-                    .getOrNull()?.cookieManager?.getCookie(url)
+            val guessed = runCatching { URLUtil.guessFileName(url, contentDisposition, mimeType) }
+                .getOrNull()
+            val fileName = DownloadLogic.resolveDownloadFileName(
+                url = url,
+                contentDisposition = contentDisposition,
+                mimeType = mimeType,
+                guessedFallback = guessed,
+                platformMimeExt = { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+            )
+            // Cookie is read and attached ONLY when downloading over https from
+            // exact muse.ai. For any other host, getCookie is NEVER called and
+            // no Cookie header is added.
+            val attachCookie = DownloadLogic.shouldAttachDownloadCookie(uri.scheme, uri.host)
+            val cookie = if (attachCookie) {
+                if (isMultiProfileSupported) {
+                    runCatching { ProfileStore.getInstance().getProfile(profileId) }
+                        .getOrNull()?.cookieManager?.getCookie(url)
+                } else {
+                    CookieManager.getInstance().getCookie(url)
+                }
             } else {
-                CookieManager.getInstance().getCookie(url)
+                null
             }
             val request = DownloadManager.Request(uri).apply {
-                setMimeType(mimeType)
-                if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
-                if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
+                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+                if (attachCookie && !cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
+                if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
                 setTitle(fileName)
                 setDescription(stringsFor(context).notifications.downloadDescription)
                 setNotificationVisibility(
@@ -450,10 +513,236 @@ class SafeWebViewManager {
             }
             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
-            Toast.makeText(context, stringsFor(context).toasts.toastDownloading.replace("{n}", fileName), Toast.LENGTH_SHORT).show()
+            showToast(context, stringsFor(context).toasts.toastDownloading.replace("{n}", fileName))
         }.onFailure {
-            Toast.makeText(context, stringsFor(context).toasts.toastDownloadFailed, Toast.LENGTH_SHORT).show()
+            showToast(context, stringsFor(context).toasts.toastDownloadFailed)
         }
+    }
+
+    private fun startBlobOrDataDownload(
+        context: Context,
+        webView: WebView,
+        profileId: String,
+        url: String,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        val appCtx = context.applicationContext
+        cleanupExpiredBlobSessions(appCtx)
+        var openedSink: BlobDownloadSink? = null
+        var startedNonce: String? = null
+        runCatching {
+            val normalizedMime = DownloadLogic.normalizeMimeType(mimeType)
+            val effectiveMime = if (normalizedMime == null || normalizedMime == "application/octet-stream") {
+                DownloadLogic.extractDataUrlMime(url) ?: normalizedMime.orEmpty()
+            } else {
+                normalizedMime
+            }
+            val guessed = if (url.startsWith("data:", ignoreCase = true)) {
+                null
+            } else {
+                runCatching { URLUtil.guessFileName(url, contentDisposition, effectiveMime) }.getOrNull()
+            }
+            val desiredName = DownloadLogic.resolveDownloadFileName(
+                url = url,
+                contentDisposition = contentDisposition,
+                mimeType = effectiveMime,
+                guessedFallback = guessed,
+                platformMimeExt = { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+            )
+            val session = synchronized(blobStartLock) {
+                val (sink, uniqueName) = openBlobDownloadSink(appCtx, desiredName, effectiveMime)
+                openedSink = sink
+                blobSessions.createSession(
+                    accountId = profileId,
+                    fileName = uniqueName,
+                    mimeType = effectiveMime,
+                    handle = sink
+                )
+            }
+            startedNonce = session.nonce
+            val uniqueName = session.fileName
+            scheduleSessionExpiry(appCtx, session.nonce)
+            showToast(appCtx, stringsFor(appCtx).toasts.toastDownloading.replace("{n}", uniqueName))
+            val js = buildBlobDownloadJs(session.nonce, url)
+            webView.post {
+                if (cachedWebViews[profileId] === webView) {
+                    webView.evaluateJavascript(js, null)
+                } else {
+                    val abandoned = blobSessions.abortByNonce(session.nonce)
+                    if (abandoned != null) {
+                        cancelSessionExpiry(session.nonce)
+                        abandoned.handle.abort()
+                    }
+                }
+            }
+        }.onFailure {
+            // Never leak a pending MediaStore row / partial file if start-up
+            // failed after the sink was opened.
+            val nonce = startedNonce
+            if (nonce != null) {
+                cancelSessionExpiry(nonce)
+                blobSessions.abortByNonce(nonce)?.handle?.abort() ?: openedSink?.abort()
+            } else {
+                openedSink?.abort()
+            }
+            showToast(appCtx, stringsFor(appCtx).toasts.toastDownloadFailed)
+        }
+    }
+
+    private fun openBlobDownloadSink(
+        context: Context,
+        desiredName: String,
+        mimeType: String
+    ): Pair<BlobDownloadSink, String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val uniqueName = DownloadLogic.ensureUniqueFileName(desiredName) { candidate ->
+                blobSessions.hasActiveFileName(candidate) || mediaStoreDownloadExists(resolver, candidate)
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueName)
+                if (mimeType.isNotBlank()) {
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                }
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("MediaStore insert returned null")
+            val out = try {
+                resolver.openOutputStream(uri, "w")
+                    ?: throw IOException("MediaStore openOutputStream returned null")
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
+            return MediaStoreDownloadSink(resolver, uri, out) to uniqueName
+        }
+
+        @Suppress("DEPRECATION")
+        val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val publicResult = runCatching { openFileDownloadSinkInDir(publicDir, desiredName) }.getOrNull()
+        if (publicResult != null) return publicResult
+
+        val fallbackDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: throw IOException("No writable downloads directory available")
+        return openFileDownloadSinkInDir(fallbackDir, desiredName)
+    }
+
+    private fun openFileDownloadSinkInDir(
+        dir: File,
+        desiredName: String
+    ): Pair<BlobDownloadSink, String> {
+        if (!dir.exists() && !dir.mkdirs() && !dir.exists()) {
+            throw IOException("Cannot create download directory")
+        }
+        val uniqueName = DownloadLogic.ensureUniqueFileName(desiredName) { candidate ->
+            blobSessions.hasActiveFileName(candidate) || File(dir, candidate).exists()
+        }
+        val target = File(dir, uniqueName)
+        val out = FileOutputStream(target)
+        return FileDownloadSink(target, out) to uniqueName
+    }
+
+    private fun mediaStoreDownloadExists(resolver: ContentResolver, displayName: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        return runCatching {
+            resolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
+                arrayOf(displayName),
+                null
+            )?.use { cursor -> cursor.moveToFirst() } ?: false
+        }.getOrDefault(false)
+    }
+
+    private fun scheduleSessionExpiry(context: Context, nonce: String) {
+        val runnable = Runnable {
+            synchronized(expiryLock) { sessionExpiryRunnables.remove(nonce) }
+            val expired = blobSessions.abortByNonce(nonce)
+            if (expired != null) {
+                expired.handle.abort()
+                showToast(context, stringsFor(context).toasts.toastDownloadFailed)
+            }
+        }
+        synchronized(expiryLock) {
+            sessionExpiryRunnables[nonce] = runnable
+        }
+        mainHandler.postDelayed(runnable, DownloadLogic.SESSION_TTL_MS)
+    }
+
+    private fun cancelSessionExpiry(nonce: String) {
+        val runnable = synchronized(expiryLock) { sessionExpiryRunnables.remove(nonce) }
+        if (runnable != null) {
+            mainHandler.removeCallbacks(runnable)
+        }
+    }
+
+    private fun cleanupExpiredBlobSessions(context: Context) {
+        val expired = blobSessions.removeExpired()
+        expired.forEach { session ->
+            cancelSessionExpiry(session.nonce)
+            session.handle.abort()
+            showToast(context, stringsFor(context).toasts.toastDownloadFailed)
+        }
+    }
+
+    private fun abortBlobSessionsForAccount(accountId: String) {
+        val active = blobSessions.removeForAccount(accountId)
+        active.forEach { session ->
+            cancelSessionExpiry(session.nonce)
+            session.handle.abort()
+        }
+    }
+
+    private fun buildBlobDownloadJs(nonce: String, url: String): String {
+        val safeNonce = JSONObject.quote(nonce)
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
+        val safeUrl = JSONObject.quote(url)
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
+        val chunkSize = DownloadLogic.JS_RAW_CHUNK_BYTES
+        return """
+            (function() {
+              var nonce = $safeNonce;
+              var url = $safeUrl;
+              var bridge = window.MCSafeDownloadBridge;
+              if (!bridge) return;
+              var CHUNK_SIZE = $chunkSize;
+              function toBase64(bytes) {
+                var parts = [];
+                var step = 8192;
+                for (var i = 0; i < bytes.length; i += step) {
+                  var sub = bytes.subarray(i, Math.min(i + step, bytes.length));
+                  parts.push(String.fromCharCode.apply(null, sub));
+                }
+                return btoa(parts.join(''));
+              }
+              fetch(url).then(function(res) {
+                if (!res || !res.ok) throw new Error('fetch_failed');
+                return res.arrayBuffer();
+              }).then(function(buf) {
+                if (buf.byteLength > ${200L * 1024L * 1024L}) {
+                  try { bridge.failTooLarge(nonce); } catch (e) {}
+                  return;
+                }
+                var view = new Uint8Array(buf);
+                var seq = 0;
+                for (var offset = 0; offset < view.length; offset += CHUNK_SIZE) {
+                  var slice = view.subarray(offset, Math.min(offset + CHUNK_SIZE, view.length));
+                  var ok = bridge.chunk(nonce, seq, toBase64(slice));
+                  if (ok === false) return;
+                  seq++;
+                }
+                bridge.finish(nonce);
+              }).catch(function() {
+                try { bridge.fail(nonce); } catch (e) {}
+              });
+            })();
+        """.trimIndent()
     }
 
     fun pauseOtherWebViews(exceptId: String? = null) {
@@ -544,6 +833,7 @@ class SafeWebViewManager {
     }
 
     fun destroyWebView(profileId: String, clearCache: Boolean = true) {
+        abortBlobSessionsForAccount(profileId)
         autoSyncedAccountIds.remove(profileId)
         // Audit (v1.5.3, S6): clear ALL callback maps, not 4 of 9 —
         // a stale session/approvals callback would fire into a
@@ -749,6 +1039,189 @@ class SafeWebViewManager {
             val webView = cachedWebViews[accountId]
             val block: () -> Unit = { scheduledTasksCallbacks[accountId]?.invoke(list); Unit }
             if (webView != null) webView.post(block) else block()
+        }
+    }
+
+    private interface BlobDownloadSink {
+        fun write(bytes: ByteArray): Boolean
+        fun complete(): Boolean
+        fun abort()
+    }
+
+    private class MediaStoreDownloadSink(
+        private val resolver: ContentResolver,
+        private val uri: Uri,
+        private val output: OutputStream
+    ) : BlobDownloadSink {
+        private var closed = false
+
+        @Synchronized
+        override fun write(bytes: ByteArray): Boolean {
+            if (closed) return false
+            return try {
+                output.write(bytes)
+                true
+            } catch (_: IOException) {
+                false
+            }
+        }
+
+        @Synchronized
+        override fun complete(): Boolean {
+            if (closed) return false
+            closed = true
+            return try {
+                output.flush()
+                output.close()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    }
+                    resolver.update(uri, values, null, null)
+                }
+                true
+            } catch (_: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                false
+            }
+        }
+
+        @Synchronized
+        override fun abort() {
+            if (closed) return
+            closed = true
+            runCatching { output.close() }
+            runCatching { resolver.delete(uri, null, null) }
+        }
+    }
+
+    private class FileDownloadSink(
+        private val file: File,
+        private val output: OutputStream
+    ) : BlobDownloadSink {
+        private var closed = false
+
+        @Synchronized
+        override fun write(bytes: ByteArray): Boolean {
+            if (closed) return false
+            return try {
+                output.write(bytes)
+                true
+            } catch (_: IOException) {
+                false
+            }
+        }
+
+        @Synchronized
+        override fun complete(): Boolean {
+            if (closed) return false
+            closed = true
+            return try {
+                output.flush()
+                output.close()
+                true
+            } catch (_: Exception) {
+                runCatching { file.delete() }
+                false
+            }
+        }
+
+        @Synchronized
+        override fun abort() {
+            if (closed) return
+            closed = true
+            runCatching { output.close() }
+            runCatching { file.delete() }
+        }
+    }
+
+    /**
+     * Single-use, nonce-bound bridge for blob:/data: downloads (v1.7.1).
+     * Calls without a valid active nonce bound to this WebView's accountId
+     * are ignored silently without performing any file I/O.
+     * Bridge methods execute on WebView's binder thread; session state is
+     * synchronized and all toasts are posted to the main looper.
+     */
+    private inner class MCSafeDownloadBridge(private val accountId: String) {
+        @JavascriptInterface
+        fun chunk(nonce: String?, seq: Int, base64: String?): Boolean {
+            return when (val decision = blobSessions.onChunk(accountId, nonce, seq, base64)) {
+                is ChunkDecision.Ignore -> false
+                is ChunkDecision.Accept -> {
+                    val written = decision.session.handle.write(decision.bytes)
+                    if (!written) {
+                        blobSessions.abortByNonce(decision.session.nonce)
+                        cancelSessionExpiry(decision.session.nonce)
+                        decision.session.handle.abort()
+                        appContext?.let { ctx ->
+                            showToast(ctx, stringsFor(ctx).toasts.toastDownloadFailed)
+                        }
+                        false
+                    } else {
+                        true
+                    }
+                }
+                is ChunkDecision.Abort -> {
+                    cancelSessionExpiry(decision.session.nonce)
+                    decision.session.handle.abort()
+                    appContext?.let { ctx ->
+                        val msg = if (decision.reason == AbortReason.TOTAL_TOO_LARGE) {
+                            stringsFor(ctx).toasts.toastDownloadTooLarge
+                        } else {
+                            stringsFor(ctx).toasts.toastDownloadFailed
+                        }
+                        showToast(ctx, msg)
+                    }
+                    false
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun finish(nonce: String?) {
+            when (val decision = blobSessions.onFinish(accountId, nonce)) {
+                is FinishDecision.Ignore -> Unit
+                is FinishDecision.Abort -> {
+                    cancelSessionExpiry(decision.session.nonce)
+                    decision.session.handle.abort()
+                    appContext?.let { ctx ->
+                        showToast(ctx, stringsFor(ctx).toasts.toastDownloadFailed)
+                    }
+                }
+                is FinishDecision.Complete -> {
+                    cancelSessionExpiry(decision.session.nonce)
+                    val ok = decision.session.handle.complete()
+                    appContext?.let { ctx ->
+                        val msg = if (ok) {
+                            stringsFor(ctx).toasts.toastDownloadDone
+                                .replace("{n}", decision.session.fileName)
+                        } else {
+                            stringsFor(ctx).toasts.toastDownloadFailed
+                        }
+                        showToast(ctx, msg)
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun failTooLarge(nonce: String?) {
+            val session = blobSessions.onFail(accountId, nonce) ?: return
+            cancelSessionExpiry(session.nonce)
+            session.handle.abort()
+            appContext?.let { ctx ->
+                showToast(ctx, stringsFor(ctx).toasts.toastDownloadTooLarge)
+            }
+        }
+
+        @JavascriptInterface
+        fun fail(nonce: String?) {
+            val session = blobSessions.onFail(accountId, nonce) ?: return
+            cancelSessionExpiry(session.nonce)
+            session.handle.abort()
+            appContext?.let { ctx ->
+                showToast(ctx, stringsFor(ctx).toasts.toastDownloadFailed)
+            }
         }
     }
 

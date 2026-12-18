@@ -12,23 +12,46 @@ consider:
    holds the keystore — that is why "100% safe" is never claimed.
 2. **Malicious web page.** All https navigation stays inside the
    WebView (an allowlist broke login, because the login flow
-   redirects outside it). What is still enforced: quota JS is
-   injected only on the exact host `muse.ai`, the JS bridge has
-   no method that returns cookies, tokens, or chat content, and
-   download cookies are sent only to `muse.ai`. Remaining risk:
-   links inside chats open in the same WebView — do not log in
-   to other services from chat links. Since v1.2.1, the address
-   bar shows a red warning when the host is not `muse.ai`, and
-   Safe Browsing is enabled.
+   redirects outside it). Non-https navigation only forwards safe
+   external schemes (`tel`, `mailto`, `sms`, `smsto`, `geo`) to
+   `ACTION_VIEW`; `http://` is blocked with an HTTPS-only toast,
+   and `intent://`, `market://`, `file://`, `content://`,
+   `javascript:`, `data:`, `blob:`, and `about:` navigations are
+   blocked without opening anything. What is still enforced: quota
+   JS is injected only on the exact host `muse.ai`, `SafeContainerBridge`
+   has no method that returns cookies, tokens, or chat content,
+   and download session cookies are read and sent ONLY to exact
+   `muse.ai`. Remaining risk / trade-off: links inside chats open
+   in the same WebView (do not log in to other services from chat
+   links), and since v1.7.1 any https page opened in the WebView
+   can trigger a download whose notification is visible in Android
+   like a normal browser (there is no automatic opening or
+   installation). Since v1.2.1, the address bar shows a red
+   warning when the host is not `muse.ai`, and Safe Browsing is
+   enabled.
 3. **Session theft via JavaScript.** The bridge
    (`SafeContainerBridge`) only returns generic numbers/status.
    No method returns cookies, tokens, or chat content. Since
    v1.2.1, every bridge method first checks that the WebView is
    on `muse.ai` — calls from other pages are ignored.
-4. **Download / backup leaks.** Downloads are HTTPS-only and,
-   since v1.2.1, only from `muse.ai`. The file chooser only works
-   on `muse.ai` pages. `allowBackup=false`, so WebView data never
-   enters backups.
+4. **Download / backup leaks.** Downloads are HTTPS-only (`http://`,
+   cleartext traffic, and mixed content remain disabled). Since
+   v1.7.1, https downloads triggered from any host in the WebView
+   are queued to Android's `DownloadManager` with a visible
+   notification into the public Downloads folder — there is no
+   automatic open or install. Session cookies are read and
+   attached ONLY when the download host is exact `muse.ai`; for
+   all other hosts `getCookie` is never called and no `Cookie`
+   header is sent. `blob:` and `data:` downloads are handled via a
+   single-use `SecureRandom` nonce-bound JS bridge
+   (`MCSafeDownloadBridge`, 32-byte nonce, 5-minute expiry,
+   account-bound, sequential chunks <= 512 KB, 200 MB total cap,
+   sanitized unique filenames without silent overwrite) — calls
+   without a valid native-issued nonce are ignored. Trade-off: an
+   https page in the WebView can trigger a visible download like a
+   regular browser, without automatic open/install. The file
+   chooser still only works on exact `muse.ai` pages.
+   `allowBackup=false`, so WebView data never enters backups.
 5. **Third parties.** No Firebase, analytics, ads, crash
    reporting, or network library besides `HttpURLConnection`
    (a HEAD probe) and the WebView itself. Nothing is sent to any
@@ -125,8 +148,29 @@ the app reads reply text, and it is deliberately narrow:
   account data is corrupt, the app restores the last good backup
   instead of wiping the list.
 - Logout waits for cookies to be cleared before reloading;
-  downloads and file chooser only on `muse.ai`; Safe Browsing on;
-  red address-bar warning off `muse.ai`.
+  file chooser only on `muse.ai` (downloads were broadened in
+  v1.7.1 to any HTTPS host while keeping cookies strictly limited
+  to `muse.ai`); Safe Browsing on; red address-bar warning off
+  `muse.ai`.
+
+**v1.7.1 — HTTPS + blob/data downloads & navigation hardening**
+
+- Any HTTPS download triggered in the WebView is handed to
+  `DownloadManager` (visible notification, public Downloads,
+  sanitized filename from RFC 5987 `filename*=` / `filename=` /
+  MIME); `http://` and cleartext/mixed content stay blocked.
+  Session cookies are read and sent ONLY for exact `muse.ai` —
+  never fetched or attached for other hosts.
+- `blob:` and `data:` downloads use a single-use nonce-bound JS
+  bridge (`MCSafeDownloadBridge`): 32-byte `SecureRandom` nonce
+  bound to the triggering account, 5-minute expiry, strict chunk
+  sequence, 512 KB per-chunk cap, 200 MB total cap, streaming
+  writes (`MediaStore.Downloads` `IS_PENDING` on API 29+, fallback
+  on API 26–28), and partial cleanup on failure/abort/expiry.
+- `shouldOverrideUrlLoading` only forwards safe external schemes
+  (`tel`, `mailto`, `sms`, `smsto`, `geo`) to `ACTION_VIEW` and
+  blocks `intent://`, `market://`, `file://`, `content://`,
+  `javascript:`, `data:`, `blob:`, and `about:` navigations.
 
 **v1.5.0 — audit fixes**
 
