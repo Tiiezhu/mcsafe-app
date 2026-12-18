@@ -387,7 +387,7 @@ class MainActivity : FragmentActivity() {
         // already set by then (seed -> applyUiSettings -> restart
         // -> seed again keeps the explicit choice).
         val storedThemeStyleId = UiPrefs.getThemeStyle(this)
-        val themeStyle = if (!UiPrefs.isThemeBrightMigrated(this)) {
+        val afterBrightMigration = if (!UiPrefs.isThemeBrightMigrated(this)) {
             UiPrefs.setThemeBrightMigrated(this, true)
             if (storedThemeStyleId == AppThemeStyle.MIDNIGHT.id) {
                 UiPrefs.setThemeStyle(this, AppThemeStyle.TERANG.id)
@@ -397,6 +397,24 @@ class MainActivity : FragmentActivity() {
             }
         } else {
             AppThemeStyle.fromId(storedThemeStyleId)
+        }
+        // v1.7.0: migrasi satu kali Terang -> Lembut. Nilai "terang"
+        // tersimpan implisit setiap pengaturan lain diubah pada v1.5.7+,
+        // sehingga tidak bisa dibedakan dari pilihan sadar Terang
+        // (trade-off yang sama seperti migrasi v1.5.8). Gaya lain
+        // (Midnight/Grafit/Material You) adalah pilihan sadar dan tidak
+        // disentuh; bendera ditandai sekali agar pilihan Terang sesudah
+        // v1.7.0 tetap dipertahankan.
+        val themeStyle = if (!UiPrefs.isThemeLembutMigrated(this)) {
+            UiPrefs.setThemeLembutMigrated(this, true)
+            if (afterBrightMigration == AppThemeStyle.TERANG) {
+                UiPrefs.setThemeStyle(this, AppThemeStyle.LEMBUT.id)
+                AppThemeStyle.LEMBUT
+            } else {
+                afterBrightMigration
+            }
+        } else {
+            afterBrightMigration
         }
         val storedWallpaper = UiPrefs.getCustomWallpaper(this)
         val storedProfile = UiPrefs.getBannerProfile(this)
@@ -674,7 +692,9 @@ class MainActivity : FragmentActivity() {
                                                 profilePickerLauncher.launch(
                                                     arrayOf("image/*", "video/*")
                                                 )
-                                            }
+                                            },
+                                            appLockEnabled = appLockEnabled,
+                                            onLockNow = { isUnlocked = false }
                                         )
                                         if (showAddSheet) {
                                             AddAccountSheet(
@@ -703,6 +723,9 @@ class MainActivity : FragmentActivity() {
                                         CustomizeScreen(
                                             uiSettings = uiSettings,
                                             onUiSettingsChange = { applyUiSettings(it) },
+                                            onForceDarkChange = {
+                                                webViewManager.applyForceDarkToAll(it)
+                                            },
                                             onPickWallpaper = {
                                                 wallpaperPickerLauncher.launch(
                                                     arrayOf("image/*", "video/*")

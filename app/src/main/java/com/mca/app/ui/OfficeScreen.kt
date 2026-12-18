@@ -30,8 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -420,12 +418,9 @@ private fun OfficeRoomContent(
     // room that waits for a decision without showing this strip.
     if (needsAttention) {
         Spacer(Modifier.height(12.dp))
-        Card(
+        SolidCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer
-            )
+            containerColor = MaterialTheme.colorScheme.errorContainer
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(

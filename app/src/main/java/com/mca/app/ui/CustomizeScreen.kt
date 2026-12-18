@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,10 +51,19 @@ fun CustomizeScreen(
     onPickProfile: () -> Unit,
     onRemoveProfile: () -> Unit,
     onPickBannerBg: () -> Unit,
-    onRemoveBannerBg: () -> Unit
+    onRemoveBannerBg: () -> Unit,
+    // Terapkan "Gelapkan halaman" ke WebView hangat saat itu juga,
+    // bukan menunggu onResume berikutnya.
+    onForceDarkChange: (Boolean) -> Unit = {}
 ) {
     val s = LocalAppStrings.current
+    val neo = LocalNeo.current
     val context = LocalContext.current
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = MaterialTheme.colorScheme.primary,
+        activeTrackColor = MaterialTheme.colorScheme.primary,
+        inactiveTrackColor = neo.shadowDark
+    )
     var forceDarkPage by remember {
         mutableStateOf(UiPrefs.isForceDarkPage(context))
     }
@@ -79,12 +89,7 @@ fun CustomizeScreen(
                         }
                     )
                 }
-                // v1.5.6: color style — the neutrals of the scheme
-                // (Midnight / Material You / Terang / Grafit). Kept
-                // in the same "Tema" group as the mode, separated
-                // by a hairline; tapping one previews the whole app
-                // at once, which is the preview. No new string: the
-                // style names are proper nouns, like the accents.
+                // Gaya tema memuat seluruh entri AppThemeStyle (termasuk Lembut).
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -126,6 +131,7 @@ fun CustomizeScreen(
                     onCheckedChange = {
                         forceDarkPage = it
                         UiPrefs.setForceDarkPage(context, it)
+                        onForceDarkChange(it)
                     }
                 )
             }
@@ -313,6 +319,7 @@ fun CustomizeScreen(
                     },
                     valueRange = 1f..2f,
                     steps = 3,
+                    colors = sliderColors,
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -429,6 +436,7 @@ fun CustomizeScreen(
                     },
                     valueRange = 0f..0.8f,
                     steps = 7,
+                    colors = sliderColors,
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 )

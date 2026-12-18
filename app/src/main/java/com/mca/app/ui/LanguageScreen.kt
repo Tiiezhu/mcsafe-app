@@ -6,10 +6,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
- * Language screen (v1.5.3, brief §5): one card — auto-detect plus
- * all 8 languages as radio rows. Reached from drawer item 4.
+ * Layar Bahasa (v1.7.0): deteksi otomatis perangkat plus 8 bahasa
+ * dengan baris RadioRow neumorphism (label 15sp).
  */
 @Composable
 fun LanguageScreen(
@@ -19,13 +20,15 @@ fun LanguageScreen(
     val s = LocalAppStrings.current
     SettingsCard {
         Text(
-            s.settings.languageLabel,
+            text = s.settings.languageLabel,
             style = MaterialTheme.typography.bodyLarge,
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(
                 start = 16.dp,
                 end = 16.dp,
-                top = 16.dp,
-                bottom = 8.dp
+                top = 12.dp,
+                bottom = 6.dp
             )
         )
         RadioRow(

@@ -13,6 +13,7 @@ object UiPrefs {
     private const val KEY_FONT_SCALE = "font_scale"
     private const val KEY_THEME_STYLE = "theme_style"
     private const val KEY_THEME_BRIGHT_MIGRATED = "theme_bright_migrated"
+    private const val KEY_THEME_LEMBUT_MIGRATED = "theme_lembut_migrated"
     private const val KEY_DATA_SAVER = "data_saver"
     private const val KEY_FORCE_DARK_PAGE = "force_dark_page"
     private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
@@ -46,15 +47,11 @@ object UiPrefs {
         prefs(context).edit().putFloat(KEY_FONT_SCALE, value.coerceIn(0.85f, 1.3f)).apply()
     }
 
-    // v1.5.6: color style (Midnight / Material You / Terang /
-    // Grafit). Same pattern as font scale: UiPrefs owns the key,
-    // MainActivity seeds UiSettings from it and persists it with
-    // the rest of the settings. v1.5.7: the default is now Terang
-    // (bright, eye-friendly) instead of Midnight — a stored
-    // choice still wins, only never-chosen users move.
+    // v1.7.0: default gaya warna kini Lembut (neumorphism); pilihan
+    // yang sudah tersimpan tetap menang.
     fun getThemeStyle(context: Context): String =
-        prefs(context).getString(KEY_THEME_STYLE, AppThemeStyle.TERANG.id)
-            ?: AppThemeStyle.TERANG.id
+        prefs(context).getString(KEY_THEME_STYLE, AppThemeStyle.LEMBUT.id)
+            ?: AppThemeStyle.LEMBUT.id
 
     fun setThemeStyle(context: Context, id: String) {
         prefs(context).edit().putString(KEY_THEME_STYLE, id).apply()
@@ -70,6 +67,15 @@ object UiPrefs {
 
     fun setThemeBrightMigrated(context: Context, migrated: Boolean) {
         prefs(context).edit().putBoolean(KEY_THEME_BRIGHT_MIGRATED, migrated).apply()
+    }
+
+    // v1.7.0: bendera migrasi satu kali Terang -> Lembut (pola sama
+    // seperti flag bright agar pilihan Terang sesudah migrasi bertahan).
+    fun isThemeLembutMigrated(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_THEME_LEMBUT_MIGRATED, false)
+
+    fun setThemeLembutMigrated(context: Context, migrated: Boolean) {
+        prefs(context).edit().putBoolean(KEY_THEME_LEMBUT_MIGRATED, migrated).apply()
     }
 
     fun isDataSaver(context: Context): Boolean =

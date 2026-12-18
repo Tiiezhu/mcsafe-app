@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,10 +61,11 @@ fun AboutScreen(
                             "${s.settings.updateAvailable} ${state.tag}",
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        OutlinedButton(
+                        SecondaryButton(
+                            text = s.settings.updateOpenReleases,
                             onClick = { onOpenUrl(state.url) },
                             modifier = Modifier.padding(top = 8.dp)
-                        ) { Text(s.settings.updateOpenReleases) }
+                        )
                     }
                     UpdateState.Failed -> Text(
                         s.settings.updateFailed,
@@ -102,7 +102,15 @@ fun AboutScreen(
                         .heightIn(max = 480.dp)
                 ) {
                     Text(
-                        "1.6.3 (baru): Foto profil video/GIF kini " +
+                        "1.7.0 (baru): Tampilan dibuat ulang neumorphism + claymorphism — " +
+                            "permukaan lembut timbul/cekung, gaya tema baru Lembut jadi bawaan " +
+                            "(gaya lama tetap bisa dipilih di Kostumisasi), kartu akun aktif " +
+                            "gradasi, tab bawah Akun/Aktivitas/Ruang/Pengaturan, drawer baru " +
+                            "dengan mode gelap + kunci aplikasi, sheet ganti akun cepat dari " +
+                            "avatar header, toggle dan kolom teks cekung. Semua fitur lama tetap " +
+                            "ada: wallpaper kustom, banner profil + zoom, transparansi kartu, " +
+                            "Grid/Daftar, Jadwal Agentic, Kantor.\n\n" +
+                            "1.6.3: Foto profil video/GIF kini " +
                             "benar-benar terpotong lingkaran — clip " +
                             "Compose tidak memotong AndroidView, jadi " +
                             "video kini memakai TextureView + MediaPlayer " +

@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -234,8 +233,9 @@ private fun RoomListCard(
     onDelete: () -> Unit
 ) {
     val s = LocalAppStrings.current
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable { onOpen() }
+    SolidCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpen
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -668,10 +668,7 @@ private fun RoomRunView(
                 ?.takeIf { it.openCount == 0 }
         }
         if (unopenedMembers.isNotEmpty() && !isRoomActive) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
+            SolidCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
                         text = unopenedMembers.joinToString(", ") { it.label } +
@@ -763,10 +760,7 @@ private fun RoomRunView(
         }
         if (needsAttention) {
             Spacer(Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
+            SolidCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
                         text = s.rooms.roomNeedsAttention,
@@ -846,7 +840,7 @@ private fun RoomMessageCard(
         RoomStage.REVIEW -> s.rooms.roomStepReview
         RoomStage.REVISE -> s.rooms.roomStepRevise
     }
-    Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
+    SolidCard(Modifier.fillMaxWidth(), onClick = { expanded = !expanded }) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -952,7 +946,7 @@ private fun RoomResultsTab(room: Room) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(room.artifacts, key = { it.kind.name }) { artifact ->
             var expanded by remember { mutableStateOf(false) }
-            Card(Modifier.fillMaxWidth()) {
+            SolidCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(

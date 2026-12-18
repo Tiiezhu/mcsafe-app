@@ -2,11 +2,13 @@ package com.mca.app.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,11 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /**
- * Settings screen (v1.5.3, brief §5): Data only — app lock, data
- * saver, auto quota sync, export / import / erase, plus the
- * Performance section (clear cache, memory boost, sleep all).
- * Everything else moved to its own screen: Profile, Customize,
- * Language, About. Reached from drawer item 5.
+ * Layar Pengaturan data dan performa (v1.7.0). Dibungkus di dalam
+ * SubScreenScaffold sehingga tidak menambah padding horizontal lagi.
  */
 @Composable
 fun SettingsScreen(
@@ -42,9 +41,7 @@ fun SettingsScreen(
     var dataSaver by remember { mutableStateOf(UiPrefs.isDataSaver(context)) }
     var autoQuotaSync by remember { mutableStateOf(UiPrefs.isAutoQuotaSync(context)) }
     var showWipe by remember { mutableStateOf(false) }
-    Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         SectionTitle(s.workspace.monitorSettings)
         SettingsCard {
             SwitchRow(
@@ -75,7 +72,7 @@ fun SettingsScreen(
             NavRow(s.workspace.importAccounts, onClick = onImportAccounts)
             NavRow(s.workspace.wipeAllData, onClick = { showWipe = true })
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         PerformanceSection(
             onClearCache = onClearCache,
             onMemoryBoost = onMemoryBoost,
@@ -88,7 +85,17 @@ fun SettingsScreen(
             title = { Text(s.workspace.wipeTitle) },
             text = { Text(s.workspace.wipeBody) },
             confirmButton = {
-                Button(onClick = { showWipe = false; onWipeAllData() }) { Text(s.workspace.wipeConfirm) }
+                // Tombol destruktif memakai Button Material dengan warna error + radius 20dp.
+                Button(
+                    onClick = { showWipe = false; onWipeAllData() },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text(s.workspace.wipeConfirm)
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showWipe = false }) { Text(s.accounts.cancel) }

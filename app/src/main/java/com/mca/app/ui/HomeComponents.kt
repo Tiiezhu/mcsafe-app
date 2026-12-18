@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Komponen bersama layar utama: chip status, bilah kuota, kartu
@@ -28,18 +29,23 @@ import androidx.compose.ui.unit.dp
  * 8dp chip) dan satu skala jarak (8dp) di seluruh layar.
  */
 
-/** Pil kecil status (mis. "Aktif di RAM", "Kuota menipis!"). */
+/** Pil kecil status (mis. "Aktif", "Kuota habis") bergaya neumorphism. */
 @Composable
 fun StatusChip(text: String, containerColor: Color, contentColor: Color) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = containerColor,
-        contentColor = contentColor
+    Box(
+        modifier = Modifier
+            .neoRaised(shape = CircleShape, elevation = NeoElevation.TINY)
+            .background(containerColor, CircleShape)
+            .clip(CircleShape)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            color = contentColor,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
         )
     }
 }
@@ -96,8 +102,8 @@ fun SectionHeader(
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = fontFamily),
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = fontFamily),
+            fontWeight = FontWeight.SemiBold,
             color = color ?: MaterialTheme.colorScheme.onSurface
         )
         if (countText != null) {
@@ -146,6 +152,7 @@ fun InfoRow(label: String, value: String) {
 @Composable
 fun ActivityChart(points: List<DailyActivityPoint>, modifier: Modifier = Modifier) {
     val s = LocalAppStrings.current
+    val neo = LocalNeo.current
     val max = (points.maxOfOrNull { it.count } ?: 0).coerceAtLeast(1)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(s.nav.activityTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -173,9 +180,9 @@ fun ActivityChart(points: List<DailyActivityPoint>, modifier: Modifier = Modifie
                         modifier = Modifier
                             .width(22.dp)
                             .height(barHeight)
-                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                             .background(
-                                if (index == points.lastIndex) MaterialTheme.colorScheme.secondary
+                                if (index == points.lastIndex) neo.accentText
                                 else MaterialTheme.colorScheme.primary
                             )
                     )

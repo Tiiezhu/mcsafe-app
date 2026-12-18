@@ -3,6 +3,43 @@
 All notable changes to MCSafe App. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.0] - 2026-12-18
+
+### Changed
+
+- Redesign antarmuka bergaya neumorphism + claymorphism di seluruh layar
+  aplikasi: permukaan lembut timbul/cekung (`NeoCard`, `SolidCard`,
+  `NeoIconButton`, `ClayAvatar`, `SecondaryButton`, `RadioIndicator`,
+  `NeoToggle`, `NeoTextField`) tanpa menambah dependensi baru.
+- Gaya tema baru **Lembut** menjadi bawaan (mengikuti mode terang/gelap)
+  dengan migrasi satu kali bagi pengguna lama dari bawaan **Terang**;
+  gaya lama (Midnight, Material You, Terang, Grafit) tetap tersedia di
+  Kostumisasi.
+- Navigasi beranda diperbarui: tab bawah mengambang (`BottomTabBar`:
+  Akun, Aktivitas, Ruang, Pengaturan), kartu akun aktif/terakhir
+  bergradasi, sheet ganti akun cepat dari avatar header, serta drawer
+  samping baru dengan toggle Mode gelap dan tombol Kunci aplikasi saat
+  fitur kunci aktif.
+- Layar sekunder (`SubScreenScaffold`, Profil, Aktivitas, Bantuan,
+  Statistik, Jadwal Agentic, Pengaturan, Kostumisasi, Bahasa, Tentang,
+  Layar Kunci, dan sheet Tambah Akun) mengikuti skala tipografi token
+  (`MuseTypography`) dan komponen neumorphism baru. Semua fitur v1.6.x
+  dipertahankan (wallpaper kustom, banner profil + zoom, transparansi
+  kartu, Grid/Daftar, Jadwal Agentic, Kantor).
+
+### Fixed
+
+- Layar Pengaturan (`SettingsScreen`) tidak lagi mengalami padding
+  horizontal ganda di dalam `SubScreenScaffold` (sebelumnya 32dp karena
+  scaffold dan layar sama-sama memberi padding horizontal; kini seragam
+  20dp dari scaffold).
+- Kepadatan daftar (Padat/Nyaman di Kostumisasi) kini benar-benar
+  berpengaruh ke jarak kartu beranda — sebelumnya tersimpan tetapi tidak
+  dibaca layar mana pun. Pemilih warna aksen juga berlaku di gaya
+  Lembut (bawaan Blue tetap token persis), dan toggle "Gelapkan
+  halaman" langsung diterapkan ke WebView hangat tanpa menunggu
+  aplikasi dijeda/dilanjutkan.
+
 ## [1.6.3] - 2026-12-07
 
 ### Fixed

@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,20 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * v1.5.0 — "Performa" section: Bersihkan Cache, Peningkatan
- * Memori, Tidurkan Semua Akun. Since v1.5.3 it lives in Settings
- * only (removed from Home, brief §5).
- *
- * This file only draws the rows. The wiring (what each callback
- * does) lives in MainActivity:
- *   onClearCache  -> SafeWebViewManager.clearCache()
- *                    + toast s.settings.toastCacheCleared
- *   onMemoryBoost -> clearCache() + sleepAllAccounts()
- *                    + toast s.settings.toastMemoryBoosted
- *   onSleepAll    -> sleepAllAccounts() + toast s.accounts.toastSlept
- *
- * v1.5.3: solid card + the main action (Memory Boost) as a full
- * width primary button; the other two stay plain rows.
+ * Seksi Performa (v1.7.0): Bersihkan Cache, Tidurkan Semua Akun, dan
+ * tombol utama Peningkatan Memori. Semua callback tetap di MainActivity.
  */
 @Composable
 fun PerformanceSection(
@@ -41,22 +29,12 @@ fun PerformanceSection(
 ) {
     val s = LocalAppStrings.current
     Column(modifier = modifier) {
-        Text(
-            text = s.settings.performance,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        SolidCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column {
-                PerformanceRow(s.settings.clearCache, onClearCache)
-                PerformanceRow(s.accounts.sleepAll, onSleepAll)
-            }
+        SectionTitle(s.settings.performance)
+        SettingsCard {
+            PerformanceRow(s.settings.clearCache, onClearCache)
+            PerformanceRow(s.accounts.sleepAll, onSleepAll)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         PrimaryButton(
             text = s.settings.memoryBoost,
             onClick = onMemoryBoost,
@@ -68,11 +46,18 @@ fun PerformanceSection(
 @Composable
 private fun PerformanceRow(label: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }

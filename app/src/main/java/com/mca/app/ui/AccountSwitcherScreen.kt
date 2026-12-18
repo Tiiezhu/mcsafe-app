@@ -1,9 +1,13 @@
 package com.mca.app.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,24 +31,20 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,8 +52,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
@@ -65,38 +64,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.mca.app.BuildConfig
 import kotlinx.coroutines.launch
 
 /**
- * Home screen (v1.5.3, Midnight ledger).
+ * Layar beranda akun bergaya neumorphism (v1.7.0).
  *
- * One job: open the right Muse account fast. Accounts are 1:1
- * cells in an adaptive grid (3 columns on a 360dp phone), each
- * with a Sleep toggle so idle accounts stop holding a warm
- * WebView (RAM). Navigation is a solid side menu (drawer) + a
- * floating pill (Home / Ruang / Pengaturan); Monitor / Sessions /
- * Activity / Stats are separate screens reached from Profile,
- * Help is its own screen, and the 7 drawer items each open their
- * own screen (no merged Settings scroll).
- *
- * v1.5.3 (diagnosis Bug 1): NO pressScale on the "+" cell or the
- * account cells — detectTapGestures consumes the tap before the
- * outer clickable, which is why the "+" cell never opened.
- * v1.5.3 (diagnosis Bug 2): the account note is gone — rename the
- * account instead (long-press a card, "Ubah nama akun").
- * No cookie/RAM status text anywhere on this screen: the only
- * count is "N Aktif • M Sleep". Everything shown is real data.
- * The lists pad their bottom so nothing hides behind the
- * floating pill.
- * v1.6.0 ala Musang: wallpaper beranda di belakang konten,
- * toggle Grid/Daftar, kartu daftar besar dengan pill status
- * nyata (Aktif/Idle/Sleep/Sesi habis), dan layar Jadwal Agentic.
+ * Satu tujuan utama: membuka akun Muse yang tepat dengan cepat.
+ * Layout Grid 1:1 dan Daftar berbagi blok header yang sama: tombol
+ * menu + judul + avatar ganti akun cepat, tab segmen filter, kartu
+ * akun aktif/terakhir (hanya saat filter Semua dan pencarian kosong
+ * agar akun tidak tampil ganda), banner v1.6.x, baris hitungan +
+ * chip layout, dan kolom pencarian. Navigasi bawah memakai
+ * [BottomTabBar] mengambang dari Neo.kt.
  */
 @Composable
 fun AccountSwitcherScreen(
@@ -112,15 +106,19 @@ fun AccountSwitcherScreen(
     onRenameAccount: (MuseAccount, String) -> Unit,
     onNavigateToScreen: (Screen) -> Unit,
     onOpenRooms: () -> Unit,
-    // v1.5.4 — Kantor: drawer item 8 opens the office.
+    // v1.5.4 — Kantor: drawer item 8 membuka layar Kantor.
     onOpenOffice: () -> Unit,
-    // v1.6.0 ala Musang: status hangat untuk pill + wallpaper/layout.
+    // v1.6.0: status hangat untuk pill + wallpaper/layout.
     warmAccountIds: Set<String>,
     uiSettings: UiSettings,
     onUiSettingsChange: (UiSettings) -> Unit,
     // v1.6.1: ketuk foto profil banner untuk menggantinya.
-    onPickProfile: () -> Unit = {}
+    onPickProfile: () -> Unit = {},
+    // v1.7.0: tombol kunci langsung di drawer (hanya tampil saat aktif).
+    appLockEnabled: Boolean = false,
+    onLockNow: () -> Unit = {}
 ) {
+    val s = LocalAppStrings.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     fun closeDrawer() {
@@ -128,17 +126,25 @@ fun AccountSwitcherScreen(
     }
     ModalNavigationDrawer(
         drawerState = drawerState,
-        scrimColor = Color.Black.copy(alpha = 0.32f),
+        scrimColor = Color(0xFF2A2F45).copy(alpha = 0.4f),
         drawerContent = {
             ModalDrawerSheet(
+                drawerShape = RoundedCornerShape(topEnd = 34.dp, bottomEnd = 34.dp),
                 drawerContainerColor = MaterialTheme.colorScheme.surface,
                 drawerContentColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.width(280.dp)
+                modifier = Modifier.width(296.dp)
             ) {
                 DrawerContent(
                     accountsCount = accounts.size,
                     selected = DrawerItem.HOME,
                     drawerOpen = drawerState.currentValue == DrawerValue.Open,
+                    uiSettings = uiSettings,
+                    onUiSettingsChange = onUiSettingsChange,
+                    appLockEnabled = appLockEnabled,
+                    onLockNow = {
+                        closeDrawer()
+                        onLockNow()
+                    },
                     onHome = { closeDrawer() },
                     onProfile = { closeDrawer(); onNavigateToScreen(Screen.Profile) },
                     onCustomize = { closeDrawer(); onNavigateToScreen(Screen.Customize) },
@@ -152,48 +158,62 @@ fun AccountSwitcherScreen(
         }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // v1.6.0: wallpaper beranda (preset/kustom) di belakang
-            // konten; tanpa wallpaper tidak menggambar apa-apa.
+            // Wallpaper beranda di belakang konten; tanpa wallpaper tidak menggambar apa-apa.
             HomeWallpaperBackground(
                 preset = uiSettings.wallpaperPreset,
                 customKind = uiSettings.customWallpaperKind,
                 customFileName = uiSettings.customWallpaperFile
             )
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                AccountsGridHome(
-                    accounts = accounts,
-                    selectedFilter = selectedFilter,
-                    mascotAnimation = mascotAnimation,
-                    onFilterSelected = onFilterSelected,
-                    onOpenAccount = onOpenAccount,
-                    onAddAccountClick = onAddAccountClick,
-                    onResetSession = onResetSession,
-                    onDeleteAccount = onDeleteAccount,
-                    onSleepToggle = onSleepToggle,
-                    onRenameAccount = onRenameAccount,
-                    onOpenRooms = onOpenRooms,
-                    warmAccountIds = warmAccountIds,
-                    uiSettings = uiSettings,
-                    onUiSettingsChange = onUiSettingsChange,
-                    onPickProfile = onPickProfile
-                )
-            }
-            FloatingNavPill(
-                selected = DrawerItem.HOME,
-                onHomeClick = {},
-                onRoomsClick = onOpenRooms,
-                onSettingsClick = { onNavigateToScreen(Screen.Settings) },
-                onMenuClick = { scope.launch { drawerState.open() } },
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+            AccountsHomeContent(
+                accounts = accounts,
+                selectedFilter = selectedFilter,
+                mascotAnimation = mascotAnimation,
+                onFilterSelected = onFilterSelected,
+                onOpenAccount = onOpenAccount,
+                onAddAccountClick = onAddAccountClick,
+                onResetSession = onResetSession,
+                onDeleteAccount = onDeleteAccount,
+                onSleepToggle = onSleepToggle,
+                onRenameAccount = onRenameAccount,
+                onOpenRooms = onOpenRooms,
+                onOpenDrawer = { scope.launch { drawerState.open() } },
+                warmAccountIds = warmAccountIds,
+                uiSettings = uiSettings,
+                onUiSettingsChange = onUiSettingsChange,
+                onPickProfile = onPickProfile
+            )
+            BottomTabBar(
+                items = listOf(
+                    NeoTab(NeoIcons.User, s.nav.tabAccounts),
+                    NeoTab(NeoIcons.Bell, s.nav.tabActivity),
+                    NeoTab(NeoIcons.Group, s.workspace.roomsTitle),
+                    NeoTab(NeoIcons.Settings, s.nav.tabSettings)
+                ),
+                selectedIndex = 0,
+                onSelect = { index ->
+                    when (index) {
+                        0 -> closeDrawer()
+                        1 -> onNavigateToScreen(Screen.Activity)
+                        2 -> onOpenRooms()
+                        3 -> onNavigateToScreen(Screen.Settings)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
             )
         }
     }
 }
 
-/** Accounts home (v1.5.3): animated banner → 1:1 grid → Ruang. */
+/**
+ * Konten beranda akun (Grid atau Daftar) beserta sheet kelola,
+ * sheet ganti akun cepat, dan dialog ubah nama. Padding horizontal
+ * 20dp dipasang lewat contentPadding lazy container agar bayangan
+ * timbul neumorphism di tepi kartu tidak terpotong viewport.
+ */
 @Composable
-private fun AccountsGridHome(
+private fun AccountsHomeContent(
     accounts: List<MuseAccount>,
     selectedFilter: AccountFilter,
     mascotAnimation: Boolean,
@@ -205,6 +225,7 @@ private fun AccountsGridHome(
     onSleepToggle: (MuseAccount) -> Unit,
     onRenameAccount: (MuseAccount, String) -> Unit,
     onOpenRooms: () -> Unit,
+    onOpenDrawer: () -> Unit,
     warmAccountIds: Set<String>,
     uiSettings: UiSettings,
     onUiSettingsChange: (UiSettings) -> Unit,
@@ -214,7 +235,9 @@ private fun AccountsGridHome(
     var query by remember { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<MuseAccount?>(null) }
     var manageTarget by remember { mutableStateOf<MuseAccount?>(null) }
+    var showQuickSwitch by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
 
     val filteredByStatus = when (selectedFilter) {
         AccountFilter.ALL -> accounts
@@ -225,172 +248,244 @@ private fun AccountsGridHome(
     else filteredByStatus.filter { it.label.contains(query, ignoreCase = true) }
     val activeCount = accounts.count { !it.sleeping }
     val sleepCount = accounts.size - activeCount
-    // v1.6.3: warna kartu beranda — surface yang sama dengan alpha
-    // slider transparansi (0 = pekat … 0.8 = 80% transparan).
+    // Warna kartu beranda mengikuti slider transparansi di atas wallpaper.
     val cardColor = MaterialTheme.colorScheme.surface
         .copy(alpha = 1f - uiSettings.cardTransparency)
+    val mainColor = mainTextColor(uiSettings)
+    // Kepadatan daftar (Kostumisasi): Padat = gap rapat, Nyaman = lega.
+    // Sebelumnya LocalCompact tidak dibaca layar mana pun (kontrol mati).
+    val compact = LocalCompact.current
+
+    // Akun unggulan dari data nyata: hangat pertama (aktif, tidak sleep/expired),
+    // atau terakhir dibuka (> 0); bila nihil kartu disembunyikan.
+    val warmActive = accounts.firstOrNull {
+        it.id in warmAccountIds && !it.sleeping && !it.sessionExpired
+    }
+    val featuredAccount: MuseAccount?
+    val featuredLabel: String?
+    if (warmActive != null) {
+        featuredAccount = warmActive
+        featuredLabel = s.accounts.activeNowLabel
+    } else {
+        val lastOpened = accounts
+            .filter { it.lastOpenedEpochMs > 0L }
+            .maxByOrNull { it.lastOpenedEpochMs }
+        featuredAccount = lastOpened
+        featuredLabel = if (lastOpened != null) s.accounts.lastAccountLabel else null
+    }
+
+    // Avatar header tampil selama ada minimal satu akun agar sheet ganti cepat bisa dibuka.
+    val headerAvatarAccount = featuredAccount ?: accounts.firstOrNull()
+    val showActiveCard = selectedFilter == AccountFilter.ALL &&
+        query.isBlank() &&
+        featuredAccount != null &&
+        featuredLabel != null
+    // Saat kartu aktif tampil, keluarkan akun itu dari daftar/grid agar tidak dobel.
+    val displayedAccounts = if (showActiveCard && featuredAccount != null) {
+        visible.filterNot { it.id == featuredAccount.id }
+    } else {
+        visible
+    }
+    val showOtherHeader = showActiveCard && displayedAccounts.isNotEmpty()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        // v1.6.0: Daftar = kartu besar ala Musang (LazyColumn),
-        // Grid = grid 1:1 seperti sebelumnya.
         if (uiSettings.homeLayout == HomeLayout.LIST) {
-            AccountsListHome(
-                accounts = accounts,
-                visibleAccounts = visible,
-                activeCount = activeCount,
-                sleepCount = sleepCount,
-                selectedFilter = selectedFilter,
-                mascotAnimation = mascotAnimation,
-                warmAccountIds = warmAccountIds,
-                uiSettings = uiSettings,
-                query = query,
-                onQueryChange = { query = it },
-                onFilterSelected = onFilterSelected,
-                onOpenAccount = onOpenAccount,
-                onAddAccountClick = onAddAccountClick,
-                onSleepToggle = onSleepToggle,
-                onLongPress = { manageTarget = it },
-                onOpenRooms = onOpenRooms,
-                onUiSettingsChange = onUiSettingsChange,
-                onPickProfile = onPickProfile
-            )
-        } else {
-        // 1:1 cells (brief §6): 3 columns on a 360dp phone, a cell
-        // is ~104dp — small enough that more fit side by side.
-        val columns = (maxWidth / 104.dp).toInt().coerceAtLeast(3)
-        LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Fixed(columns),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp)
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                AnimatedBanner(
-                    scrollOffsetPx = gridState.firstVisibleItemScrollOffset,
-                    mascotAnimation = mascotAnimation,
-                    showInfo = true,
-                    accounts = accounts,
-                    warmAccountIds = warmAccountIds,
-                    textFont = uiSettings.textFont,
-                    profileKind = uiSettings.profileKind,
-                    profileFile = uiSettings.profileFile,
-                    profileZoom = uiSettings.profileZoom,
-                    bannerBgKind = uiSettings.bannerBgKind,
-                    bannerBgFile = uiSettings.bannerBgFile,
-                    onPickProfile = onPickProfile
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 16.dp,
+                    bottom = 110.dp
                 )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                HomeCountRow(
-                    activeCount = activeCount,
-                    sleepCount = sleepCount,
-                    uiSettings = uiSettings,
-                    onUiSettingsChange = onUiSettingsChange
-                )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                HomeFilterRow(
-                    selectedFilter = selectedFilter,
-                    onFilterSelected = onFilterSelected,
-                    uiSettings = uiSettings
-                )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(s.accounts.searchAccounts) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (visible.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        s.accounts.noAccounts,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            ) {
+                item {
+                    HomeHeaderBlock(
+                        accounts = accounts,
+                        activeCount = activeCount,
+                        sleepCount = sleepCount,
+                        selectedFilter = selectedFilter,
+                        query = query,
+                        mainColor = mainColor,
+                        headerAvatarAccount = headerAvatarAccount,
+                        activeCardAccount = if (showActiveCard) featuredAccount else null,
+                        activeCardLabel = if (showActiveCard) featuredLabel else null,
+                        showOtherHeader = showOtherHeader,
+                        bannerScrollOffsetPx = if (listState.firstVisibleItemIndex == 0) {
+                            listState.firstVisibleItemScrollOffset
+                        } else {
+                            0
+                        },
+                        mascotAnimation = mascotAnimation,
+                        warmAccountIds = warmAccountIds,
+                        uiSettings = uiSettings,
+                        onOpenDrawer = onOpenDrawer,
+                        onOpenQuickSwitch = { if (accounts.isNotEmpty()) showQuickSwitch = true },
+                        onFilterSelected = onFilterSelected,
+                        onQueryChange = { query = it },
+                        onOpenAccount = onOpenAccount,
+                        onLongPressAccount = { manageTarget = it },
+                        onUiSettingsChange = onUiSettingsChange,
+                        onPickProfile = onPickProfile
+                    )
+                }
+                if (visible.isEmpty()) {
+                    item {
+                        EmptyAccountsCard(cardColor = cardColor)
+                    }
+                }
+                listItems(displayedAccounts, key = { it.id }) { account ->
+                    AccountRow(
+                        account = account,
+                        isWarm = account.id in warmAccountIds,
+                        mainColor = mainColor,
+                        cardColor = cardColor,
+                        onOpen = { onOpenAccount(account) },
+                        onSleepToggle = { onSleepToggle(account) },
+                        onLongPress = { manageTarget = account }
+                    )
+                }
+                item {
+                    PrimaryButton(
+                        text = s.accounts.addAccount,
+                        onClick = onAddAccountClick,
+                        icon = NeoIcons.Plus,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                    )
+                }
+                item {
+                    RoomsEntryCard(
+                        cardColor = cardColor,
+                        onOpenRooms = onOpenRooms
                     )
                 }
             }
-            items(visible, key = { it.id }) { account ->
-                AccountGridCell(
-                    account = account,
-                    isWarm = account.id in warmAccountIds,
-                    mainColor = mainTextColor(uiSettings),
-                    cardColor = cardColor,
-                    onOpen = { onOpenAccount(account) },
-                    onSleepToggle = { onSleepToggle(account) },
-                    onLongPress = { manageTarget = account }
+        } else {
+            // Lebar bersih dikurangi padding horizontal 40dp supaya jumlah
+            // kolom tetap 3 pada layar 360dp seperti versi sebelumnya.
+            val columns = ((maxWidth - 40.dp) / 104.dp).toInt().coerceAtLeast(3)
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Fixed(columns),
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 16.dp,
+                    bottom = 110.dp
                 )
-            }
-            item {
-                // "Tambah Akun" as a 1:1 grid cell (§6): plain
-                // clickable, NO pressScale (diagnosis Bug 1).
-                Surface(
-                    modifier = Modifier.aspectRatio(1f)
-                        .clickable(onClick = onAddAccountClick),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                        .copy(alpha = 1f - uiSettings.cardTransparency),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            s.accounts.addAccount,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold
-                        )
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    HomeHeaderBlock(
+                        accounts = accounts,
+                        activeCount = activeCount,
+                        sleepCount = sleepCount,
+                        selectedFilter = selectedFilter,
+                        query = query,
+                        mainColor = mainColor,
+                        headerAvatarAccount = headerAvatarAccount,
+                        activeCardAccount = if (showActiveCard) featuredAccount else null,
+                        activeCardLabel = if (showActiveCard) featuredLabel else null,
+                        showOtherHeader = showOtherHeader,
+                        bannerScrollOffsetPx = if (gridState.firstVisibleItemIndex == 0) {
+                            gridState.firstVisibleItemScrollOffset
+                        } else {
+                            0
+                        },
+                        mascotAnimation = mascotAnimation,
+                        warmAccountIds = warmAccountIds,
+                        uiSettings = uiSettings,
+                        onOpenDrawer = onOpenDrawer,
+                        onOpenQuickSwitch = { if (accounts.isNotEmpty()) showQuickSwitch = true },
+                        onFilterSelected = onFilterSelected,
+                        onQueryChange = { query = it },
+                        onOpenAccount = onOpenAccount,
+                        onLongPressAccount = { manageTarget = it },
+                        onUiSettingsChange = onUiSettingsChange,
+                        onPickProfile = onPickProfile
+                    )
+                }
+                if (visible.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyAccountsCard(cardColor = cardColor)
                     }
                 }
-            }
-            // Ruang last: after the account grid.
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                SolidCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = cardColor,
-                    onClick = onOpenRooms
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                items(displayedAccounts, key = { it.id }) { account ->
+                    AccountGridCell(
+                        account = account,
+                        isWarm = account.id in warmAccountIds,
+                        mainColor = mainColor,
+                        cardColor = cardColor,
+                        onOpen = { onOpenAccount(account) },
+                        onSleepToggle = { onSleepToggle(account) },
+                        onLongPress = { manageTarget = account }
+                    )
+                }
+                item {
+                    NeoCard(
+                        modifier = Modifier.aspectRatio(1f),
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            .copy(alpha = 1f - uiSettings.cardTransparency),
+                        onClick = onAddAccountClick
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Group,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            s.workspace.roomsTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = Icons.Filled.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = NeoIcons.Plus,
+                                contentDescription = null,
+                                tint = LocalNeo.current.accentText,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = s.accounts.addAccount,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    RoomsEntryCard(
+                        cardColor = cardColor,
+                        onOpenRooms = onOpenRooms
+                    )
                 }
             }
         }
-        }
+    }
+
+    if (showQuickSwitch && accounts.isNotEmpty()) {
+        QuickSwitchAccountSheet(
+            accounts = accounts,
+            warmAccountIds = warmAccountIds,
+            selectedAccountId = featuredAccount?.id,
+            onSelectAccount = { account ->
+                showQuickSwitch = false
+                onOpenAccount(account)
+            },
+            onManageAll = {
+                showQuickSwitch = false
+                onFilterSelected(AccountFilter.ALL)
+                query = ""
+            },
+            onDismiss = { showQuickSwitch = false }
+        )
     }
 
     renameTarget?.let { target ->
@@ -399,10 +494,10 @@ private fun AccountsGridHome(
             onDismissRequest = { renameTarget = null },
             title = { Text(s.accounts.renameAccount) },
             text = {
-                OutlinedTextField(
+                NeoTextField(
                     value = text,
                     onValueChange = { text = it.take(40) },
-                    placeholder = { Text(s.accounts.renameHint) },
+                    placeholder = s.accounts.renameHint,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -434,9 +529,284 @@ private fun AccountsGridHome(
 }
 
 /**
- * Baris hitungan + toggle Grid/Daftar (v1.6.0). Dipakai grid dan
- * daftar — satu-satunya tempat toggle tinggal.
+ * Blok header beranda bersama untuk layout Grid dan Daftar:
+ * 1. Tombol menu + judul + avatar ganti akun cepat
+ * 2. Tab segmen filter
+ * 3. Kartu akun aktif/terakhir (bila ada & filter Semua tanpa pencarian)
+ * 4. Banner animasi v1.6.x
+ * 5. Baris hitungan + toggle Grid/Daftar
+ * 6. Kolom pencarian + caption "Akun lainnya" bila relevan
  */
+@Composable
+private fun HomeHeaderBlock(
+    accounts: List<MuseAccount>,
+    activeCount: Int,
+    sleepCount: Int,
+    selectedFilter: AccountFilter,
+    query: String,
+    mainColor: Color,
+    headerAvatarAccount: MuseAccount?,
+    activeCardAccount: MuseAccount?,
+    activeCardLabel: String?,
+    showOtherHeader: Boolean,
+    bannerScrollOffsetPx: Int,
+    mascotAnimation: Boolean,
+    warmAccountIds: Set<String>,
+    uiSettings: UiSettings,
+    onOpenDrawer: () -> Unit,
+    onOpenQuickSwitch: () -> Unit,
+    onFilterSelected: (AccountFilter) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onOpenAccount: (MuseAccount) -> Unit,
+    onLongPressAccount: (MuseAccount) -> Unit,
+    onUiSettingsChange: (UiSettings) -> Unit,
+    onPickProfile: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // 1. Header beranda
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            NeoIconButton(
+                icon = NeoIcons.Menu,
+                contentDescription = s.nav.menuOpen,
+                onClick = onOpenDrawer
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = s.accounts.accountsTitle,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontFamily = uiSettings.textFont.family
+                    ),
+                    color = mainColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${accounts.size} ${s.accounts.connectedAccounts}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (headerAvatarAccount != null) {
+                val avatarInteraction = remember { MutableInteractionSource() }
+                ClayAvatar(
+                    initials = headerAvatarAccount.initials,
+                    size = 46.dp,
+                    seed = headerAvatarAccount.id.hashCode(),
+                    modifier = Modifier
+                        .semantics { contentDescription = s.accounts.switchAccount }
+                        .clickable(
+                            interactionSource = avatarInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onOpenQuickSwitch
+                        )
+                )
+            }
+        }
+
+        // 2. SegmentedTabs filter nyata
+        val filterIndex = when (selectedFilter) {
+            AccountFilter.ALL -> 0
+            AccountFilter.ACTIVE -> 1
+            AccountFilter.NEW -> 2
+        }
+        SegmentedTabs(
+            options = listOf(
+                s.accounts.filterAll,
+                s.accounts.filterActive,
+                s.accounts.filterNew
+            ),
+            selectedIndex = filterIndex,
+            onSelect = { index ->
+                val next = when (index) {
+                    1 -> AccountFilter.ACTIVE
+                    2 -> AccountFilter.NEW
+                    else -> AccountFilter.ALL
+                }
+                onFilterSelected(next)
+            }
+        )
+
+        // 3. Kartu akun aktif/terakhir (hanya saat filter ALL dan query kosong)
+        if (activeCardAccount != null && activeCardLabel != null) {
+            ActiveAccountCard(
+                account = activeCardAccount,
+                statusLabel = activeCardLabel,
+                isWarm = activeCardAccount.id in warmAccountIds,
+                onOpen = { onOpenAccount(activeCardAccount) },
+                onLongPress = { onLongPressAccount(activeCardAccount) }
+            )
+        }
+
+        // 4. Banner v1.6.x tetap dipertahankan dalam bingkai neumorphism radius 28dp
+        val bannerShape = RoundedCornerShape(28.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .neoRaised(shape = bannerShape, elevation = NeoElevation.NORMAL)
+                .clip(bannerShape)
+        ) {
+            AnimatedBanner(
+                scrollOffsetPx = bannerScrollOffsetPx,
+                mascotAnimation = mascotAnimation,
+                showInfo = true,
+                accounts = accounts,
+                warmAccountIds = warmAccountIds,
+                textFont = uiSettings.textFont,
+                profileKind = uiSettings.profileKind,
+                profileFile = uiSettings.profileFile,
+                profileZoom = uiSettings.profileZoom,
+                bannerBgKind = uiSettings.bannerBgKind,
+                bannerBgFile = uiSettings.bannerBgFile,
+                onPickProfile = onPickProfile
+            )
+        }
+
+        // 5. Baris hitungan + toggle Grid/Daftar
+        HomeCountRow(
+            activeCount = activeCount,
+            sleepCount = sleepCount,
+            uiSettings = uiSettings,
+            onUiSettingsChange = onUiSettingsChange
+        )
+
+        // 6. Pencarian neumorphism
+        NeoTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = s.accounts.searchAccounts,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (showOtherHeader) {
+            Text(
+                text = s.accounts.otherAccounts,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = uiSettings.textFont.family
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = mainColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * Kartu sorotan akun aktif/terakhir bergradasi 145 derajat.
+ * Memakai InteractionSource sendiri agar ketuk & tekan-lama
+ * memberi umpan balik tekan tanpa konflik sentuhan.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ActiveAccountCard(
+    account: MuseAccount,
+    statusLabel: String,
+    isWarm: Boolean,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    val neo = LocalNeo.current
+    val shape = RoundedCornerShape(28.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val motionOn = rememberNeoMotionEnabled()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = tween(durationMillis = if (motionOn) 220 else 0),
+        label = "activeAccountCardScale"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .neoRaised(shape = shape, elevation = NeoElevation.LARGE, pressed = pressed)
+            .clip(shape)
+            .drawBehind {
+                // Vektor arah 145deg searah jarum jam dari utara: (sin 145°, -cos 145°).
+                val ux = 0.57357645f
+                val uy = 0.81915206f
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.5f
+                val halfSpan = (ux * size.width + uy * size.height) * 0.5f
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(neo.gradientStart, neo.gradientEnd),
+                        start = Offset(cx - ux * halfSpan, cy - uy * halfSpan),
+                        end = Offset(cx + ux * halfSpan, cy + uy * halfSpan)
+                    )
+                )
+            }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onOpen,
+                onLongClick = onLongPress
+            )
+            .padding(18.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ClayAvatar(
+                initials = account.initials,
+                size = 54.dp,
+                seed = account.id.hashCode(),
+                white = true
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = statusLabel,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.06.em,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = account.label,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = account.lastOpenedText,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            AgentStatusPill(agentStatusFor(account, isWarm))
+        }
+    }
+}
+
+/** Baris hitungan akun aktif/sleep + chip toggle Grid/Daftar. */
 @Composable
 private fun HomeCountRow(
     activeCount: Int,
@@ -453,234 +823,96 @@ private fun HomeCountRow(
         Text(
             "$activeCount ${s.accounts.statusActive} • $sleepCount ${s.accounts.statusSleep}",
             style = MaterialTheme.typography.bodyMedium,
-            // v1.6.2: baris hitungan memakai warna teks utama.
-            color = mainTextColor(uiSettings)
+            color = mainTextColor(uiSettings),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.width(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeLayout.entries.forEach { layout ->
-                FilterChip(
+                NeoChip(
+                    text = when (layout) {
+                        HomeLayout.GRID -> s.accounts.layoutGrid
+                        HomeLayout.LIST -> s.accounts.layoutList
+                    },
                     selected = uiSettings.homeLayout == layout,
-                    onClick = { onUiSettingsChange(uiSettings.copy(homeLayout = layout)) },
-                    label = {
-                        Text(
-                            when (layout) {
-                                HomeLayout.GRID -> s.accounts.layoutGrid
-                                HomeLayout.LIST -> s.accounts.layoutList
-                            }
-                        )
-                    }
+                    onClick = { onUiSettingsChange(uiSettings.copy(homeLayout = layout)) }
                 )
             }
         }
     }
 }
 
-/** Baris judul + filter status. Dipakai grid dan daftar. */
+/** Kartu keadaan kosong supaya pesan tidak telanjang di atas wallpaper/latar. */
 @Composable
-private fun HomeFilterRow(
-    selectedFilter: AccountFilter,
-    onFilterSelected: (AccountFilter) -> Unit,
-    uiSettings: UiSettings
-) {
+private fun EmptyAccountsCard(cardColor: Color) {
     val s = LocalAppStrings.current
-    Row(
+    NeoCard(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        shape = RoundedCornerShape(22.dp),
+        containerColor = cardColor
     ) {
-        // v1.6.1: judul seksi memakai font pilihan user.
-        // v1.6.2: judul memakai warna teks utama.
-        SectionHeader(
-            title = s.accounts.accountsTitle,
-            fontFamily = uiSettings.textFont.family,
-            color = mainTextColor(uiSettings)
+        Text(
+            text = s.accounts.noAccounts,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp)
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AccountFilter.entries.forEach { filter ->
-                FilterChip(
-                    selected = selectedFilter == filter,
-                    onClick = { onFilterSelected(filter) },
-                    label = {
-                        Text(
-                            when (filter) {
-                                AccountFilter.ALL -> s.accounts.filterAll
-                                AccountFilter.ACTIVE -> s.accounts.filterActive
-                                AccountFilter.NEW -> s.accounts.filterNew
-                            }
-                        )
-                    }
-                )
-            }
-        }
     }
 }
 
-/**
- * Daftar kartu besar ala Musang (v1.6.0): satu akun per baris.
- * Header yang sama dengan grid (banner, hitungan + toggle,
- * filter, cari), lalu kartu daftar, Tambah Akun, dan Ruang.
- */
+/** Kartu pintasan menuju layar Ruang (dipakai bersama oleh Grid dan Daftar). */
 @Composable
-private fun AccountsListHome(
-    accounts: List<MuseAccount>,
-    visibleAccounts: List<MuseAccount>,
-    activeCount: Int,
-    sleepCount: Int,
-    selectedFilter: AccountFilter,
-    mascotAnimation: Boolean,
-    warmAccountIds: Set<String>,
-    uiSettings: UiSettings,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onFilterSelected: (AccountFilter) -> Unit,
-    onOpenAccount: (MuseAccount) -> Unit,
-    onAddAccountClick: () -> Unit,
-    onSleepToggle: (MuseAccount) -> Unit,
-    onLongPress: (MuseAccount) -> Unit,
-    onOpenRooms: () -> Unit,
-    onUiSettingsChange: (UiSettings) -> Unit,
-    onPickProfile: () -> Unit
+private fun RoomsEntryCard(
+    cardColor: Color,
+    onOpenRooms: () -> Unit
 ) {
     val s = LocalAppStrings.current
-    val listState = rememberLazyListState()
-    // v1.6.3: warna kartu beranda — lihat AccountsGridHome.
-    val cardColor = MaterialTheme.colorScheme.surface
-        .copy(alpha = 1f - uiSettings.cardTransparency)
-    LazyColumn(
-        state = listState,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp)
+    val neo = LocalNeo.current
+    NeoCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        containerColor = cardColor,
+        onClick = onOpenRooms
     ) {
-        item {
-            AnimatedBanner(
-                scrollOffsetPx = 0,
-                mascotAnimation = mascotAnimation,
-                showInfo = true,
-                accounts = accounts,
-                warmAccountIds = warmAccountIds,
-                textFont = uiSettings.textFont,
-                profileKind = uiSettings.profileKind,
-                profileFile = uiSettings.profileFile,
-                profileZoom = uiSettings.profileZoom,
-                bannerBgKind = uiSettings.bannerBgKind,
-                bannerBgFile = uiSettings.bannerBgFile,
-                onPickProfile = onPickProfile
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = NeoIcons.Group,
+                contentDescription = null,
+                tint = neo.accentText,
+                modifier = Modifier.size(22.dp)
             )
-        }
-        item {
-            HomeCountRow(
-                activeCount = activeCount,
-                sleepCount = sleepCount,
-                uiSettings = uiSettings,
-                onUiSettingsChange = onUiSettingsChange
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = s.workspace.roomsTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-        }
-        item {
-            HomeFilterRow(
-                selectedFilter = selectedFilter,
-                onFilterSelected = onFilterSelected,
-                uiSettings = uiSettings
+            Icon(
+                imageVector = Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text(s.accounts.searchAccounts) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        if (visibleAccounts.isEmpty()) {
-            item {
-                Text(
-                    s.accounts.noAccounts,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        listItems(visibleAccounts, key = { it.id }) { account ->
-            AccountListCard(
-                account = account,
-                isWarm = account.id in warmAccountIds,
-                mainColor = mainTextColor(uiSettings),
-                cardColor = cardColor,
-                onOpen = { onOpenAccount(account) },
-                onSleepToggle = { onSleepToggle(account) },
-                onLongPress = { onLongPress(account) }
-            )
-        }
-        item {
-            SolidCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                containerColor = cardColor,
-                onClick = onAddAccountClick
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        s.accounts.addAccount,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-        item {
-            SolidCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                containerColor = cardColor,
-                onClick = onOpenRooms
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Group,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        s.workspace.roomsTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = Icons.Filled.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
         }
     }
 }
 
 /**
- * Kartu daftar besar ala Musang (v1.6.0): avatar 40dp, nama +
- * terakhir dibuka, pill status nyata, bilah kuota + %, tombol
- * Buka penuh. Tanpa cuplikan isi chat — hanya lastOpenedText
- * dan kuota, seperti sel grid.
+ * Kartu baris akun neumorphism (layout Daftar).
+ * Ketuk kartu membuka akun, tekan-lama membuka sheet kelola.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AccountListCard(
+private fun AccountRow(
     account: MuseAccount,
     isWarm: Boolean,
     mainColor: Color,
@@ -692,60 +924,55 @@ private fun AccountListCard(
     val s = LocalAppStrings.current
     val used = account.usageQuota?.weeklyUsedPercent
         ?: account.usageQuota?.additionalUsedPercent
-    SolidCard(
-        modifier = Modifier.fillMaxWidth()
-            .combinedClickable(onClick = onOpen, onLongClick = onLongPress),
-        shape = RoundedCornerShape(16.dp),
-        containerColor = cardColor
+    NeoCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        containerColor = cardColor,
+        onClick = onOpen,
+        onLongClick = onLongPress
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(40.dp).clip(CircleShape),
-                    color = account.accentColor
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            account.initials,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
+                ClayAvatar(
+                    initials = account.initials,
+                    size = 46.dp,
+                    seed = account.id.hashCode()
+                )
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        account.label,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = account.label,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        // v1.6.2: nama akun memakai warna teks utama.
                         color = mainColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        account.lastOpenedText,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = account.lastOpenedText,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 AgentStatusPill(agentStatusFor(account, isWarm))
                 IconButton(
                     onClick = onSleepToggle,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = if (account.sleeping) Icons.Filled.WbSunny
                         else Icons.Filled.Bedtime,
                         contentDescription = if (account.sleeping) s.accounts.wakeAccount
                         else s.accounts.sleepAccount,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -764,7 +991,9 @@ private fun AccountListCard(
                     } else {
                         LinearProgressIndicator(
                             progress = { used / 100f },
-                            modifier = Modifier.weight(1f).height(6.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp)),
                             color = if (used >= 80) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.primary,
@@ -781,21 +1010,20 @@ private fun AccountListCard(
             PrimaryButton(
                 text = s.accounts.open,
                 onClick = onOpen,
-                modifier = Modifier.fillMaxWidth().height(40.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
             )
         }
     }
 }
 
 /**
- * 1:1 account cell (v1.5.3, brief §6). On a 360dp phone a cell
- * is ~104dp square: avatar + name + sleep toggle, status dot +
- * quota bar, and ONE full "Buka" button. No pencil icon (rename
- * lives in the long-press sheet), no pressScale on the cell
- * (diagnosis Bug 1 — combinedClickable alone).
+ * Sel akun 1:1 bergaya neumorphism untuk layout Grid.
+ * Memakai [NeoCard] dengan onClick/onLongClick langsung agar deteksi
+ * ketuk dan tekan-lama bekerja stabil tanpa konflik gesture.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AccountGridCell(
     account: MuseAccount,
@@ -809,36 +1037,30 @@ private fun AccountGridCell(
     val s = LocalAppStrings.current
     val used = account.usageQuota?.weeklyUsedPercent
         ?: account.usageQuota?.additionalUsedPercent
-    SolidCard(
-        modifier = Modifier.aspectRatio(1f)
-            .combinedClickable(onClick = onOpen, onLongClick = onLongPress),
-        shape = RoundedCornerShape(16.dp),
-        containerColor = cardColor
+    NeoCard(
+        modifier = Modifier.aspectRatio(1f),
+        shape = RoundedCornerShape(22.dp),
+        containerColor = cardColor,
+        onClick = onOpen,
+        onLongClick = onLongPress
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(8.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(24.dp).clip(CircleShape),
-                    color = account.accentColor
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            account.initials,
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                ClayAvatar(
+                    initials = account.initials,
+                    size = 28.dp,
+                    seed = account.id.hashCode()
+                )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    account.label,
-                    style = MaterialTheme.typography.labelLarge,
+                    text = account.label,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    // v1.6.2: nama akun memakai warna teks utama.
                     color = mainColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -858,10 +1080,6 @@ private fun AccountGridCell(
                     )
                 }
             }
-            // v1.6.0: pill status nyata menggantikan titik; bilah
-            // kuota tetap di sampingnya. Kuota habis menempati
-            // baris ini sendiri (lebih penting daripada pill) —
-            // pill tetap terlihat di tampilan Daftar.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -877,7 +1095,9 @@ private fun AccountGridCell(
                     if (used != null) {
                         LinearProgressIndicator(
                             progress = { used / 100f },
-                            modifier = Modifier.weight(1f).height(4.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp)),
                             color = if (used >= 80) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.primary,
@@ -890,14 +1110,129 @@ private fun AccountGridCell(
             PrimaryButton(
                 text = s.accounts.open,
                 onClick = onOpen,
-                modifier = Modifier.fillMaxWidth().height(28.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             )
         }
     }
 }
 
-/** Long-press a card: rename, sleep/wake, reset session, delete. */
+private fun agentStatusLabel(status: AgentStatus, s: AppStrings): String = when (status) {
+    AgentStatus.ACTIVE -> s.accounts.statusActive
+    AgentStatus.IDLE -> s.accounts.statusIdle
+    AgentStatus.SLEEP -> s.accounts.statusSleep
+    AgentStatus.EXPIRED -> s.accounts.statusSessionExpired
+}
+
+/** Pegangan tarik seragam 44x6dp untuk bottom sheet neumorphism. */
+@Composable
+private fun NeoSheetDragHandle() {
+    val neo = LocalNeo.current
+    Box(
+        modifier = Modifier
+            .padding(top = 12.dp, bottom = 8.dp)
+            .size(width = 44.dp, height = 6.dp)
+            .clip(CircleShape)
+            .background(neo.shadowDark)
+    )
+}
+
+/**
+ * Sheet ganti akun cepat dari avatar header.
+ * Menandai akun aktif/terakhir yang sama dengan [ActiveAccountCard].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickSwitchAccountSheet(
+    accounts: List<MuseAccount>,
+    warmAccountIds: Set<String>,
+    selectedAccountId: String?,
+    onSelectAccount: (MuseAccount) -> Unit,
+    onManageAll: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val s = LocalAppStrings.current
+    val neo = LocalNeo.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { NeoSheetDragHandle() }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = s.accounts.switchAccount,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(14.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                accounts.forEach { account ->
+                    val statusText = agentStatusLabel(
+                        agentStatusFor(account, account.id in warmAccountIds),
+                        s
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSelectAccount(account) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ClayAvatar(
+                            initials = account.initials,
+                            size = 46.dp,
+                            seed = account.id.hashCode()
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = account.label,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = statusText,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        RadioIndicator(selected = account.id == selectedAccountId)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            SecondaryButton(
+                text = s.accounts.manageAllAccounts,
+                onClick = onManageAll,
+                modifier = Modifier.fillMaxWidth(),
+                textColor = neo.accentText
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Tekan-lama kartu akun: ubah nama, tidur/bangun, reset sesi, hapus. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ManageAccountSheet(
@@ -909,11 +1244,16 @@ private fun ManageAccountSheet(
     onDismiss: () -> Unit
 ) {
     val s = LocalAppStrings.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { NeoSheetDragHandle() }
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
             Text(
                 account.label,
@@ -959,8 +1299,10 @@ private fun ManageRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -975,11 +1317,8 @@ private fun ManageRow(
 }
 
 /**
- * Monitor as a standalone screen (v1.5.0: no longer a home tab).
- * Shows device/WebView info plus the stale-WebView warning when
- * the system WebView has not been updated for a long time.
- * The muse.ai latency row is labeled as network latency, not app
- * speed (diagnosis: 200-500 ms HEAD latency is normal).
+ * Layar Monitor terpisah: info perangkat/WebView dan peringatan
+ * bila WebView sistem sudah lama tidak diperbarui.
  */
 @Composable
 fun MonitorPage(
@@ -990,12 +1329,10 @@ fun MonitorPage(
     val s = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (telemetry.webViewStale) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            SolidCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                containerColor = MaterialTheme.colorScheme.errorContainer
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -1022,10 +1359,9 @@ fun MonitorPage(
                 }
             }
         }
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        SolidCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -1052,16 +1388,16 @@ fun MonitorPage(
                         (telemetry.museLatencyMs?.let { " ($it ms)" } ?: "")
                 )
                 InfoRow(s.workspace.rowLastUpdated, telemetry.lastUpdatedText)
-                Button(
+                PrimaryButton(
+                    text = s.workspace.refresh,
                     onClick = onRefreshTelemetry,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(s.workspace.refresh) }
+                )
             }
         }
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        SolidCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -1080,7 +1416,7 @@ fun MonitorPage(
     }
 }
 
-/** Sessions as a standalone screen (v1.5.0: no longer a home tab). */
+/** Layar Sesi terpisah: daftar WebView hangat dan jumlah profil cookie. */
 @Composable
 fun SessionsPage(
     accounts: List<MuseAccount>,
@@ -1091,10 +1427,9 @@ fun SessionsPage(
 ) {
     val s = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        SolidCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -1119,10 +1454,11 @@ fun SessionsPage(
                     }
                 }
                 InfoRow(s.nav.statCookies, cookieAccountIds.size.toString())
-                Button(
+                PrimaryButton(
+                    text = s.workspace.closeAll,
                     onClick = onCloseAllWarmTabs,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(s.workspace.closeAll) }
+                )
             }
         }
     }

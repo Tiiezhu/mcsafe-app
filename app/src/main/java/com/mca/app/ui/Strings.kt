@@ -69,6 +69,10 @@ data class NavStrings(
     val activityOpens: String,
     // v1.5.2 — floating pill menu button label
     val menuOpen: String,
+    // v1.7.0 — tab bar bawah + mode gelap di drawer
+    val tabAccounts: String,
+    val tabActivity: String,
+    val darkMode: String,
 )
 
 /** Account list, account cards, add-account sheet, Sleep and search. */
@@ -111,6 +115,14 @@ data class AccountsStrings(
     val layoutList: String,
     val statusIdle: String,
     val statusSessionExpired: String,
+    // v1.7.0 — beranda neumorphism, sheet ganti akun cepat, kunci dari drawer
+    val connectedAccounts: String,
+    val activeNowLabel: String,
+    val lastAccountLabel: String,
+    val otherAccounts: String,
+    val switchAccount: String,
+    val manageAllAccounts: String,
+    val lockNow: String,
 )
 
 /** Workspace, Monitor, Sessions and top-level screens. */
@@ -457,6 +469,10 @@ private val stringsId = AppStrings(
         activityOpens = "buka",
         // v1.5.2
         menuOpen = "Buka menu",
+        // v1.7.0
+        tabAccounts = "Akun",
+        tabActivity = "Aktivitas",
+        darkMode = "Mode gelap",
     ),
     accounts = AccountsStrings(
         accountsTitle = "Akun saya",
@@ -494,6 +510,14 @@ private val stringsId = AppStrings(
         layoutList = "Daftar",
         statusIdle = "Idle",
         statusSessionExpired = "Sesi habis",
+        // v1.7.0
+        connectedAccounts = "akun terhubung",
+        activeNowLabel = "SEDANG AKTIF",
+        lastAccountLabel = "AKUN TERAKHIR",
+        otherAccounts = "Akun lainnya",
+        switchAccount = "Ganti akun",
+        manageAllAccounts = "Kelola semua akun",
+        lockNow = "Kunci aplikasi",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -795,6 +819,10 @@ private val stringsEn = AppStrings(
         activityOpens = "opens",
         // v1.5.2
         menuOpen = "Open menu",
+        // v1.7.0
+        tabAccounts = "Accounts",
+        tabActivity = "Activity",
+        darkMode = "Dark mode",
     ),
     accounts = AccountsStrings(
         accountsTitle = "My accounts",
@@ -832,6 +860,14 @@ private val stringsEn = AppStrings(
         layoutList = "List",
         statusIdle = "Idle",
         statusSessionExpired = "Session expired",
+        // v1.7.0
+        connectedAccounts = "accounts connected",
+        activeNowLabel = "ACTIVE NOW",
+        lastAccountLabel = "LAST ACCOUNT",
+        otherAccounts = "Other accounts",
+        switchAccount = "Switch account",
+        manageAllAccounts = "Manage all accounts",
+        lockNow = "Lock app",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -1133,6 +1169,10 @@ private val stringsJa = AppStrings(
         activityOpens = "回開く",
         // v1.5.2
         menuOpen = "メニューを開く",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        tabAccounts = "Accounts",
+        tabActivity = "Activity",
+        darkMode = "Dark mode",
     ),
     accounts = AccountsStrings(
         accountsTitle = "マイアカウント",
@@ -1170,6 +1210,14 @@ private val stringsJa = AppStrings(
         layoutList = "List",
         statusIdle = "Idle",
         statusSessionExpired = "Session expired",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        connectedAccounts = "accounts connected",
+        activeNowLabel = "ACTIVE NOW",
+        lastAccountLabel = "LAST ACCOUNT",
+        otherAccounts = "Other accounts",
+        switchAccount = "Switch account",
+        manageAllAccounts = "Manage all accounts",
+        lockNow = "Lock app",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -1471,6 +1519,10 @@ private val stringsTh = AppStrings(
         activityOpens = "ครั้งที่เปิด",
         // v1.5.2
         menuOpen = "เปิดเมนู",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        tabAccounts = "Accounts",
+        tabActivity = "Activity",
+        darkMode = "Dark mode",
     ),
     accounts = AccountsStrings(
         accountsTitle = "บัญชีของฉัน",
@@ -1508,6 +1560,14 @@ private val stringsTh = AppStrings(
         layoutList = "List",
         statusIdle = "Idle",
         statusSessionExpired = "Session expired",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        connectedAccounts = "accounts connected",
+        activeNowLabel = "ACTIVE NOW",
+        lastAccountLabel = "LAST ACCOUNT",
+        otherAccounts = "Other accounts",
+        switchAccount = "Switch account",
+        manageAllAccounts = "Manage all accounts",
+        lockNow = "Lock app",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -1809,6 +1869,10 @@ private val stringsFil = AppStrings(
         activityOpens = "beses binuksan",
         // v1.5.2
         menuOpen = "Buksan ang menu",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        tabAccounts = "Accounts",
+        tabActivity = "Activity",
+        darkMode = "Dark mode",
     ),
     accounts = AccountsStrings(
         accountsTitle = "Aking mga account",
@@ -1846,6 +1910,14 @@ private val stringsFil = AppStrings(
         layoutList = "List",
         statusIdle = "Idle",
         statusSessionExpired = "Session expired",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        connectedAccounts = "accounts connected",
+        activeNowLabel = "ACTIVE NOW",
+        lastAccountLabel = "LAST ACCOUNT",
+        otherAccounts = "Other accounts",
+        switchAccount = "Switch account",
+        manageAllAccounts = "Manage all accounts",
+        lockNow = "Lock app",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -2147,6 +2219,10 @@ private val stringsZh = AppStrings(
         activityOpens = "次打开",
         // v1.5.2
         menuOpen = "打开菜单",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        tabAccounts = "Accounts",
+        tabActivity = "Activity",
+        darkMode = "Dark mode",
     ),
     accounts = AccountsStrings(
         accountsTitle = "我的账号",
@@ -2184,6 +2260,14 @@ private val stringsZh = AppStrings(
         layoutList = "List",
         statusIdle = "Idle",
         statusSessionExpired = "Session expired",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        connectedAccounts = "accounts connected",
+        activeNowLabel = "ACTIVE NOW",
+        lastAccountLabel = "LAST ACCOUNT",
+        otherAccounts = "Other accounts",
+        switchAccount = "Switch account",
+        manageAllAccounts = "Manage all accounts",
+        lockNow = "Lock app",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -2485,6 +2569,10 @@ private val stringsKo = AppStrings(
         activityOpens = "회 열기",
         // v1.5.2
         menuOpen = "메뉴 열기",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        tabAccounts = "Accounts",
+        tabActivity = "Activity",
+        darkMode = "Dark mode",
     ),
     accounts = AccountsStrings(
         accountsTitle = "내 계정",
@@ -2522,6 +2610,14 @@ private val stringsKo = AppStrings(
         layoutList = "List",
         statusIdle = "Idle",
         statusSessionExpired = "Session expired",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        connectedAccounts = "accounts connected",
+        activeNowLabel = "ACTIVE NOW",
+        lastAccountLabel = "LAST ACCOUNT",
+        otherAccounts = "Other accounts",
+        switchAccount = "Switch account",
+        manageAllAccounts = "Manage all accounts",
+        lockNow = "Lock app",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
@@ -2823,6 +2919,10 @@ private val stringsEs = AppStrings(
         activityOpens = "aperturas",
         // v1.5.2
         menuOpen = "Abrir menú",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        tabAccounts = "Accounts",
+        tabActivity = "Activity",
+        darkMode = "Dark mode",
     ),
     accounts = AccountsStrings(
         accountsTitle = "Mis cuentas",
@@ -2860,6 +2960,14 @@ private val stringsEs = AppStrings(
         layoutList = "List",
         statusIdle = "Idle",
         statusSessionExpired = "Session expired",
+        // v1.7.0 — fallback EN, belum diterjemahkan
+        connectedAccounts = "accounts connected",
+        activeNowLabel = "ACTIVE NOW",
+        lastAccountLabel = "LAST ACCOUNT",
+        otherAccounts = "Other accounts",
+        switchAccount = "Switch account",
+        manageAllAccounts = "Manage all accounts",
+        lockNow = "Lock app",
     ),
     workspace = WorkspaceStrings(
         dashboard = "Dashboard",
